@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+
+namespace BlueDiver.Sim
+{
+    public enum DayPhase
+    {
+        Morning = 0,
+        Afternoon = 1,
+        Evening = 2,
+    }
+
+    public enum DepthZone
+    {
+        Shallow = 0, // 0 - 40m
+        MidReef = 1, // 40 - 90m
+        Abyss = 2,   // 90 - 150m
+    }
+
+    public enum GearKind
+    {
+        OxygenTank = 0,
+        DivingSuit = 1,
+        CargoBox = 2,
+        Harpoon = 3,
+    }
+
+    public sealed class FishDef
+    {
+        public string Id;
+        public string Name;
+        public string SpriteName;
+        public string DishName;
+        public string DishSprite;
+        public DepthZone Zone;
+        public float MinDepth;
+        public float MaxDepth;
+        public int MaxHp;
+        public float WeightKg;
+        public int BasePrice;
+        public float Speed;
+        public float VisualRadius;
+        public bool Aggressive;
+        public bool IsBoss;
+        public string Flavor;
+    }
+
+    public sealed class DivePerkDef
+    {
+        public string Id;
+        public string Name;
+        public string Desc;
+        public string Tag;
+    }
+
+    [Serializable]
+    public sealed class FishStockEntry
+    {
+        public string FishId;
+        public int Count;
+        public int DishLevel = 1;
+        public int BestStars;
+        public int TotalCaught;
+    }
+
+    [Serializable]
+    public sealed class PlayerProgress
+    {
+        public int SchemaVersion = 1;
+        public int Gold = 120;
+        public int Day = 1;
+        public int PhaseInt = 0; // DayPhase
+        public int CookstaLikes = 18;
+        public int O2Level = 1;
+        public int SuitLevel = 1;
+        public int CargoLevel = 1;
+        public int HarpoonLevel = 1;
+        public int PermanentServers = 0;
+        public int AdsWatchedToday = 0;
+        public int TotalAdsWatched = 0;
+        public int ClaimedMilestoneMask = 0;
+        public bool BgmMuted = false;
+        public bool SfxMuted = false;
+        public bool TutorialCompleted = false;
+        public List<FishStockEntry> Stocks = new List<FishStockEntry>();
+
+        public DayPhase Phase
+        {
+            get => (DayPhase)Math.Max(0, Math.Min(2, PhaseInt));
+            set => PhaseInt = (int)value;
+        }
+
+        public int GetGearLevel(GearKind kind)
+        {
+            switch (kind)
+            {
+                case GearKind.OxygenTank: return Math.Max(1, O2Level);
+                case GearKind.DivingSuit: return Math.Max(1, SuitLevel);
+                case GearKind.CargoBox: return Math.Max(1, CargoLevel);
+                default: return Math.Max(1, HarpoonLevel);
+            }
+        }
+
+        public void SetGearLevel(GearKind kind, int lv)
+        {
+            lv = Math.Max(1, Math.Min(GameDefs.MaxGearLevel, lv));
+            switch (kind)
+            {
+                case GearKind.OxygenTank: O2Level = lv; break;
+                case GearKind.DivingSuit: SuitLevel = lv; break;
+                case GearKind.CargoBox: CargoLevel = lv; break;
+                case GearKind.Harpoon: HarpoonLevel = lv; break;
+            }
+        }
+
+        public FishStockEntry GetOrCreateStock(string fishId)
+        {
+            for (int i = 0; i < Stocks.Count; i++)
+                if (Stocks[i].FishId == fishId) return Stocks[i];
+            var e = new FishStockEntry { FishId = fishId, Count = 0, DishLevel = 1, BestStars = 0, TotalCaught = 0 };
+            Stocks.Add(e);
+            return e;
+        }
+
+        public int TotalFishInFridge()
+        {
+            int sum = 0;
+            for (int i = 0; i < Stocks.Count; i++) sum += Math.Max(0, Stocks[i].Count);
+            return sum;
+        }
+
+        public int DiscoveredSpeciesCount()
+        {
+            int sum = 0;
+            for (int i = 0; i < Stocks.Count; i++)
+                if (Stocks[i].TotalCaught > 0) sum++;
+            return sum;
+        }
+
+        public int CookstaRankStars()
+        {
+            if (CookstaLikes >= 600) return 5;
+            if (CookstaLikes >= 320) return 4;
+            if (CookstaLikes >= 160) return 3;
+            if (CookstaLikes >= 65) return 2;
+            return 1;
+        }
+
+        public string CookstaRankName()
+        {
+            switch (CookstaRankStars())
+            {
+                case 5: return "黄金五星名店";
+                case 4: return "网红人气名店";
+                case 3: return "海岛口碑小馆";
+                case 2: return "渔港新晋好店";
+                default: return "海边无名小铺";
+            }
+        }
+    }
+
+    public static class GameDefs
+    {
+        public const int MaxGearLevel = 6;
+        public const int MaxDishLevel = 5;
+        public static readonly int[] AdMilestones = { 1, 3, 6, 9 };
+        public static readonly int[] AdMilestoneRewards = { 180, 320, 520, 880 };
+
+        public static readonly FishDef[] FishCatalog =
+        {
+            new FishDef
+            {
+                Id = "clownfish", Name = "小丑鱼", SpriteName = "fish_clown",
+                DishName = "珊瑚小丑握寿司", DishSprite = "dish_nigiri",
+                Zone = DepthZone.Shallow, MinDepth = 6f, MaxDepth = 36f,
+                MaxHp = 18, WeightKg = 0.8f, BasePrice = 32, Speed = 2.0f, VisualRadius = 0.55f,
+                Aggressive = false, IsBoss = false, Flavor = "浅海阳光珊瑚间跃动的橙白精灵，肉质鲜甜弹嫩。"
+            },
+            new FishDef
+            {
+                Id = "snapper", Name = "红鲷鱼", SpriteName = "fish_snapper",
+                DishName = "炙烤红鲷寿司", DishSprite = "dish_nigiri",
+                Zone = DepthZone.Shallow, MinDepth = 10f, MaxDepth = 45f,
+                MaxHp = 26, WeightKg = 1.6f, BasePrice = 48, Speed = 2.4f, VisualRadius = 0.68f,
+                Aggressive = false, IsBoss = false, Flavor = "渔港最受欢迎的红金鲷鱼，炙烤鱼皮香气四溢。"
+            },
+            new FishDef
+            {
+                Id = "jellyfish", Name = "荧光水母", SpriteName = "fish_jelly",
+                DishName = "冰镇翡翠水母丝", DishSprite = "dish_nigiri",
+                Zone = DepthZone.Shallow, MinDepth = 18f, MaxDepth = 68f,
+                MaxHp = 22, WeightKg = 1.2f, BasePrice = 62, Speed = 1.15f, VisualRadius = 0.66f,
+                Aggressive = false, IsBoss = false, Flavor = "柔和粉光在蓝洞漂浮，口感脆爽清凉，小心轻蛰。"
+            },
+            new FishDef
+            {
+                Id = "lionfish", Name = "黄金狮鱼", SpriteName = "fish_lion",
+                DishName = "金鳞狮鱼薄造", DishSprite = "dish_sashimi",
+                Zone = DepthZone.MidReef, MinDepth = 36f, MaxDepth = 88f,
+                MaxHp = 42, WeightKg = 2.8f, BasePrice = 72, Speed = 2.3f, VisualRadius = 0.78f,
+                Aggressive = true, IsBoss = false, Flavor = "背鳍如金羽舒展的领地鱼王，处理毒刺后堪称极品。"
+            },
+            new FishDef
+            {
+                Id = "tuna", Name = "蓝鳍金枪鱼", SpriteName = "fish_tuna",
+                DishName = "极上大腹金枪鱼", DishSprite = "dish_sashimi",
+                Zone = DepthZone.MidReef, MinDepth = 42f, MaxDepth = 105f,
+                MaxHp = 68, WeightKg = 5.4f, BasePrice = 108, Speed = 3.6f, VisualRadius = 1.05f,
+                Aggressive = false, IsBoss = false, Flavor = "深海疾驰的银蓝鱼雷！肥美油脂入口即化，食堂镇店之宝。"
+            },
+            new FishDef
+            {
+                Id = "eel", Name = "深海电鳗", SpriteName = "fish_eel",
+                DishName = "炭火蒲烧电鳗", DishSprite = "dish_sashimi",
+                Zone = DepthZone.MidReef, MinDepth = 58f, MaxDepth = 128f,
+                MaxHp = 58, WeightKg = 3.8f, BasePrice = 98, Speed = 2.8f, VisualRadius = 0.92f,
+                Aggressive = true, IsBoss = false, Flavor = "盘踞幽暗海崖的雷电猎手，炭火刷酱后焦香爆汁。"
+            },
+            new FishDef
+            {
+                Id = "reefshark", Name = "暗礁鲨", SpriteName = "fish_reefshark",
+                DishName = "秘制礁鲨鱼翅碗", DishSprite = "dish_sashimi",
+                Zone = DepthZone.Abyss, MinDepth = 72f, MaxDepth = 142f,
+                MaxHp = 110, WeightKg = 8.2f, BasePrice = 165, Speed = 3.5f, VisualRadius = 1.32f,
+                Aggressive = true, IsBoss = false, Flavor = "凶猛迅捷的蓝洞猎手，发红光冲刺前务必闪避反击！"
+            },
+            new FishDef
+            {
+                Id = "boss_shark", Name = "巨齿白鲨·铁颚", SpriteName = "fish_boss_shark",
+                DishName = "传说白鲨皇刺身船", DishSprite = "dish_sashimi",
+                Zone = DepthZone.Abyss, MinDepth = 108f, MaxDepth = 144f,
+                MaxHp = 240, WeightKg = 12.0f, BasePrice = 360, Speed = 3.8f, VisualRadius = 1.85f,
+                Aggressive = true, IsBoss = true, Flavor = "称霸蓝洞百米沉船海沟的传说巨兽！击败它今晚食堂必爆热搜。"
+            }
+        };
+
+        public static readonly DivePerkDef[] DivePerks =
+        {
+            new DivePerkDef { Id = "lightning", Name = "雷电麻痹叉", Desc = "鱼叉伤害 +45% 且命中减速麻痹 1.2 秒", Tag = "输出质变" },
+            new DivePerkDef { Id = "twin_bolt", Name = "双发连射叉", Desc = "每次发射追加 1 枚追踪副叉，极速收割鱼群", Tag = "群捕神技" },
+            new DivePerkDef { Id = "turbo_fin", Name = "涡轮喷射脚蹼", Desc = "游速 +30%，冲刺耐力恢复翻倍，轻松遛鲨鱼", Tag = "机动保命" },
+            new DivePerkDef { Id = "sonar_gold", Name = "深海声纳印记", Desc = "捕获全员必定三星品质且额外掉落深海珍珠金币", Tag = "暴富词条" },
+            new DivePerkDef { Id = "o2_boost", Name = "浓缩深海氧瓶", Desc = "立即恢复 50% 氧气且氧气消耗降低 25%", Tag = "续航神装" },
+            new DivePerkDef { Id = "iron_shield", Name = "合金防鲨护甲", Desc = "受到鲨鱼/电鳗撞击伤害减半并自动弹开敌人", Tag = "克制Boss" }
+        };
+
+        public static FishDef FindFish(string id)
+        {
+            for (int i = 0; i < FishCatalog.Length; i++)
+                if (FishCatalog[i].Id == id) return FishCatalog[i];
+            return FishCatalog[0];
+        }
+
+        public static float GetMaxOxygen(int lv) => 95f + (Math.Max(1, lv) - 1) * 38f;
+        public static float GetSafeDepth(int lv) => lv <= 1 ? 52f : lv == 2 ? 85f : lv == 3 ? 118f : 155f + (lv - 4) * 20f;
+        public static float GetMaxCargoKg(int lv) => 14f + (Math.Max(1, lv) - 1) * 8.5f;
+        public static int GetHarpoonDamage(int lv) => 22 + (Math.Max(1, lv) - 1) * 14;
+
+        public static int GetGearUpgradeCost(GearKind kind, int currentLv)
+        {
+            if (currentLv >= MaxGearLevel) return 0;
+            int baseCost = kind == GearKind.DivingSuit ? 140 : kind == GearKind.Harpoon ? 120 : 100;
+            return (int)Math.Round(baseCost * Math.Pow(2.35, currentLv - 1));
+        }
+
+        public static string GetGearTitle(GearKind kind)
+        {
+            switch (kind)
+            {
+                case GearKind.OxygenTank: return "深海氧气瓶";
+                case GearKind.DivingSuit: return "抗压潜水服";
+                case GearKind.CargoBox: return "防水鱼获箱";
+                default: return "机械鱼叉枪";
+            }
+        }
+
+        public static string GetGearStatText(GearKind kind, int lv)
+        {
+            switch (kind)
+            {
+                case GearKind.OxygenTank: return $"最大氧气 {GetMaxOxygen(lv):F0} O2";
+                case GearKind.DivingSuit: return $"安全水深 {GetSafeDepth(lv):F0}m";
+                case GearKind.CargoBox: return $"货箱上限 {GetMaxCargoKg(lv):F1}kg";
+                default: return $"鱼叉威力 {GetHarpoonDamage(lv)}";
+            }
+        }
+
+        public static int GetDishPrice(FishDef fish, int dishLevel)
+        {
+            int lv = Math.Max(1, Math.Min(MaxDishLevel, dishLevel));
+            return (int)Math.Round(fish.BasePrice * (1.0 + (lv - 1) * 0.30));
+        }
+
+        public static int GetDishUpgradeCost(FishDef fish, int currentDishLv)
+        {
+            if (currentDishLv >= MaxDishLevel) return 0;
+            return (int)Math.Round(fish.BasePrice * 2.6 * Math.Pow(1.85, currentDishLv - 1));
+        }
+
+        public static int GetPermanentServerCost(int currentServers)
+        {
+            if (currentServers >= 2) return 0;
+            return currentServers == 0 ? 420 : 1280;
+        }
+
+        public static DepthZone GetDepthZone(float depth)
+        {
+            if (depth < 40f) return DepthZone.Shallow;
+            if (depth < 90f) return DepthZone.MidReef;
+            return DepthZone.Abyss;
+        }
+
+        public static string GetDepthZoneName(float depth)
+        {
+            switch (GetDepthZone(depth))
+            {
+                case DepthZone.Shallow: return "阳光浅海";
+                case DepthZone.MidReef: return "珊瑚中层";
+                default: return "深海遗迹";
+            }
+        }
+    }
+}

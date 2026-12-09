@@ -1,0 +1,125 @@
+{
+  "project": "code_6《蓝洞食堂 / 潜水员戴夫·纯IAA轻度化版》",
+  "candidates": [
+    {
+      "id": "plan_a_ghibli_iaa_flagship",
+      "name": "Plan A（主推）· 《蓝洞食堂》（吉卜力暖彩2.5D × 85%原版昼夜双循环 + 15%纯IAA微创新）",
+      "genre": "深海蓝洞捕猎探索(90s) ⇄ 海岛深夜寿司馆冲刺经营(60s) + 海洋图鉴与渔船养成（全性别纯IAA）",
+      "notes": "85%完整继承《潜水员戴夫》最上头的昼夜双循环（三层蓝洞深海压强+鱼叉拉扯+鲨鱼Boss+沉船宝箱+氧气负重危机 ⇄ 夜晚选菜排单+倒茶+磨芥末+端菜冲刺+网红好评结算）+ 15%纯IAA微创新（竖屏单手摇杆+拖拉鱼叉自动辅助、90s/60s碎片节奏、沉船肉鸽3选1词条、6大天然痛点激励位）；吉卜力暖彩手绘冷暖分层拉低全性别CPI。",
+      "saturation": {
+        "domestic_age_months": 1,
+        "domestic_clones_est": 2,
+        "has_structural_fusion": true
+      },
+      "vetoes": {
+        "V1_compliance_ip": false,
+        "V3_3s_hook_unclear": false,
+        "V4_non_native_iaa": false,
+        "V5_velocity_mismatch": false,
+        "V6_domestic_saturated": false
+      },
+      "scores": {
+        "marketability": 22,
+        "native_iaa": 19,
+        "retention_meta": 19,
+        "window_edge": 14,
+        "studio_fit": 9,
+        "risk_upside": 9
+      },
+      "economics": {
+        "base": {
+          "d1": 0.41,
+          "d7": 0.165,
+          "d30": 0.058,
+          "ipu": 7.0,
+          "wx_gross_ecpm": 96.0,
+          "wx_cpi": 2.15,
+          "dy_gross_ecpm": 168.0,
+          "dy_cpi": 3.60,
+          "other_ad_gross_arpdau": 0.052,
+          "k_factor": 0.22
+        }
+      }
+    },
+    {
+      "id": "plan_b_hd2d_pixel_iaa",
+      "name": "Plan B（画风备选）· 《蓝洞像素食堂》（HD-2D 现代像素 × 同套85%昼夜双循环纯IAA）",
+      "genre": "HD-2D 现代像素风深海捕猎 ⇄ 夜晚寿司屋（核心情怀向纯IAA）",
+      "notes": "玩法与Plan A完全一致，但采用致敬原版的HD-2D像素画风；核心单机玩家情怀杀极强、留存上限极高，但泛微信/抖音女性与下沉信息流买量点击率略低于吉卜力暖彩手绘（CPI偏高约20%），且AI生成素材在多倍率缩放下像素对齐品控成本略高。",
+      "saturation": {
+        "domestic_age_months": 1,
+        "domestic_clones_est": 2,
+        "has_structural_fusion": true
+      },
+      "vetoes": {
+        "V1_compliance_ip": false,
+        "V3_3s_hook_unclear": false,
+        "V4_non_native_iaa": false,
+        "V5_velocity_mismatch": false,
+        "V6_domestic_saturated": false
+      },
+      "scores": {
+        "marketability": 19,
+        "native_iaa": 18,
+        "retention_meta": 19,
+        "window_edge": 14,
+        "studio_fit": 7,
+        "risk_upside": 8
+      },
+      "economics": {
+        "base": {
+          "d1": 0.39,
+          "d7": 0.16,
+          "d30": 0.056,
+          "ipu": 6.6,
+          "wx_gross_ecpm": 98.0,
+          "wx_cpi": 2.65,
+          "dy_gross_ecpm": 172.0,
+          "dy_cpi": 4.30,
+          "other_ad_gross_arpdau": 0.050,
+          "k_factor": 0.18
+        }
+      }
+    },
+    {
+      "id": "plan_c_raw_pc_port_ctrl",
+      "name": "对照组 · 《无轻度化照搬PC长局版》（无3分钟压缩与原生IAA痛点改造）",
+      "genre": "硬核慢节奏单机移植（反面对照组）",
+      "notes": "照搬PC原版15分钟漫长潜海、复杂键鼠双摇杆瞄准、前期大量剧情对话、缺少濒死保鱼/双倍晚市等原生IAA痛点，仅靠强插屏凑广告，前3分钟流失与IPU双崩。",
+      "saturation": {
+        "domestic_age_months": 1,
+        "domestic_clones_est": 2,
+        "has_structural_fusion": true
+      },
+      "vetoes": {
+        "V1_compliance_ip": false,
+        "V3_3s_hook_unclear": false,
+        "V4_non_native_iaa": true,
+        "V5_velocity_mismatch": false,
+        "V6_domestic_saturated": false
+      },
+      "scores": {
+        "marketability": 14,
+        "native_iaa": 10,
+        "retention_meta": 14,
+        "window_edge": 12,
+        "studio_fit": 6,
+        "risk_upside": 7
+      },
+      "economics": {
+        "base": {
+          "d1": 0.25,
+          "d7": 0.08,
+          "d30": 0.024,
+          "ipu": 3.2,
+          "wx_gross_ecpm": 88.0,
+          "wx_cpi": 3.40,
+          "dy_gross_ecpm": 150.0,
+          "dy_cpi": 5.50,
+          "other_ad_gross_arpdau": 0.035,
+          "k_factor": 0.08
+        }
+      }
+    }
+  ]
+}
