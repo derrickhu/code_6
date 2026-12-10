@@ -25,6 +25,14 @@ namespace BlueDiver.Sim
         Harpoon = 3,
     }
 
+    public enum SecondaryWeaponKind
+    {
+        None = 0,
+        TranqRifle = 1,    // 麻醉步枪：催眠大鱼，游近鲜活三星捕捞(+额外肉份)
+        NetGun = 2,        // 钢丝网枪：AoE 撒网一次三星活捉鱼群
+        ShockHarpoon = 3,  // 高压雷叉枪：强穿透高压电击，专克暗礁鲨与巨齿白鲨
+    }
+
     public sealed class FishDef
     {
         public string Id;
@@ -66,7 +74,7 @@ namespace BlueDiver.Sim
     [Serializable]
     public sealed class PlayerProgress
     {
-        public int SchemaVersion = 1;
+        public int SchemaVersion = 2;
         public int Gold = 120;
         public int Day = 1;
         public int PhaseInt = 0; // DayPhase
@@ -81,7 +89,10 @@ namespace BlueDiver.Sim
         public int ClaimedMilestoneMask = 0;
         public bool BgmMuted = false;
         public bool SfxMuted = false;
+        public float BgmVolume = 0.85f;
+        public float SfxVolume = 0.90f;
         public bool TutorialCompleted = false;
+        public int TutorialStep = 0; // 0:首潜捕鱼 1:返航开店 2:排菜单与端菜 3:升级首件装备 4+:完成
         public List<FishStockEntry> Stocks = new List<FishStockEntry>();
 
         public DayPhase Phase
@@ -179,7 +190,7 @@ namespace BlueDiver.Sim
             new FishDef
             {
                 Id = "snapper", Name = "红鲷鱼", SpriteName = "fish_snapper",
-                DishName = "炙烤红鲷寿司", DishSprite = "dish_nigiri",
+                DishName = "炙烤红鲷寿司", DishSprite = "dish_snapper",
                 Zone = DepthZone.Shallow, MinDepth = 10f, MaxDepth = 45f,
                 MaxHp = 26, WeightKg = 1.6f, BasePrice = 48, Speed = 2.4f, VisualRadius = 0.68f,
                 Aggressive = false, IsBoss = false, Flavor = "渔港最受欢迎的红金鲷鱼，炙烤鱼皮香气四溢。"
@@ -187,7 +198,7 @@ namespace BlueDiver.Sim
             new FishDef
             {
                 Id = "jellyfish", Name = "荧光水母", SpriteName = "fish_jelly",
-                DishName = "冰镇翡翠水母丝", DishSprite = "dish_nigiri",
+                DishName = "冰镇翡翠水母丝", DishSprite = "dish_jelly",
                 Zone = DepthZone.Shallow, MinDepth = 18f, MaxDepth = 68f,
                 MaxHp = 22, WeightKg = 1.2f, BasePrice = 62, Speed = 1.15f, VisualRadius = 0.66f,
                 Aggressive = false, IsBoss = false, Flavor = "柔和粉光在蓝洞漂浮，口感脆爽清凉，小心轻蛰。"
@@ -195,7 +206,7 @@ namespace BlueDiver.Sim
             new FishDef
             {
                 Id = "lionfish", Name = "黄金狮鱼", SpriteName = "fish_lion",
-                DishName = "金鳞狮鱼薄造", DishSprite = "dish_sashimi",
+                DishName = "金鳞狮鱼薄造", DishSprite = "dish_lion",
                 Zone = DepthZone.MidReef, MinDepth = 36f, MaxDepth = 88f,
                 MaxHp = 42, WeightKg = 2.8f, BasePrice = 72, Speed = 2.3f, VisualRadius = 0.78f,
                 Aggressive = true, IsBoss = false, Flavor = "背鳍如金羽舒展的领地鱼王，处理毒刺后堪称极品。"
@@ -211,7 +222,7 @@ namespace BlueDiver.Sim
             new FishDef
             {
                 Id = "eel", Name = "深海电鳗", SpriteName = "fish_eel",
-                DishName = "炭火蒲烧电鳗", DishSprite = "dish_sashimi",
+                DishName = "炭火蒲烧电鳗", DishSprite = "dish_eel",
                 Zone = DepthZone.MidReef, MinDepth = 58f, MaxDepth = 128f,
                 MaxHp = 58, WeightKg = 3.8f, BasePrice = 98, Speed = 2.8f, VisualRadius = 0.92f,
                 Aggressive = true, IsBoss = false, Flavor = "盘踞幽暗海崖的雷电猎手，炭火刷酱后焦香爆汁。"
@@ -219,7 +230,7 @@ namespace BlueDiver.Sim
             new FishDef
             {
                 Id = "reefshark", Name = "暗礁鲨", SpriteName = "fish_reefshark",
-                DishName = "秘制礁鲨鱼翅碗", DishSprite = "dish_sashimi",
+                DishName = "秘制礁鲨鱼翅碗", DishSprite = "dish_reefshark",
                 Zone = DepthZone.Abyss, MinDepth = 72f, MaxDepth = 142f,
                 MaxHp = 110, WeightKg = 8.2f, BasePrice = 165, Speed = 3.5f, VisualRadius = 1.32f,
                 Aggressive = true, IsBoss = false, Flavor = "凶猛迅捷的蓝洞猎手，发红光冲刺前务必闪避反击！"
@@ -227,7 +238,7 @@ namespace BlueDiver.Sim
             new FishDef
             {
                 Id = "boss_shark", Name = "巨齿白鲨·铁颚", SpriteName = "fish_boss_shark",
-                DishName = "传说白鲨皇刺身船", DishSprite = "dish_sashimi",
+                DishName = "传说白鲨皇刺身船", DishSprite = "dish_bossshark",
                 Zone = DepthZone.Abyss, MinDepth = 108f, MaxDepth = 144f,
                 MaxHp = 240, WeightKg = 12.0f, BasePrice = 360, Speed = 3.8f, VisualRadius = 1.85f,
                 Aggressive = true, IsBoss = true, Flavor = "称霸蓝洞百米沉船海沟的传说巨兽！击败它今晚食堂必爆热搜。"
@@ -251,16 +262,50 @@ namespace BlueDiver.Sim
             return FishCatalog[0];
         }
 
+        public static string GetSecondaryWeaponName(SecondaryWeaponKind kind)
+        {
+            switch (kind)
+            {
+                case SecondaryWeaponKind.TranqRifle: return "催眠麻醉枪";
+                case SecondaryWeaponKind.NetGun: return "钢丝捕鱼网";
+                case SecondaryWeaponKind.ShockHarpoon: return "高压雷电枪";
+                default: return "未拾取副武";
+            }
+        }
+
+        public static string GetSecondaryWeaponShort(SecondaryWeaponKind kind)
+        {
+            switch (kind)
+            {
+                case SecondaryWeaponKind.TranqRifle: return "麻醉枪";
+                case SecondaryWeaponKind.NetGun: return "钢网枪";
+                case SecondaryWeaponKind.ShockHarpoon: return "雷电枪";
+                default: return "副武器";
+            }
+        }
+
+        public static int GetSecondaryWeaponMaxAmmo(SecondaryWeaponKind kind)
+        {
+            switch (kind)
+            {
+                case SecondaryWeaponKind.TranqRifle: return 5;
+                case SecondaryWeaponKind.NetGun: return 4;
+                case SecondaryWeaponKind.ShockHarpoon: return 6;
+                default: return 0;
+            }
+        }
+
         public static float GetMaxOxygen(int lv) => 95f + (Math.Max(1, lv) - 1) * 38f;
         public static float GetSafeDepth(int lv) => lv <= 1 ? 52f : lv == 2 ? 85f : lv == 3 ? 118f : 155f + (lv - 4) * 20f;
         public static float GetMaxCargoKg(int lv) => 14f + (Math.Max(1, lv) - 1) * 8.5f;
         public static int GetHarpoonDamage(int lv) => 22 + (Math.Max(1, lv) - 1) * 14;
+        public static int GetKnifeDamage(int lv) => 16 + (Math.Max(1, lv) - 1) * 6;
 
         public static int GetGearUpgradeCost(GearKind kind, int currentLv)
         {
             if (currentLv >= MaxGearLevel) return 0;
             int baseCost = kind == GearKind.DivingSuit ? 140 : kind == GearKind.Harpoon ? 120 : 100;
-            return (int)Math.Round(baseCost * Math.Pow(2.35, currentLv - 1));
+            return (int)Math.Round(baseCost * Math.Pow(2.55, currentLv - 1));
         }
 
         public static string GetGearTitle(GearKind kind)
@@ -294,7 +339,7 @@ namespace BlueDiver.Sim
         public static int GetDishUpgradeCost(FishDef fish, int currentDishLv)
         {
             if (currentDishLv >= MaxDishLevel) return 0;
-            return (int)Math.Round(fish.BasePrice * 2.6 * Math.Pow(1.85, currentDishLv - 1));
+            return (int)Math.Round(fish.BasePrice * 2.9 * Math.Pow(2.15, currentDishLv - 1));
         }
 
         public static int GetPermanentServerCost(int currentServers)

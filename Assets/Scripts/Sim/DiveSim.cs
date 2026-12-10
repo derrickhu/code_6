@@ -12,12 +12,40 @@ namespace BlueDiver.Sim
         RescuedKeepOne = 4,
     }
 
+    public enum OceanPropKind
+    {
+        OxygenClam = 0,
+        PerkChest = 1,
+        WeaponCrate = 2,
+        EscapePod = 3,
+    }
+
     public sealed class CaughtItem
     {
         public string FishId;
-        public int Stars;
+        public int Stars; // 1 = 刀杀受损, 2 = 常规鱼叉, 3 = 鲜活网捕/催眠/完美拉扯(+肉份与溢价)
         public float WeightKg;
         public int EstPrice;
+        public int MeatPortions = 1; // 三星鲜活捕捞可切出 2 份极品鱼肉！
+    }
+
+    public sealed class ReefObstacle
+    {
+        public int Id;
+        public float X;
+        public float Depth;
+        public float HalfW;
+        public float HalfH;
+        public int Variant; // 0 = 横向珊瑚礁盘 (reef_obstacle_a), 1 = 竖向岩柱 (reef_obstacle_b)
+    }
+
+    public sealed class UpdraftZone
+    {
+        public int Id;
+        public float X;
+        public float DepthTop;
+        public float DepthBottom;
+        public float HalfW;
     }
 
     public sealed class FishEntity
@@ -34,11 +62,12 @@ namespace BlueDiver.Sim
         public float HomeDepth;
         public bool FacingRight = true;
         public float AIStateTimer;
-        public float TelegraphTimer; // >0 means about to charge!
+        public float TelegraphTimer;
         public float ChargeTimer;
         public float ChargeDirX;
         public float ChargeDirY;
         public float StunTimer;
+        public float SleepTimer;     // >0 表示被麻醉枪催眠，靠近可三星鲜活收集！
         public float HitFlashTimer;
         public float SwimPhase;
         public bool Alive = true;
@@ -47,7 +76,9 @@ namespace BlueDiver.Sim
     public sealed class OceanProp
     {
         public int InstanceId;
-        public bool IsChest; // true = shipwreck weapon chest, false = oxygen clam shell
+        public OceanPropKind Kind;
+        public bool IsChest => Kind == OceanPropKind.PerkChest;
+        public SecondaryWeaponKind GrantedWeapon;
         public float X;
         public float Depth;
         public bool Collected;
@@ -67,9 +98,21 @@ namespace BlueDiver.Sim
         public bool IsSubBolt;
     }
 
+    public sealed class SecondaryProjectile
+    {
+        public bool Active;
+        public SecondaryWeaponKind Kind;
+        public float X;
+        public float Depth;
+        public float DirX;
+        public float DirY;
+        public float TravelDist;
+        public float MaxRange;
+    }
+
     public sealed class DiveEvent
     {
-        public string Kind; // "catch", "hit", "hurt", "oxygen", "chest", "boss_alert", "overweight", "airlift", "rescue"
+        public string Kind; // "catch", "hit", "hurt", "oxygen", "chest", "weapon_crate", "knife_slash", "tranq_sleep", "net_burst", "shock_burst", "rock_clink", "escape_pod", "boss_alert", "overweight", "airlift", "rescue"
         public float X;
         public float Depth;
         public string Label;
@@ -77,20 +120,26 @@ namespace BlueDiver.Sim
     }
 
     /// <summary>
-    /// 纯 C# 确定性白天潜海核心仿真（85% 忠实还原《潜水员戴夫》蓝洞三层潜猎 + 15% 纯 IAA 微创新）。
+    /// 纯 C# 确定性白天潜海核心仿真（三层蓝洞生态与深度潜猎战斗体系）：
+    /// - 360° 按住拖曳自由瞄准（瞄准缓时 0.78x）+ 轻点智能锁鱼；
+    /// - 近战潜水刀斩击（开箱/破袭/鲨鱼击退）+ 沉船战术武器箱（麻醉枪/钢网枪/雷电枪）+ 1~3星鱼获鲜活分级；
+    /// - 实体珊瑚礁石滑动碰撞 + 海底上升气泡洋流 + 44m/92m/132m 紧急逃生舱 + 游回水面自然登船。
     /// </summary>
     public sealed class DiveSim
     {
         public const float WorldHalfWidth = 6.4f;
         public const float MinDepth = 2.0f;
         public const float MaxDepth = 148.0f;
+        public const float DiverRadius = 0.48f;
 
         public DiveOutcome Outcome { get; private set; } = DiveOutcome.Running;
         public float DiverX { get; private set; }
-        public float DiverDepth { get; private set; } = 6f;
+        public float DiverDepth { get; private set; } = 7.5f;
+        public float DiverSpeedNorm { get; private set; } // 0..1.6 用于驱动多帧踢水动画速率
         public bool DiverFacingRight { get; private set; } = true;
         public float AimDirX { get; private set; } = 1f;
         public float AimDirY { get; private set; } = 0f;
+        public bool IsAiming { get; private set; }
         public float Oxygen { get; private set; }
         public float MaxOxygen { get; private set; }
         public float SafeDepth { get; private set; }
@@ -98,17 +147,28 @@ namespace BlueDiver.Sim
         public float CargoKg { get; private set; }
         public float DashStamina { get; private set; } = 1f;
         public bool IsDashing { get; private set; }
+        public bool InUpdraft { get; private set; }
         public bool PressureWarning { get; private set; }
         public bool Overweight => CargoKg > MaxCargoKg;
         public bool NearFullCargo => CargoKg >= MaxCargoKg * 0.90f;
+        public bool NearSurface => DiverDepth <= 3.1f && (DiveElapsed > 2.5f || Bag.Count > 0);
+        public OceanProp NearEscapePod { get; private set; }
+
         public float InvulnTimer { get; private set; }
         public float DiveElapsed { get; private set; }
         public float HarpoonCooldown { get; private set; }
+        public float KnifeCooldown { get; private set; }
+        public float KnifeSwingTimer { get; private set; }
+        public float SecondaryCooldown { get; private set; }
         public int BonusPearlGold { get; private set; }
 
-        // 原版灵魂：大鱼拉扯角力机制
+        // 副武器背包（麻醉步枪 / 钢丝网枪 / 高压雷电枪）
+        public SecondaryWeaponKind EquippedWeapon { get; private set; } = SecondaryWeaponKind.None;
+        public int WeaponAmmo { get; private set; }
+
+        // 大鱼拉扯角力机制
         public int StrugglingFishId { get; private set; } = -1;
-        public float StruggleProgress { get; private set; } // 0..1, reaches 1 => caught!
+        public float StruggleProgress { get; private set; }
         public float StruggleDecayRate { get; private set; } = 0.28f;
 
         // 肉鸽局内词条状态
@@ -120,16 +180,20 @@ namespace BlueDiver.Sim
         public bool HasIronShield { get; private set; }
         public readonly List<DivePerkDef> PendingChestChoices = new List<DivePerkDef>();
 
+        public readonly List<ReefObstacle> Reefs = new List<ReefObstacle>();
+        public readonly List<UpdraftZone> Updrafts = new List<UpdraftZone>();
         public readonly List<FishEntity> Fishes = new List<FishEntity>();
         public readonly List<OceanProp> Props = new List<OceanProp>();
         public readonly List<CaughtItem> Bag = new List<CaughtItem>();
         public readonly List<CaughtItem> BankedByAirlift = new List<CaughtItem>();
         public readonly HarpoonBolt MainBolt = new HarpoonBolt();
         public readonly HarpoonBolt SubBolt = new HarpoonBolt();
+        public readonly SecondaryProjectile SecShot = new SecondaryProjectile();
         public readonly List<DiveEvent> FrameEvents = new List<DiveEvent>();
 
         readonly Random _rng;
         readonly int _baseHarpoonDmg;
+        readonly int _baseKnifeDmg;
         int _nextEntityId = 1;
         bool _bossAnnounced;
         bool _overweightAlerted;
@@ -144,6 +208,7 @@ namespace BlueDiver.Sim
             SafeDepth = GameDefs.GetSafeDepth(progress.SuitLevel);
             MaxCargoKg = GameDefs.GetMaxCargoKg(progress.CargoLevel);
             _baseHarpoonDmg = GameDefs.GetHarpoonDamage(progress.HarpoonLevel);
+            _baseKnifeDmg = GameDefs.GetKnifeDamage(progress.HarpoonLevel);
             DiverX = 0f;
             DiverDepth = 7.5f;
             SpawnWorld(progress.Day);
@@ -153,46 +218,116 @@ namespace BlueDiver.Sim
         {
             Fishes.Clear();
             Props.Clear();
+            Reefs.Clear();
+            Updrafts.Clear();
 
-            // 浅海鱼群：首屏 [5..13m] 必刷 4 条活跃鱼群保证入水 0 秒满屏生机！
+            // 1. 有机实体珊瑚礁石障碍地形（避开 [0..13m] 首屏出生区，每层保留至少 6.5m 宽畅游通道）
+            var reefSpecs = new (float x, float d, float hw, float hh, int v)[]
+            {
+                (-3.6f, 18.5f, 1.35f, 0.85f, 0),
+                ( 3.5f, 29.0f, 1.40f, 0.90f, 0),
+                (-3.3f, 47.0f, 1.15f, 1.25f, 1),
+                ( 3.4f, 62.5f, 1.45f, 0.90f, 0),
+                (-3.6f, 79.0f, 1.20f, 1.30f, 1),
+                ( 3.5f, 96.5f, 1.45f, 0.95f, 0),
+                (-3.5f, 113.0f, 1.25f, 1.25f, 1),
+                ( 3.3f, 128.5f, 1.40f, 0.95f, 0),
+                (-3.2f, 140.0f, 1.35f, 0.85f, 0),
+            };
+            for (int i = 0; i < reefSpecs.Length; i++)
+            {
+                var r = reefSpecs[i];
+                float jitterX = (float)(_rng.NextDouble() * 0.6 - 0.3);
+                Reefs.Add(new ReefObstacle
+                {
+                    Id = _nextEntityId++,
+                    X = Math.Max(-WorldHalfWidth + r.hw + 0.3f, Math.Min(WorldHalfWidth - r.hw - 0.3f, r.x + jitterX)),
+                    Depth = r.d,
+                    HalfW = r.hw,
+                    HalfH = r.hh,
+                    Variant = r.v,
+                });
+            }
+
+            // 2. 三处深海上升气泡洋流（助力上浮并微回氧气）
+            Updrafts.Add(new UpdraftZone { Id = _nextEntityId++, X = 0.4f, DepthTop = 22f, DepthBottom = 38f, HalfW = 1.15f });
+            Updrafts.Add(new UpdraftZone { Id = _nextEntityId++, X = -0.8f, DepthTop = 66f, DepthBottom = 86f, HalfW = 1.25f });
+            Updrafts.Add(new UpdraftZone { Id = _nextEntityId++, X = 0.6f, DepthTop = 108f, DepthBottom = 130f, HalfW = 1.30f });
+
+            // 3. 蓝洞三层鱼群生态
             SpawnFish("clownfish", 3, 5.2f, 12.5f);
             SpawnFish("snapper", 2, 6.2f, 13.8f);
             SpawnFish("clownfish", 4, 14f, 34f);
             SpawnFish("snapper", 4, 16f, 42f);
             SpawnFish("jellyfish", 3, 20f, 62f);
 
-            // 中层高价鱼群 (40 - 90m)
             SpawnFish("lionfish", 4, 42f, 84f);
             SpawnFish("tuna", 4, 46f, 98f);
             SpawnFish("eel", 3, 62f, 118f);
 
-            // 深海猎手 & 巨齿白鲨 Boss (90 - 146m)
             SpawnFish("reefshark", 3, 76f, 134f);
             SpawnFish("boss_shark", 1, 118f, 136f);
 
-            // 氧气贝壳 (每层分布，提供续航路线规划)
-            float[] o2Depths = { 26f, 56f, 86f, 114f, 134f };
+            // 4. 氧气贝壳
+            float[] o2Depths = { 25f, 54f, 84f, 112f, 134f };
             for (int i = 0; i < o2Depths.Length; i++)
             {
                 Props.Add(new OceanProp
                 {
                     InstanceId = _nextEntityId++,
-                    IsChest = false,
-                    X = (i % 2 == 0 ? -1f : 1f) * (1.8f + (float)_rng.NextDouble() * 3.0f),
+                    Kind = OceanPropKind.OxygenClam,
+                    X = (i % 2 == 0 ? 1f : -1f) * (1.2f + (float)_rng.NextDouble() * 1.4f),
                     Depth = o2Depths[i],
                 });
             }
 
-            // 发光沉船武器箱 (首潜 14m 即可见第一个金箱体验肉鸽 3 选 1，中层和深海各 1 个！)
-            float[] chestDepths = { 14.5f, 64f, 110f };
+            // 5. 发光沉船词条金箱（肉鸽 3 选 1）
+            float[] chestDepths = { 14.5f, 68f, 112f };
             for (int i = 0; i < chestDepths.Length; i++)
             {
                 Props.Add(new OceanProp
                 {
                     InstanceId = _nextEntityId++,
-                    IsChest = true,
-                    X = (i == 0 ? 2.4f : (i == 1 ? -2.9f : 2.8f)),
+                    Kind = OceanPropKind.PerkChest,
+                    X = (i == 0 ? 2.4f : (i == 1 ? -1.4f : 1.9f)),
                     Depth = chestDepths[i],
+                });
+            }
+
+            // 6. 战术副武器箱（麻醉步枪 / 钢丝网枪 / 高压雷电枪）
+            var weaponSpawns = new (float x, float d, SecondaryWeaponKind w)[]
+            {
+                (-2.0f, 12.2f, SecondaryWeaponKind.NetGun),
+                ( 1.8f, 52.0f, SecondaryWeaponKind.TranqRifle),
+                (-1.6f, 100.0f, SecondaryWeaponKind.ShockHarpoon),
+            };
+            for (int i = 0; i < weaponSpawns.Length; i++)
+            {
+                Props.Add(new OceanProp
+                {
+                    InstanceId = _nextEntityId++,
+                    Kind = OceanPropKind.WeaponCrate,
+                    GrantedWeapon = weaponSpawns[i].w,
+                    X = weaponSpawns[i].x,
+                    Depth = weaponSpawns[i].d,
+                });
+            }
+
+            // 7. 原版灵魂：蓝洞三层紧急逃生舱浮标（44m / 92m / 132m）
+            var podSpawns = new (float x, float d)[]
+            {
+                ( 1.9f, 44.0f),
+                (-1.8f, 92.0f),
+                ( 1.4f, 132.0f),
+            };
+            for (int i = 0; i < podSpawns.Length; i++)
+            {
+                Props.Add(new OceanProp
+                {
+                    InstanceId = _nextEntityId++,
+                    Kind = OceanPropKind.EscapePod,
+                    X = podSpawns[i].x,
+                    Depth = podSpawns[i].d,
                 });
             }
         }
@@ -202,8 +337,10 @@ namespace BlueDiver.Sim
             var def = GameDefs.FindFish(id);
             for (int i = 0; i < count; i++)
             {
-                float x = (float)(_rng.NextDouble() * 2.0 - 1.0) * (WorldHalfWidth - 1.2f);
+                float x = (float)(_rng.NextDouble() * 2.0 - 1.0) * (WorldHalfWidth - 1.4f);
                 float d = minD + (float)_rng.NextDouble() * (maxD - minD);
+                // 避免鱼直接出生在礁石内部
+                if (IsInsideAnyReef(x, d, def.VisualRadius + 0.25f)) x = 0f;
                 bool right = _rng.Next(2) == 0;
                 Fishes.Add(new FishEntity
                 {
@@ -222,6 +359,48 @@ namespace BlueDiver.Sim
             }
         }
 
+        bool IsInsideAnyReef(float x, float d, float pad)
+        {
+            for (int i = 0; i < Reefs.Count; i++)
+            {
+                var r = Reefs[i];
+                if (Math.Abs(x - r.X) < r.HalfW + pad && Math.Abs(d - r.Depth) < r.HalfH + pad)
+                    return true;
+            }
+            return false;
+        }
+
+        void ResolveReefCollision(ref float x, ref float d, float radius)
+        {
+            for (int i = 0; i < Reefs.Count; i++)
+            {
+                var r = Reefs[i];
+                float closestX = Math.Max(r.X - r.HalfW, Math.Min(r.X + r.HalfW, x));
+                float closestY = Math.Max(r.Depth - r.HalfH, Math.Min(r.Depth + r.HalfH, d));
+                float dx = x - closestX;
+                float dy = d - closestY;
+                float distSq = dx * dx + dy * dy;
+                if (distSq < radius * radius)
+                {
+                    if (distSq > 0.0001f)
+                    {
+                        float dist = (float)Math.Sqrt(distSq);
+                        float push = radius - dist;
+                        x += (dx / dist) * push;
+                        d += (dy / dist) * push;
+                    }
+                    else
+                    {
+                        // 正中内部时沿最短轴推出
+                        float penX = (r.HalfW + radius) - Math.Abs(x - r.X);
+                        float penY = (r.HalfH + radius) - Math.Abs(d - r.Depth);
+                        if (penX < penY) x += (x >= r.X ? 1f : -1f) * penX;
+                        else d += (d >= r.Depth ? 1f : -1f) * penY;
+                    }
+                }
+            }
+        }
+
         public FishEntity FindNearestAimTarget(float maxRange = 6.2f)
         {
             FishEntity best = null;
@@ -229,12 +408,11 @@ namespace BlueDiver.Sim
             for (int i = 0; i < Fishes.Count; i++)
             {
                 var f = Fishes[i];
-                if (!f.Alive) continue;
+                if (!f.Alive || f.SleepTimer > 0f) continue;
                 float dx = f.X - DiverX;
                 float dy = f.Depth - DiverDepth;
                 float dist = (float)Math.Sqrt(dx * dx + dy * dy);
                 if (dist > maxRange) continue;
-                // Slightly prefer fish in front of diver
                 float facingBias = ((dx >= 0f) == DiverFacingRight) ? 0.85f : 1.08f;
                 float score = dist * facingBias;
                 if (score < bestScore)
@@ -244,6 +422,13 @@ namespace BlueDiver.Sim
                 }
             }
             return best;
+        }
+
+        public void SetAiming(bool aiming, float? dirX = null, float? dirY = null)
+        {
+            IsAiming = aiming && Outcome == DiveOutcome.Running;
+            if (IsAiming && dirX.HasValue && dirY.HasValue)
+                SetAimDirection(dirX.Value, dirY.Value);
         }
 
         public void SetAimDirection(float dx, float dy)
@@ -257,9 +442,9 @@ namespace BlueDiver.Sim
 
         public bool FireHarpoon(float? explicitDirX = null, float? explicitDirY = null)
         {
+            IsAiming = false;
             if (Outcome != DiveOutcome.Running) return false;
 
-            // 如果正在与大鱼拉扯，点击鱼叉键 = 强力拉扯！
             if (StrugglingFishId >= 0)
             {
                 YankStrugglingFish();
@@ -289,7 +474,7 @@ namespace BlueDiver.Sim
             MainBolt.DirX = AimDirX;
             MainBolt.DirY = AimDirY;
             MainBolt.TravelDist = 0f;
-            MainBolt.MaxRange = 5.4f;
+            MainBolt.MaxRange = 5.6f;
             MainBolt.IsSubBolt = false;
 
             if (HasTwinBolt)
@@ -303,11 +488,108 @@ namespace BlueDiver.Sim
                 SubBolt.DirX = (float)Math.Cos(angle);
                 SubBolt.DirY = (float)Math.Sin(angle);
                 SubBolt.TravelDist = 0f;
-                SubBolt.MaxRange = 5.0f;
+                SubBolt.MaxRange = 5.1f;
                 SubBolt.IsSubBolt = true;
             }
 
             HarpoonCooldown = 0.24f;
+            return true;
+        }
+
+        /// <summary>近战潜水刀斩击：瞬间劈开附近武器箱/氧贝，击退冲锋鲨鱼并近战杀鱼（1~2星品质）！</summary>
+        public bool SwingKnife()
+        {
+            if (Outcome != DiveOutcome.Running || KnifeCooldown > 0f) return false;
+            KnifeCooldown = 0.34f;
+            KnifeSwingTimer = 0.22f;
+
+            float slashX = DiverX + (DiverFacingRight ? 1.05f : -1.05f);
+            float slashD = DiverDepth;
+            FrameEvents.Add(new DiveEvent { Kind = "knife_slash", X = slashX, Depth = slashD, Label = "", Value = _baseKnifeDmg });
+
+            // 1. 劈开近处武器箱/氧气贝
+            for (int i = 0; i < Props.Count; i++)
+            {
+                var p = Props[i];
+                if (p.Collected || p.Kind == OceanPropKind.EscapePod) continue;
+                float dx = p.X - slashX;
+                float dy = p.Depth - slashD;
+                if (dx * dx + dy * dy <= 1.85f * 1.85f)
+                    CollectProp(p);
+            }
+
+            // 2. 斩击前方弧形范围内鱼群
+            for (int i = 0; i < Fishes.Count; i++)
+            {
+                var f = Fishes[i];
+                if (!f.Alive) continue;
+                float dx = f.X - slashX;
+                float dy = f.Depth - slashD;
+                float hitR = f.Def.VisualRadius + 1.35f;
+                if (dx * dx + dy * dy <= hitR * hitR)
+                {
+                    int dmg = _baseKnifeDmg;
+                    f.Hp -= dmg;
+                    f.HitFlashTimer = 0.16f;
+                    f.ChargeTimer = 0f;
+                    f.TelegraphTimer = 0f;
+                    // 刀击强力击退
+                    float kDir = f.X >= DiverX ? 1f : -1f;
+                    f.X = Math.Max(-WorldHalfWidth + 0.6f, Math.Min(WorldHalfWidth - 0.6f, f.X + kDir * 1.15f));
+                    f.StunTimer = Math.Max(f.StunTimer, 0.35f);
+                    FrameEvents.Add(new DiveEvent { Kind = "hit", X = f.X, Depth = f.Depth, Label = "斩 -" + dmg, Value = dmg });
+
+                    if (f.Hp <= 0)
+                    {
+                        // 刀杀快速解围，但星级降为 1~2 星（近战解围与鲜活品控取舍）
+                        int stars = HasSonarGold ? 3 : (f.Def.WeightKg <= 2.5f ? 2 : 1);
+                        CompleteCatchWithStars(f, stars, meatPortions: 1);
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>发射战术副武器（麻醉步枪 / 钢丝网枪 / 高压雷电枪）！</summary>
+        public bool FireSecondaryWeapon(float? explicitDirX = null, float? explicitDirY = null)
+        {
+            if (Outcome != DiveOutcome.Running) return false;
+            if (EquippedWeapon == SecondaryWeaponKind.None || WeaponAmmo <= 0) return false;
+            if (SecondaryCooldown > 0f || SecShot.Active) return false;
+
+            if (explicitDirX.HasValue && explicitDirY.HasValue)
+                SetAimDirection(explicitDirX.Value, explicitDirY.Value);
+            else
+            {
+                var t = FindNearestAimTarget(7.0f);
+                if (t != null) SetAimDirection(t.X - DiverX, t.Depth - DiverDepth);
+            }
+
+            WeaponAmmo--;
+            SecondaryCooldown = 0.42f;
+            SecShot.Active = true;
+            SecShot.Kind = EquippedWeapon;
+            SecShot.X = DiverX;
+            SecShot.Depth = DiverDepth;
+            SecShot.DirX = AimDirX;
+            SecShot.DirY = AimDirY;
+            SecShot.TravelDist = 0f;
+            SecShot.MaxRange = EquippedWeapon == SecondaryWeaponKind.NetGun ? 4.6f : 7.2f;
+            return true;
+        }
+
+        public bool ActivateNearestEscapePod()
+        {
+            if (Outcome != DiveOutcome.Running || NearEscapePod == null) return false;
+            FrameEvents.Add(new DiveEvent
+            {
+                Kind = "escape_pod",
+                X = NearEscapePod.X,
+                Depth = NearEscapePod.Depth,
+                Label = "逃生舱急速上浮！",
+                Value = Bag.Count
+            });
+            Outcome = DiveOutcome.ReturnedSafely;
             return true;
         }
 
@@ -326,7 +608,7 @@ namespace BlueDiver.Sim
             FrameEvents.Add(new DiveEvent { Kind = "hit", X = f.X, Depth = f.Depth, Label = "拉扯!", Value = 0 });
             if (StruggleProgress >= 1f)
             {
-                CompleteCatch(f, perfect: true);
+                CompleteCatchWithStars(f, 3, meatPortions: f.Def.WeightKg >= 4.5f ? 2 : 1);
                 StrugglingFishId = -1;
                 MainBolt.Active = false;
             }
@@ -338,28 +620,54 @@ namespace BlueDiver.Sim
             if (Outcome != DiveOutcome.Running) return;
 
             dt = Math.Min(0.05f, Math.Max(0f, dt));
-            DiveElapsed += dt;
-            if (InvulnTimer > 0f) InvulnTimer = Math.Max(0f, InvulnTimer - dt);
-            if (HarpoonCooldown > 0f) HarpoonCooldown = Math.Max(0f, HarpoonCooldown - dt);
+            // 瞄准缓时：自由拉弦瞄准时世界轻微降速至 0.78x，手机端爆头手感远超原版
+            float simDt = IsAiming ? dt * 0.78f : dt;
+            DiveElapsed += simDt;
+            if (InvulnTimer > 0f) InvulnTimer = Math.Max(0f, InvulnTimer - simDt);
+            if (HarpoonCooldown > 0f) HarpoonCooldown = Math.Max(0f, HarpoonCooldown - simDt);
+            if (KnifeCooldown > 0f) KnifeCooldown = Math.Max(0f, KnifeCooldown - simDt);
+            if (KnifeSwingTimer > 0f) KnifeSwingTimer = Math.Max(0f, KnifeSwingTimer - simDt);
+            if (SecondaryCooldown > 0f) SecondaryCooldown = Math.Max(0f, SecondaryCooldown - simDt);
 
-            // 1. 游动与冲刺物理
+            // 1. 游动、冲刺、洋流浮力与实体珊瑚礁石滑动碰撞
             float moveMag = (float)Math.Sqrt(moveX * moveX + moveY * moveY);
             if (moveMag > 1f) { moveX /= moveMag; moveY /= moveMag; }
 
-            IsDashing = dashHeld && moveMag > 0.15f && DashStamina > 0.06f;
+            IsDashing = dashHeld && moveMag > 0.15f && DashStamina > 0.06f && !IsAiming;
             if (IsDashing)
-                DashStamina = Math.Max(0f, DashStamina - dt * 0.48f);
+                DashStamina = Math.Max(0f, DashStamina - simDt * 0.48f);
             else
-                DashStamina = Math.Min(1f, DashStamina + dt * (HasTurboFin ? 0.55f : 0.28f));
+                DashStamina = Math.Min(1f, DashStamina + simDt * (HasTurboFin ? 0.55f : 0.28f));
 
-            float baseSpeed = 4.4f * (HasTurboFin ? 1.30f : 1f);
+            float baseSpeed = 4.5f * (HasTurboFin ? 1.30f : 1f);
             if (Overweight) baseSpeed *= 0.64f;
             if (IsDashing) baseSpeed *= 1.58f;
+            if (IsAiming) baseSpeed *= 0.45f;
             if (StrugglingFishId >= 0) baseSpeed *= 0.35f;
 
-            DiverX = Math.Max(-WorldHalfWidth, Math.Min(WorldHalfWidth, DiverX + moveX * baseSpeed * dt));
-            DiverDepth = Math.Max(MinDepth, Math.Min(MaxDepth, DiverDepth + moveY * baseSpeed * dt));
-            if (Math.Abs(moveX) > 0.12f && StrugglingFishId < 0)
+            // 检测是否处于海底上升洋流中
+            InUpdraft = false;
+            float updraftLift = 0f;
+            for (int i = 0; i < Updrafts.Count; i++)
+            {
+                var u = Updrafts[i];
+                if (Math.Abs(DiverX - u.X) <= u.HalfW && DiverDepth >= u.DepthTop && DiverDepth <= u.DepthBottom)
+                {
+                    InUpdraft = true;
+                    updraftLift = -3.2f; // 向上托举（深度减小）
+                    Oxygen = Math.Min(MaxOxygen, Oxygen + 3.2f * simDt);
+                    break;
+                }
+            }
+
+            float nextX = DiverX + moveX * baseSpeed * simDt;
+            float nextD = DiverDepth + (moveY * baseSpeed + updraftLift) * simDt;
+            ResolveReefCollision(ref nextX, ref nextD, DiverRadius);
+            DiverX = Math.Max(-WorldHalfWidth, Math.Min(WorldHalfWidth, nextX));
+            DiverDepth = Math.Max(MinDepth, Math.Min(MaxDepth, nextD));
+            DiverSpeedNorm = moveMag * (IsDashing ? 1.55f : 1f);
+
+            if (!IsAiming && Math.Abs(moveX) > 0.12f && StrugglingFishId < 0)
             {
                 DiverFacingRight = moveX > 0f;
                 var nearest = FindNearestAimTarget(6.4f);
@@ -372,28 +680,30 @@ namespace BlueDiver.Sim
                 }
             }
 
-            // 2. 氧气消耗（深水压强加倍消耗 + 冲刺微增消耗）
+            // 2. 氧气消耗（深水压强加倍消耗 + 冲刺微增）
             PressureWarning = DiverDepth > SafeDepth;
-            float o2Drain = 1.65f;
+            float o2Drain = 1.60f;
             if (DiverDepth > 40f) o2Drain += 0.35f;
             if (DiverDepth > 90f) o2Drain += 0.55f;
             if (PressureWarning) o2Drain *= 1.85f;
-            if (IsDashing) o2Drain += 0.95f;
+            if (IsDashing) o2Drain += 0.90f;
             if (HasO2Boost) o2Drain *= 0.75f;
 
-            Oxygen = Math.Max(0f, Oxygen - o2Drain * dt);
+            Oxygen = Math.Max(0f, Oxygen - o2Drain * simDt);
             if (Oxygen <= 0f)
             {
                 StrugglingFishId = -1;
                 MainBolt.Active = false;
                 SubBolt.Active = false;
+                SecShot.Active = false;
                 Outcome = DiveOutcome.NearDeathPrompt;
                 return;
             }
 
-            // 3. 更新鱼叉弹道
-            UpdateBolt(MainBolt, dt);
-            UpdateBolt(SubBolt, dt);
+            // 3. 更新鱼叉与副武器弹道
+            UpdateBolt(MainBolt, simDt);
+            UpdateBolt(SubBolt, simDt);
+            UpdateSecondaryProjectile(simDt);
 
             // 4. 更新大鱼拉扯角力
             if (StrugglingFishId >= 0)
@@ -405,9 +715,9 @@ namespace BlueDiver.Sim
                 }
                 else
                 {
-                    StruggleProgress -= StruggleDecayRate * dt;
-                    sf.X += (DiverX - sf.X) * dt * 1.4f;
-                    sf.Depth += (DiverDepth - sf.Depth) * dt * 1.4f;
+                    StruggleProgress -= StruggleDecayRate * simDt;
+                    sf.X += (DiverX - sf.X) * simDt * 1.4f;
+                    sf.Depth += (DiverDepth - sf.Depth) * simDt * 1.4f;
                     if (StruggleProgress <= 0f)
                     {
                         StrugglingFishId = -1;
@@ -418,17 +728,17 @@ namespace BlueDiver.Sim
                 }
             }
 
-            // 5. 更新海洋鱼类 AI & Boss 战
-            UpdateFishes(dt);
+            // 5. 更新海洋鱼类 AI & 催眠活捉判定
+            UpdateFishes(simDt);
 
-            // 6. 互动海底道具（氧气贝壳 + 沉船武器箱）
+            // 6. 互动海底道具（氧贝 / 词条金箱 / 战术武器箱 / 紧急逃生舱接近检测）
             UpdateProps();
         }
 
         void UpdateBolt(HarpoonBolt b, float dt)
         {
             if (!b.Active) return;
-            float boltSpeed = b.Returning ? 14.5f : 16.0f;
+            float boltSpeed = b.Returning ? 15.0f : 16.5f;
 
             if (!b.Returning)
             {
@@ -436,7 +746,14 @@ namespace BlueDiver.Sim
                 b.Depth += b.DirY * boltSpeed * dt;
                 b.TravelDist += boltSpeed * dt;
 
-                // 碰撞鱼群
+                // 鱼叉撞击实体珊瑚礁石弹回并迸发火花！
+                if (IsInsideAnyReef(b.X, b.Depth, 0.12f))
+                {
+                    b.Returning = true;
+                    FrameEvents.Add(new DiveEvent { Kind = "rock_clink", X = b.X, Depth = b.Depth, Label = "铛!", Value = 0 });
+                    return;
+                }
+
                 for (int i = 0; i < Fishes.Count; i++)
                 {
                     var f = Fishes[i];
@@ -460,13 +777,131 @@ namespace BlueDiver.Sim
                 float dy = DiverDepth - b.Depth;
                 float dist = (float)Math.Sqrt(dx * dx + dy * dy);
                 if (dist < 0.65f)
-                {
                     b.Active = false;
-                }
                 else
                 {
                     b.X += (dx / dist) * boltSpeed * dt;
                     b.Depth += (dy / dist) * boltSpeed * dt;
+                }
+            }
+        }
+
+        void UpdateSecondaryProjectile(float dt)
+        {
+            if (!SecShot.Active) return;
+            float spd = SecShot.Kind == SecondaryWeaponKind.NetGun ? 12.5f : 18.0f;
+            SecShot.X += SecShot.DirX * spd * dt;
+            SecShot.Depth += SecShot.DirY * spd * dt;
+            SecShot.TravelDist += spd * dt;
+
+            bool hitReef = IsInsideAnyReef(SecShot.X, SecShot.Depth, 0.12f);
+            bool hitBoundary = SecShot.TravelDist >= SecShot.MaxRange || Math.Abs(SecShot.X) > WorldHalfWidth || SecShot.Depth < 1.5f || SecShot.Depth > MaxDepth;
+
+            if (SecShot.Kind == SecondaryWeaponKind.NetGun)
+            {
+                bool hitAnyFish = false;
+                for (int i = 0; i < Fishes.Count; i++)
+                {
+                    var f = Fishes[i];
+                    if (!f.Alive) continue;
+                    float dx = f.X - SecShot.X;
+                    float dy = f.Depth - SecShot.Depth;
+                    if (dx * dx + dy * dy <= (f.Def.VisualRadius + 0.6f) * (f.Def.VisualRadius + 0.6f))
+                    {
+                        hitAnyFish = true;
+                        break;
+                    }
+                }
+                if (hitAnyFish || hitReef || hitBoundary)
+                {
+                    // 展开钢丝鱼网 AoE 捕捞（最多 3 条中小鱼直接 ★★★ 鲜活入箱！）
+                    int caught = 0;
+                    for (int i = 0; i < Fishes.Count && caught < 3; i++)
+                    {
+                        var f = Fishes[i];
+                        if (!f.Alive || f.Def.IsBoss) continue;
+                        float dx = f.X - SecShot.X;
+                        float dy = f.Depth - SecShot.Depth;
+                        if (dx * dx + dy * dy <= 2.65f * 2.65f)
+                        {
+                            if (f.Def.WeightKg <= 6.0f)
+                            {
+                                CompleteCatchWithStars(f, 3, meatPortions: 2);
+                                caught++;
+                            }
+                            else
+                            {
+                                f.StunTimer = Math.Max(f.StunTimer, 2.0f);
+                                FrameEvents.Add(new DiveEvent { Kind = "hit", X = f.X, Depth = f.Depth, Label = "网缚减速!", Value = 0 });
+                            }
+                        }
+                    }
+                    FrameEvents.Add(new DiveEvent { Kind = "net_burst", X = SecShot.X, Depth = SecShot.Depth, Label = caught > 0 ? $"钢网三星活捉 x{caught}!" : "撒网展开!", Value = caught });
+                    SecShot.Active = false;
+                }
+                return;
+            }
+
+            if (hitReef || hitBoundary)
+            {
+                SecShot.Active = false;
+                return;
+            }
+
+            for (int i = 0; i < Fishes.Count; i++)
+            {
+                var f = Fishes[i];
+                if (!f.Alive) continue;
+                float dx = f.X - SecShot.X;
+                float dy = f.Depth - SecShot.Depth;
+                float r = f.Def.VisualRadius + 0.40f;
+                if (dx * dx + dy * dy <= r * r)
+                {
+                    if (SecShot.Kind == SecondaryWeaponKind.TranqRifle)
+                    {
+                        if (!f.Def.IsBoss)
+                        {
+                            f.SleepTimer = 5.5f;
+                            f.ChargeTimer = 0f;
+                            f.TelegraphTimer = 0f;
+                            FrameEvents.Add(new DiveEvent { Kind = "tranq_sleep", X = f.X, Depth = f.Depth, Label = "ZzZ 催眠成功!靠近活捉", Value = 0 });
+                        }
+                        else
+                        {
+                            int dmg = _baseHarpoonDmg + 24;
+                            f.Hp -= dmg;
+                            f.StunTimer = 1.6f;
+                            FrameEvents.Add(new DiveEvent { Kind = "tranq_sleep", X = f.X, Depth = f.Depth, Label = $"麻醉麻痹 -{dmg}", Value = dmg });
+                            if (f.Hp <= 0) CompleteCatchWithStars(f, 3, meatPortions: 2);
+                        }
+                    }
+                    else if (SecShot.Kind == SecondaryWeaponKind.ShockHarpoon)
+                    {
+                        int dmg = (int)Math.Round(_baseHarpoonDmg * 2.15f) + 22;
+                        f.Hp -= dmg;
+                        f.StunTimer = 1.5f;
+                        f.HitFlashTimer = 0.22f;
+                        FrameEvents.Add(new DiveEvent { Kind = "shock_burst", X = f.X, Depth = f.Depth, Label = $"高压雷击 -{dmg}!", Value = dmg });
+                        // 连锁电弧击伤 3.0m 内其它鱼
+                        for (int j = 0; j < Fishes.Count; j++)
+                        {
+                            var o = Fishes[j];
+                            if (!o.Alive || o == f) continue;
+                            float odx = o.X - f.X;
+                            float ody = o.Depth - f.Depth;
+                            if (odx * odx + ody * ody <= 3.0f * 3.0f)
+                            {
+                                int arcDmg = dmg / 2;
+                                o.Hp -= arcDmg;
+                                o.StunTimer = 1.0f;
+                                o.HitFlashTimer = 0.16f;
+                                if (o.Hp <= 0) CompleteCatchWithStars(o, 3, meatPortions: 1);
+                            }
+                        }
+                        if (f.Hp <= 0) CompleteCatchWithStars(f, 3, meatPortions: f.Def.WeightKg >= 4.5f ? 2 : 1);
+                    }
+                    SecShot.Active = false;
+                    return;
                 }
             }
         }
@@ -487,7 +922,6 @@ namespace BlueDiver.Sim
 
             if (f.Hp <= 0)
             {
-                // 大鱼/Boss 触发原版灵魂拉扯角力（小鱼直接一叉捕获！）
                 if (!b.IsSubBolt && f.Def.WeightKg >= 4.5f && StrugglingFishId < 0)
                 {
                     f.Hp = 1;
@@ -497,16 +931,14 @@ namespace BlueDiver.Sim
                     b.Returning = false;
                     return;
                 }
-                CompleteCatch(f, perfect: f.Def.WeightKg < 4.5f || HasSonarGold);
+                int stars = (f.Def.WeightKg < 4.5f || HasSonarGold) ? 3 : 2;
+                CompleteCatchWithStars(f, stars, meatPortions: stars == 3 && f.Def.WeightKg >= 2.5f ? 2 : 1);
                 b.Returning = true;
             }
             else
             {
-                // 受惊逃窜或愤怒反击
                 if (f.Def.Aggressive)
-                {
                     f.TelegraphTimer = Math.Max(f.TelegraphTimer, 0.50f);
-                }
                 else
                 {
                     float fleeDir = f.X >= DiverX ? 1f : -1f;
@@ -518,28 +950,32 @@ namespace BlueDiver.Sim
             }
         }
 
-        void CompleteCatch(FishEntity f, bool perfect)
+        void CompleteCatchWithStars(FishEntity f, int stars, int meatPortions)
         {
             if (!f.Alive) return;
             f.Alive = false;
-            int stars = (perfect || HasSonarGold) ? 3 : 2;
-            int estPrice = (int)Math.Round(f.Def.BasePrice * (stars == 3 ? 1.25f : 1.0f));
+            stars = HasSonarGold ? 3 : Math.Max(1, Math.Min(3, stars));
+            float mult = stars == 3 ? 1.35f : (stars == 2 ? 1.0f : 0.80f);
+            int estPrice = (int)Math.Round(f.Def.BasePrice * mult);
             Bag.Add(new CaughtItem
             {
                 FishId = f.Def.Id,
                 Stars = stars,
                 WeightKg = f.Def.WeightKg,
                 EstPrice = estPrice,
+                MeatPortions = Math.Max(1, meatPortions),
             });
             CargoKg += f.Def.WeightKg;
             if (HasSonarGold) BonusPearlGold += Math.Max(15, f.Def.BasePrice / 3);
 
+            string starText = stars == 3 ? "★★★" : (stars == 2 ? "★★" : "★");
+            string portionSuffix = meatPortions > 1 ? $" x{meatPortions}份" : "";
             FrameEvents.Add(new DiveEvent
             {
                 Kind = "catch",
                 X = f.X,
                 Depth = f.Depth,
-                Label = $"{f.Def.Name} {(stars == 3 ? "★★★" : "★★")}",
+                Label = $"{f.Def.Name} {starText}{portionSuffix}",
                 Value = estPrice,
             });
 
@@ -565,16 +1001,27 @@ namespace BlueDiver.Sim
                 if (!f.Alive) continue;
                 f.SwimPhase += dt * (f.Def.IsBoss ? 2.5f : 4.2f);
                 if (f.HitFlashTimer > 0f) f.HitFlashTimer = Math.Max(0f, f.HitFlashTimer - dt);
+
+                float dx = DiverX - f.X;
+                float dy = DiverDepth - f.Depth;
+                float dist = (float)Math.Sqrt(dx * dx + dy * dy);
+
+                // 被麻醉催眠的鱼静静漂浮，游过去直接三星鲜活活捉（2 份极品鱼肉！）
+                if (f.SleepTimer > 0f)
+                {
+                    f.SleepTimer = Math.Max(0f, f.SleepTimer - dt);
+                    f.Depth = Math.Max(f.Def.MinDepth, f.Depth - 0.12f * dt);
+                    if (dist <= f.Def.VisualRadius + 1.15f)
+                        CompleteCatchWithStars(f, 3, meatPortions: 2);
+                    continue;
+                }
+
                 if (f.StunTimer > 0f)
                 {
                     f.StunTimer = Math.Max(0f, f.StunTimer - dt);
                     continue;
                 }
                 if (f.InstanceId == StrugglingFishId) continue;
-
-                float dx = DiverX - f.X;
-                float dy = DiverDepth - f.Depth;
-                float dist = (float)Math.Sqrt(dx * dx + dy * dy);
 
                 if (f.Def.IsBoss && !_bossAnnounced && dist < 16f)
                 {
@@ -608,16 +1055,11 @@ namespace BlueDiver.Sim
                     {
                         float aggroRange = f.Def.IsBoss ? 9.5f : 5.6f;
                         if (dist < aggroRange)
-                        {
                             f.TelegraphTimer = f.Def.IsBoss ? 0.72f : 0.62f;
-                        }
                         else
-                        {
                             CruiseFish(f, dt);
-                        }
                     }
 
-                    // 攻击判定
                     float hitDist = f.Def.VisualRadius + 0.55f;
                     if (dist < hitDist && InvulnTimer <= 0f)
                     {
@@ -626,10 +1068,12 @@ namespace BlueDiver.Sim
                         Oxygen = Math.Max(0f, Oxygen - dmgO2);
                         InvulnTimer = 1.25f;
                         f.ChargeTimer = 0f;
-                        // 击退
                         float kb = Math.Max(0.1f, dist);
-                        DiverX = Math.Max(-WorldHalfWidth, Math.Min(WorldHalfWidth, DiverX + (dx / kb) * 1.4f));
-                        DiverDepth = Math.Max(MinDepth, Math.Min(MaxDepth, DiverDepth + (dy / kb) * 1.1f));
+                        float nx = DiverX + (dx / kb) * 1.4f;
+                        float nd = DiverDepth + (dy / kb) * 1.1f;
+                        ResolveReefCollision(ref nx, ref nd, DiverRadius);
+                        DiverX = Math.Max(-WorldHalfWidth, Math.Min(WorldHalfWidth, nx));
+                        DiverDepth = Math.Max(MinDepth, Math.Min(MaxDepth, nd));
                         FrameEvents.Add(new DiveEvent { Kind = "hurt", X = DiverX, Depth = DiverDepth, Label = $"-{dmgO2:F0} O2!", Value = (int)dmgO2 });
                     }
                 }
@@ -646,7 +1090,13 @@ namespace BlueDiver.Sim
                     }
                 }
 
-                // 边界回弹
+                // 鱼群同样绕开实体礁石
+                float fx = f.X, fd = f.Depth;
+                ResolveReefCollision(ref fx, ref fd, f.Def.VisualRadius * 0.7f);
+                if (Math.Abs(fx - f.X) > 0.02f) { f.Vx = -f.Vx; f.FacingRight = f.Vx > 0f; }
+                f.X = fx;
+                f.Depth = fd;
+
                 if (f.X < -WorldHalfWidth + 0.6f) { f.X = -WorldHalfWidth + 0.6f; f.Vx = Math.Abs(f.Vx); f.FacingRight = true; }
                 if (f.X > WorldHalfWidth - 0.6f) { f.X = WorldHalfWidth - 0.6f; f.Vx = -Math.Abs(f.Vx); f.FacingRight = false; }
                 f.Depth = Math.Max(f.Def.MinDepth, Math.Min(f.Def.MaxDepth, f.Depth));
@@ -667,29 +1117,58 @@ namespace BlueDiver.Sim
 
         void UpdateProps()
         {
+            NearEscapePod = null;
             for (int i = 0; i < Props.Count; i++)
             {
                 var p = Props[i];
                 if (p.Collected) continue;
                 float dx = p.X - DiverX;
                 float dy = p.Depth - DiverDepth;
-                if (dx * dx + dy * dy <= 1.45f * 1.45f)
+                float dSq = dx * dx + dy * dy;
+
+                if (p.Kind == OceanPropKind.EscapePod)
                 {
-                    p.Collected = true;
-                    if (!p.IsChest)
-                    {
-                        float gain = MaxOxygen * 0.45f;
-                        Oxygen = Math.Min(MaxOxygen, Oxygen + gain);
-                        FrameEvents.Add(new DiveEvent { Kind = "oxygen", X = p.X, Depth = p.Depth, Label = $"+{gain:F0} O2", Value = (int)gain });
-                    }
-                    else
-                    {
-                        BuildChestChoices();
-                        Outcome = DiveOutcome.WaitingChestPick;
-                        FrameEvents.Add(new DiveEvent { Kind = "chest", X = p.X, Depth = p.Depth, Label = "沉船神兵箱!", Value = 0 });
-                        return;
-                    }
+                    if (dSq <= 2.35f * 2.35f)
+                        NearEscapePod = p;
+                    continue;
                 }
+
+                if (dSq <= 1.45f * 1.45f)
+                {
+                    CollectProp(p);
+                    if (Outcome == DiveOutcome.WaitingChestPick) return;
+                }
+            }
+        }
+
+        void CollectProp(OceanProp p)
+        {
+            if (p.Collected) return;
+            p.Collected = true;
+            if (p.Kind == OceanPropKind.OxygenClam)
+            {
+                float gain = MaxOxygen * 0.45f;
+                Oxygen = Math.Min(MaxOxygen, Oxygen + gain);
+                FrameEvents.Add(new DiveEvent { Kind = "oxygen", X = p.X, Depth = p.Depth, Label = $"+{gain:F0} O2", Value = (int)gain });
+            }
+            else if (p.Kind == OceanPropKind.WeaponCrate)
+            {
+                EquippedWeapon = p.GrantedWeapon == SecondaryWeaponKind.None ? SecondaryWeaponKind.NetGun : p.GrantedWeapon;
+                WeaponAmmo = GameDefs.GetSecondaryWeaponMaxAmmo(EquippedWeapon);
+                FrameEvents.Add(new DiveEvent
+                {
+                    Kind = "weapon_crate",
+                    X = p.X,
+                    Depth = p.Depth,
+                    Label = $"拾取 {GameDefs.GetSecondaryWeaponName(EquippedWeapon)} x{WeaponAmmo}!",
+                    Value = WeaponAmmo,
+                });
+            }
+            else if (p.Kind == OceanPropKind.PerkChest)
+            {
+                BuildChestChoices();
+                Outcome = DiveOutcome.WaitingChestPick;
+                FrameEvents.Add(new DiveEvent { Kind = "chest", X = p.X, Depth = p.Depth, Label = "沉船神兵箱!", Value = 0 });
             }
         }
 
@@ -763,7 +1242,6 @@ namespace BlueDiver.Sim
             Outcome = DiveOutcome.Running;
         }
 
-        /// <summary>纯 IAA 痛点 #2：海底空运无人机清空负重并将鱼获提前安全送回船上！</summary>
         public int AirliftCargoViaAd()
         {
             int count = Bag.Count;
@@ -777,7 +1255,6 @@ namespace BlueDiver.Sim
             return count;
         }
 
-        /// <summary>纯 IAA 痛点 #1：濒死紧急救援无人机（回满氧气 + 5 秒无敌 + 100% 保住全部鱼获继续潜海！）</summary>
         public void RescueDroneReviveViaAd()
         {
             if (Outcome != DiveOutcome.NearDeathPrompt) return;
@@ -788,7 +1265,6 @@ namespace BlueDiver.Sim
             FrameEvents.Add(new DiveEvent { Kind = "rescue", X = DiverX, Depth = DiverDepth, Label = "救援满氧护盾！", Value = 100 });
         }
 
-        /// <summary>放弃救援：只保留价值最高的 1 条鱼并返航（完全还原原版《潜水员戴夫》濒死机制！）。</summary>
         public void GiveUpRescueKeepOne()
         {
             if (Bag.Count > 1)
@@ -803,10 +1279,7 @@ namespace BlueDiver.Sim
             Outcome = DiveOutcome.RescuedKeepOne;
         }
 
-        public void SurfaceSafely()
-        {
-            Outcome = DiveOutcome.ReturnedSafely;
-        }
+        public void SurfaceSafely() => Outcome = DiveOutcome.ReturnedSafely;
 
         public List<CaughtItem> CollectAllSafeFish()
         {

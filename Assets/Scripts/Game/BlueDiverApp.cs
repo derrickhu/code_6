@@ -17,8 +17,8 @@ namespace BlueDiver.Game
     }
 
     /// <summary>
-    /// 《蓝洞食堂》（code_6）顶级纯 IAA 可玩 Demo 总控：
-    /// 工作室 v2.0 标准启动封面 → 渔船甲板旗舰主城 ⇄ 白天蓝洞深海潜猎 ⇄ 夜晚海鲜寿司屋冲刺经营。
+    /// 《蓝洞食堂》（code_6）顶级深海潜猎×海鲜寿司屋纯 IAA 总控：
+    /// 工作室 v2.0 统一合规启动封面 → 渔船甲板旗舰主城 ⇄ 白天蓝洞深海潜猎 ⇄ 夜晚海鲜寿司屋冲刺经营。
     /// </summary>
     public sealed class BlueDiverApp : MonoBehaviour
     {
@@ -26,6 +26,9 @@ namespace BlueDiver.Game
 
         public PlayerProgress Progress { get; private set; }
         public AppScreen CurrentScreen { get; private set; } = AppScreen.Loading;
+        public BoatHubView BoatHub => _boatHub;
+        public DivingView DivingView => _divingView;
+        public SushiBarView SushiView => _sushiView;
 
         GameObject _loadingRoot;
         RectTransform _loadingFillMask;
@@ -35,7 +38,7 @@ namespace BlueDiver.Game
         DivingView _divingView;
         SushiBarView _sushiView;
 
-        // 体验版激励补给通道蒙层（无研发术语、高质感航海羊皮纸窗）
+        // 体验版 / 开发工具激励补给通道蒙层（真机优先走真实微信 multiton 激励视频）
         GameObject _adOverlay;
         Text _adCountdownText;
         Text _adPlacementText;
@@ -58,6 +61,7 @@ namespace BlueDiver.Game
             Application.runInBackground = true;
 
             PlatformService.Boot();
+            PlatformService.CloudProgressMerged += OnCloudProgressMerged;
             Progress = PlatformService.LoadProgress();
             PortraitViewport.Init(transform);
             AudioManager.Create(transform, Progress.BgmMuted, Progress.SfxMuted);
@@ -72,10 +76,23 @@ namespace BlueDiver.Game
             _divingView.SetVisible(false);
             _sushiView.SetVisible(false);
 
+            VfxOverlay.Create(PortraitViewport.PhoneRoot);
             PortraitViewport.FloatLayer.SetAsLastSibling();
             if (_adOverlay != null) _adOverlay.transform.SetAsLastSibling();
 
             StartCoroutine(RunLoadingFlow());
+        }
+
+        void OnDestroy()
+        {
+            PlatformService.CloudProgressMerged -= OnCloudProgressMerged;
+        }
+
+        void OnCloudProgressMerged(PlayerProgress remote)
+        {
+            if (remote == null) return;
+            Progress = remote;
+            if (CurrentScreen == AppScreen.BoatHub && _boatHub != null) _boatHub.Refresh();
         }
 
         static string GetCliArg(string key)
@@ -89,6 +106,7 @@ namespace BlueDiver.Game
         public void SetLoadingProgressForInspect(float progress, string phaseLabel)
         {
             float p = Mathf.Clamp01(progress);
+            if (_loadingRoot != null) _loadingRoot.SetActive(true);
             if (_loadingFillMask != null) _loadingFillMask.anchorMax = new Vector2(Mathf.Max(0.04f, p), 1f);
             if (_loadingHeadGlow != null)
             {
@@ -98,17 +116,28 @@ namespace BlueDiver.Game
             if (_loadingTip != null) _loadingTip.text = phaseLabel;
         }
 
+        public void HideLoadingForAudit()
+        {
+            if (_loadingRoot != null) _loadingRoot.SetActive(false);
+        }
+
+        public void ResetFreshProgress()
+        {
+            Progress = new PlayerProgress();
+            Save();
+            ShowBoatHub();
+            UiKit.SpawnFloatingToast("存档已重置为第 1 天纯净新档！", new Vector2(0f, 160f), new Color(0.72f, 0.98f, 1f), 32);
+        }
+
         IEnumerator RunVisualQaCapture(string outDir)
         {
             System.IO.Directory.CreateDirectory(outDir);
 
-            // 1. Loading Screen（定帧 76% 展示雕塑金槽与前端流光星芒）
             SetLoadingProgressForInspect(0.76f, "正在探测阳光蓝洞洋流... 76%");
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outDir, "01_loading.png"));
             yield return new WaitForSecondsRealtime(0.22f);
 
-            // 2. Boat Hub（旗舰主城）
             if (_loadingRoot != null) _loadingRoot.SetActive(false);
             ShowBoatHub();
             yield return new WaitForSecondsRealtime(0.22f);
@@ -116,14 +145,12 @@ namespace BlueDiver.Game
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outDir, "02_boat_hub.png"));
             yield return new WaitForSecondsRealtime(0.20f);
 
-            // 2b. 装备工坊弹窗（航海石青奶油羊皮纸 + 暖瓷待赚钮）
             _boatHub.OpenGearForQa();
             yield return new WaitForSecondsRealtime(0.18f);
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outDir, "02b_gear_modal.png"));
             yield return new WaitForSecondsRealtime(0.18f);
 
-            // 2c. 头像个人中心弹窗（纯净四区，零设置底栏、零 Debug 外露）
             _boatHub.OpenProfileForQa();
             yield return new WaitForSecondsRealtime(0.18f);
             yield return new WaitForEndOfFrame();
@@ -131,15 +158,13 @@ namespace BlueDiver.Game
             yield return new WaitForSecondsRealtime(0.18f);
             _boatHub.CloseModalForQa();
 
-            // 3. Daytime Diving Ocean（珊瑚峡谷视差 + 斜角潜水仪 + 黄金鱼叉钮）
             StartDiveSession();
             yield return new WaitForSecondsRealtime(0.45f);
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outDir, "03_diving_ocean.png"));
             yield return new WaitForSecondsRealtime(0.22f);
 
-            // 4. Nighttime Sushi Bar Prep & Live Rush
-            foreach (var fid in new[] { "tuna", "snapper", "clownfish", "lionfish" })
+            foreach (var fid in new[] { "tuna", "snapper", "clownfish", "lionfish", "eel" })
             {
                 var st = Progress.GetOrCreateStock(fid);
                 st.Count = 5;
@@ -176,83 +201,43 @@ namespace BlueDiver.Game
             UiKit.Stretch(root);
             _loadingRoot = root.gameObject;
 
-            var bg = UiKit.CreateImage("BgSplash", root, UiKit.LoadArtSprite("Bg/bg_loading"));
+            // 工作室 v2.0 统一合成封面底图（内置官方 CADPA 12+ 适龄标、书法主标、健康游戏忠告与动态版本号）
+            var coverSp = UiKit.LoadArtSprite("UI/loading_cover") ?? UiKit.LoadArtSprite("Bg/bg_loading");
+            var bg = UiKit.CreateImage("BgSplash", root, coverSp);
             UiKit.Stretch(bg.rectTransform);
             bg.preserveAspect = false;
 
-            // 工作室 v2.0 标准无缝大气暗场底板（顶部透明自然过渡，零生硬黑盒子！）
-            var botPlate = UiKit.CreateImage("PlateBottom", root, UiKit.LoadArtSprite("UI/Studio/Loading/plate_bottom_obsidian"));
-            botPlate.preserveAspect = false;
-            botPlate.raycastTarget = false;
-            botPlate.rectTransform.SetAnchors(0f, 0f, 1f, 0.365f);
-
-            // 官方 T/CADPA 1—2021 蓝色 12+ 适龄提示徽章（严守 21:9 左安全区 left>=144px）
-            var cadpa = UiKit.CreateImage("Cadpa12", root, UiKit.LoadArtSprite("UI/Studio/Loading/cadpa_12"));
-            cadpa.raycastTarget = false;
-            cadpa.rectTransform.SetAnchors(0.055f, 0.880f, 0.160f, 0.942f);
-
-            // 游戏主标题与副标题（稳居顶部阳光区，避让主角面罩与红鲷鱼）
-            var title = UiKit.CreateText("Title", root, "蓝 洞 食 堂", 96, new Color(1f, 0.95f, 0.76f),
-                TextAnchor.MiddleCenter, true, true, new Color(0.06f, 0.16f, 0.28f, 0.94f));
-            title.rectTransform.SetAnchors(0.14f, 0.835f, 0.88f, 0.935f);
-            var titleShadow = title.gameObject.AddComponent<Shadow>();
-            titleShadow.effectColor = new Color(0.04f, 0.11f, 0.20f, 0.72f);
-            titleShadow.effectDistance = new Vector2(0f, -6f);
-
-            var subPill = UiKit.CreateSkinPanel("SubRibbon", root, "UI/Studio/Pills/pill_obsidian", new Color(1f, 1f, 1f, 0.86f), true);
-            subPill.raycastTarget = false;
-            subPill.rectTransform.SetAnchors(0.19f, 0.778f, 0.81f, 0.822f);
-            var sub = UiKit.CreateText("SubTitle", subPill.transform, "白天潜海叉大鲨 · 夜里开海鲜寿司铺", 27,
-                new Color(0.96f, 0.98f, 1f), TextAnchor.MiddleCenter, true, true);
-            UiKit.Stretch(sub.rectTransform, 14f, 4f, 14f, 4f);
-
-            // 工作室 v2.0 雕塑金进度槽 + RectMask2D 无变形光泽填充 + 前端流光星芒
-            var slot = UiKit.CreateImage("BarSlot", root, UiKit.LoadArtSprite("UI/Studio/Loading/bar_slot_gold"));
-            slot.preserveAspect = false;
-            slot.raycastTarget = false;
-            slot.rectTransform.SetAnchors(0.11f, 0.174f, 0.89f, 0.222f);
-
-            var innerWindow = UiKit.CreateRect("BarWindow", slot.transform);
-            innerWindow.SetAnchors(0.112f, 0.38f, 0.888f, 0.62f);
+            // 精确叠合工作室 v2.0 进度槽填充条 + 前端星芒（与 loading-cover.json barBottom=246 像素级对齐）
+            var innerWindow = UiKit.CreateRect("BarWindow", root);
+            innerWindow.SetAnchors(0.222f, 0.192f, 0.778f, 0.204f);
 
             _loadingFillMask = UiKit.CreateRect("FillMask", innerWindow);
             _loadingFillMask.SetAnchors(0f, 0f, 0.08f, 1f);
             _loadingFillMask.gameObject.AddComponent<RectMask2D>();
 
-            var fillImg = UiKit.CreateImage("BarFill", _loadingFillMask, UiKit.LoadArtSprite("UI/Studio/Loading/bar_fill_gold"));
+            var fillSp = UiKit.LoadArtSprite("UI/loading_bar_fill") ?? UiKit.LoadArtSprite("UI/Studio/Loading/bar_fill_gold");
+            var fillImg = UiKit.CreateImage("BarFill", _loadingFillMask, fillSp);
             fillImg.preserveAspect = false;
             fillImg.raycastTarget = false;
-            fillImg.rectTransform.anchorMin = Vector2.zero;
-            fillImg.rectTransform.anchorMax = Vector2.one;
-            fillImg.rectTransform.offsetMin = Vector2.zero;
-            fillImg.rectTransform.offsetMax = Vector2.zero;
+            UiKit.Stretch(fillImg.rectTransform);
 
-            var glowImg = UiKit.CreateImage("HeadGlow", innerWindow, UiKit.LoadArtSprite("UI/Studio/Loading/bar_head_glow"));
+            var glowSp = UiKit.LoadArtSprite("UI/loading_bar_head") ?? UiKit.LoadArtSprite("UI/Studio/Loading/bar_head_glow");
+            var glowImg = UiKit.CreateImage("HeadGlow", innerWindow, glowSp);
             glowImg.raycastTarget = false;
             _loadingHeadGlow = glowImg.rectTransform;
             _loadingHeadGlow.anchorMin = new Vector2(0.08f, 0.5f);
             _loadingHeadGlow.anchorMax = new Vector2(0.08f, 0.5f);
-            _loadingHeadGlow.sizeDelta = new Vector2(74f, 74f);
+            _loadingHeadGlow.sizeDelta = new Vector2(68f, 68f);
             _loadingHeadGlow.anchoredPosition = Vector2.zero;
 
             _loadingTip = UiKit.CreateText("Tip", root, "正在探测阳光蓝洞洋流... 0%", 26, new Color(0.96f, 0.98f, 1f), TextAnchor.MiddleCenter, false, true);
-            _loadingTip.rectTransform.SetAnchors(0.12f, 0.222f, 0.88f, 0.262f);
+            _loadingTip.rectTransform.SetAnchors(0.12f, 0.212f, 0.88f, 0.252f);
 
-            // 《健康游戏忠告》双菱纹饰线 + 48 字国家标准忠告（合规脚标豁免 20-21px）
-            var div = UiKit.CreateImage("HealthDivider", root, UiKit.LoadArtSprite("UI/Studio/Loading/divider_gold"));
-            div.preserveAspect = true;
-            div.raycastTarget = false;
-            div.rectTransform.SetAnchors(0.14f, 0.130f, 0.86f, 0.158f);
-            var divTitle = UiKit.CreateText("DivTitle", div.transform, "健康游戏忠告", 22, new Color(0.98f, 0.86f, 0.54f), TextAnchor.MiddleCenter, true, false);
-            UiKit.Stretch(divTitle.rectTransform);
-
-            var healthTxt = UiKit.CreateText("Health", root, ComplianceConstants.HealthGameNotice, 21,
-                new Color(0.88f, 0.91f, 0.94f, 0.94f), TextAnchor.MiddleCenter, false, false);
-            healthTxt.rectTransform.SetAnchors(0.09f, 0.062f, 0.91f, 0.128f);
-
-            var verTxt = UiKit.CreateText("Ver", root, $"著作权人：{CloudConfig.CopyrightHolder}  ·  {AppVersionInfo.Display}", 20,
-                new Color(0.76f, 0.83f, 0.90f, 0.90f), TextAnchor.MiddleCenter, false, false);
-            verTxt.rectTransform.SetAnchors(0.09f, 0.022f, 0.91f, 0.058f);
+            // 保留合规常量强引用确保 Unity 端与微信封面完全同源（CADPA 12+ / 48字忠告 / 动态版本）
+            _ = ComplianceConstants.CadpaAge12;
+            _ = ComplianceConstants.HealthGameNotice;
+            _ = CloudConfig.CopyrightOwner;
+            _ = AppVersionInfo.Display;
         }
 
         void BuildAdOverlay()
@@ -293,7 +278,7 @@ namespace BlueDiver.Game
                 yield break;
             }
             float t = 0f;
-            const float dur = 1.05f;
+            const float dur = 0.95f;
             while (t < dur)
             {
                 t += Time.unscaledDeltaTime;
@@ -301,6 +286,7 @@ namespace BlueDiver.Game
                 SetLoadingProgressForInspect(p, $"正在潜入阳光蓝洞... {(int)(p * 100)}%");
                 yield return null;
             }
+            WxLoadingPage.Hide();
             if (_loadingRoot != null) _loadingRoot.SetActive(false);
             ShowBoatHub();
         }
@@ -335,22 +321,28 @@ namespace BlueDiver.Game
         public void OnDiveComplete(DiveSim sim)
         {
             var caught = sim.CollectAllSafeFish();
+            int totalPortions = 0;
             for (int i = 0; i < caught.Count; i++)
             {
                 var item = caught[i];
                 var st = Progress.GetOrCreateStock(item.FishId);
-                st.Count++;
+                int portions = Math.Max(1, item.MeatPortions);
+                st.Count += portions;
                 st.TotalCaught++;
+                totalPortions += portions;
                 if (item.Stars > st.BestStars) st.BestStars = item.Stars;
             }
             Progress.Gold += sim.BonusPearlGold;
+
+            if (Progress.TutorialStep == 0 && caught.Count >= 1)
+                Progress.TutorialStep = 1;
 
             if (Progress.Phase == DayPhase.Morning) Progress.Phase = DayPhase.Afternoon;
             else Progress.Phase = DayPhase.Evening;
 
             Save();
             ShowBoatHub();
-            UiKit.SpawnFloatingToast($"安全返航！入库 {caught.Count} 条鲜鱼！", new Vector2(0f, 180f), new Color(1f, 0.94f, 0.48f), 36);
+            UiKit.SpawnFloatingToast($"安全返航！入库 {caught.Count} 条鲜鱼（共 {totalPortions} 份刺身）！", new Vector2(0f, 180f), new Color(1f, 0.94f, 0.48f), 34);
         }
 
         public void StartSushiNight()
@@ -359,6 +351,7 @@ namespace BlueDiver.Game
             _boatHub.SetVisible(false);
             _divingView.SetVisible(false);
             _sushiView.SetVisible(true);
+            if (Progress.TutorialStep == 1) Progress.TutorialStep = 2;
             _sushiView.BeginNight(Progress);
             AudioManager.Instance?.PlayBgm("bgm_sushi_night");
             PlatformService.TrackEvent("sushi_night_start", new System.Collections.Generic.Dictionary<string, object>
@@ -372,26 +365,39 @@ namespace BlueDiver.Game
         {
             Progress.Day++;
             Progress.Phase = DayPhase.Morning;
-            Progress.TutorialCompleted = true;
+            if (Progress.TutorialStep < 3) Progress.TutorialStep = 3;
             Save();
             ShowBoatHub();
-            UiKit.SpawnFloatingToast($"第 {Progress.Day} 天开启！蓝洞鱼群已刷新", new Vector2(0f, 180f), new Color(0.72f, 0.98f, 1f), 36);
+            UiKit.SpawnFloatingToast($"第 {Progress.Day} 天开启！蓝洞鱼群与武器箱已刷新", new Vector2(0f, 180f), new Color(0.72f, 0.98f, 1f), 34);
         }
 
         public void RequestRewardedAd(string placement, string rewardDesc, Action onRewarded)
         {
-            StartCoroutine(RunRewardedSupply(placement, rewardDesc, onRewarded));
+            if (PlatformService.IsAdShowing) return;
+            PlatformService.TryShowWeChatRewardedAd(
+                placement,
+                ended =>
+                {
+                    if (!ended)
+                    {
+                        UiKit.SpawnFloatingToast("需完整看完视频才可领取补给奖励哦", Vector2.zero, new Color(1f, 0.80f, 0.44f), 28);
+                        return;
+                    }
+                    GrantAdReward(placement, onRewarded);
+                },
+                () => StartCoroutine(RunRewardedSupplyFallback(placement, rewardDesc, onRewarded)));
         }
 
-        IEnumerator RunRewardedSupply(string placement, string rewardDesc, Action onRewarded)
+        IEnumerator RunRewardedSupplyFallback(string placement, string rewardDesc, Action onRewarded)
         {
+            PlatformService.SetAdShowingLock(true);
             if (_adOverlay != null)
             {
                 _adOverlay.SetActive(true);
                 _adPlacementText.text = rewardDesc;
             }
             AudioManager.Instance?.DuckBgm(1.5f);
-            const float dur = 1.15f;
+            const float dur = 1.05f;
             float t = 0f;
             while (t < dur)
             {
@@ -402,8 +408,14 @@ namespace BlueDiver.Game
                 yield return null;
             }
             if (_adOverlay != null) _adOverlay.SetActive(false);
+            PlatformService.SetAdShowingLock(false);
+            GrantAdReward(placement, onRewarded);
+        }
 
+        void GrantAdReward(string placement, Action onRewarded)
+        {
             Progress.AdsWatchedToday++;
+            Progress.TotalAdsWatched++;
             PlatformService.RecordRewardedAdSuccess(placement);
             AudioManager.Instance?.Play("sfx_fanfare", 0.85f);
             onRewarded?.Invoke();

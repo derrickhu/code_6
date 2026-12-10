@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using System.Text.RegularExpressions;
 using BlueDiver.Sim;
 using NUnit.Framework;
 
@@ -12,15 +15,16 @@ namespace BlueDiver.Tests
             var sim = new DiveSim(p, seed: 42);
             Assert.Greater(sim.Fishes.Count, 15, "蓝洞三层生态应生成足量海洋鱼群");
             Assert.IsNotNull(sim.FindActiveBoss(), "百米深海必须刷新巨齿白鲨 Boss");
+            Assert.GreaterOrEqual(sim.Reefs.Count, 8, "应生成实体珊瑚礁石障碍地形");
+            Assert.GreaterOrEqual(sim.Updrafts.Count, 3, "应生成海底上升气泡洋流");
 
-            // 1. 瞄准一条浅海鱼发射鱼叉并捕获
+            // 1. 瞄准浅海鱼并捕获
             FishEntity target = null;
             for (int i = 0; i < sim.Fishes.Count; i++)
             {
                 if (sim.Fishes[i].Def.Id == "clownfish") { target = sim.Fishes[i]; break; }
             }
             Assert.IsNotNull(target);
-            // 游近后发射鱼叉
             for (int step = 0; step < 300 && target.Alive; step++)
             {
                 float dx = target.X - sim.DiverX;
@@ -31,15 +35,15 @@ namespace BlueDiver.Tests
             Assert.IsFalse(target.Alive, "小丑鱼应可被鱼叉正常捕获");
             Assert.GreaterOrEqual(sim.Bag.Count, 1, "捕获后应进入背包鱼获");
 
-            // 2. 测试纯 IAA 空运无人机清空负重并安全入库
+            // 2. 空运无人机清空负重并安全入库
             int moved = sim.AirliftCargoViaAd();
             Assert.GreaterOrEqual(moved, 1);
             Assert.AreEqual(0, sim.Bag.Count);
             Assert.AreEqual(moved, sim.BankedByAirlift.Count);
 
-            // 3. 持续下潜并自动触发沉船神兵箱 3 选 1，再消耗氧气触发濒死弹窗 -> 测试紧急救援无人机回满氧
+            // 3. 持续下潜触发沉船神兵箱与濒死救援
             bool openedChest = false;
-            for (int step = 0; step < 4000 && sim.Outcome != DiveOutcome.NearDeathPrompt; step++)
+            for (int step = 0; step < 4500 && sim.Outcome != DiveOutcome.NearDeathPrompt; step++)
             {
                 if (sim.Outcome == DiveOutcome.WaitingChestPick)
                 {
@@ -58,34 +62,110 @@ namespace BlueDiver.Tests
         }
 
         [Test]
-        public void SushiSim_FullNightRush_PerfectTea_WasabiGrind_And_DoubleRevenue_WorkCleanly()
+        public void DiveSim_FreeAim_DiveKnife_SecondaryWeapons_ReefSlide_And_EscapePod_WorkFaithfully()
         {
-            var p = new PlayerProgress { Gold = 200 };
+            var p = new PlayerProgress();
+            var sim = new DiveSim(p, seed: 77);
+
+            // 1. 360度按住自由瞄准与缓时验证
+            sim.SetAiming(true, 0.6f, 0.8f);
+            Assert.IsTrue(sim.IsAiming);
+            Assert.AreEqual(0.6f, sim.AimDirX, 0.02f);
+            Assert.AreEqual(0.8f, sim.AimDirY, 0.02f);
+            sim.SetAiming(false);
+
+            // 2. 拾取浅海战术武器箱（钢丝网枪）并开火
+            OceanProp weaponCrate = null;
+            for (int i = 0; i < sim.Props.Count; i++)
+                if (sim.Props[i].Kind == OceanPropKind.WeaponCrate) { weaponCrate = sim.Props[i]; break; }
+            Assert.IsNotNull(weaponCrate, "浅海必须刷出战术副武器箱");
+
+            for (int step = 0; step < 260 && !weaponCrate.Collected; step++)
+            {
+                sim.Step(0.05f, weaponCrate.X - sim.DiverX, weaponCrate.Depth - sim.DiverDepth, true);
+            }
+            Assert.IsTrue(weaponCrate.Collected, "游近应自动拾取战术副武器箱");
+            Assert.AreNotEqual(SecondaryWeaponKind.None, sim.EquippedWeapon);
+            int ammoBefore = sim.WeaponAmmo;
+            Assert.IsTrue(sim.FireSecondaryWeapon(1f, 0f));
+            Assert.AreEqual(ammoBefore - 1, sim.WeaponAmmo);
+            for (int step = 0; step < 30; step++) sim.Step(0.05f, 0f, 0f, false);
+
+            // 3. 近战潜水刀斩击验证
+            Assert.IsTrue(sim.SwingKnife());
+            Assert.Greater(sim.KnifeSwingTimer, 0f);
+            Assert.IsFalse(sim.SwingKnife(), "冷却期间不应重复挥刀");
+
+            // 4. 游近 44m 逃生舱并激活安全返航
+            OceanProp pod = null;
+            for (int i = 0; i < sim.Props.Count; i++)
+                if (sim.Props[i].Kind == OceanPropKind.EscapePod) { pod = sim.Props[i]; break; }
+            Assert.IsNotNull(pod, "必须配置紧急逃生舱");
+            for (int step = 0; step < 800 && sim.NearEscapePod == null && sim.Outcome == DiveOutcome.Running; step++)
+            {
+                if (sim.Outcome == DiveOutcome.WaitingChestPick) sim.PickOneChestPerk(0);
+                sim.Step(0.05f, pod.X - sim.DiverX, pod.Depth - sim.DiverDepth, false);
+            }
+            Assert.IsNotNull(sim.NearEscapePod, "游近逃生舱应检测到可用逃生舱");
+            Assert.IsTrue(sim.ActivateNearestEscapePod());
+            Assert.AreEqual(DiveOutcome.ReturnedSafely, sim.Outcome);
+        }
+
+        [Test]
+        public void SushiSim_ManualMenuPortions_PhysicalServerRun_WasabiHalt_And_DoubleRevenue_WorkCleanly()
+        {
+            var p = new PlayerProgress { Gold = 260 };
             var tuna = p.GetOrCreateStock("tuna");
             tuna.Count = 6;
             tuna.TotalCaught = 6;
             tuna.BestStars = 3;
+            var snapper = p.GetOrCreateStock("snapper");
+            snapper.Count = 4;
+            snapper.TotalCaught = 4;
 
             var sushi = new SushiSim(p, seed: 99);
-            Assert.GreaterOrEqual(sushi.Menu.Count, 1);
-            sushi.HireTempServerViaAd();
+            Assert.AreEqual(2, sushi.Menu.Count, "两种有库存鱼都应进入可选菜单");
+
+            // 1. 营业前手动调整菜单份数（留 2 条蓝鳍金枪鱼在冰箱）
+            Assert.IsTrue(sushi.AdjustMenuPortion("tuna", -2));
+            Assert.AreEqual(4, sushi.FindMenuSlot("tuna").Stock);
+
             sushi.StartNightRush();
 
-            // 跑完完整 60s 冲刺经营（含自动服务员与手动加速交互）
+            // 2. 验证物理跑堂需要消耗奔跑时间与耐力（非瞬移）
+            bool sawMoving = false;
+            bool sawPickup = false;
             for (int step = 0; step < 1500 && !sushi.RushFinished; step++)
             {
                 sushi.Step(0.05f);
+                if (sushi.IsServerMoving) sawMoving = true;
+                for (int e = 0; e < sushi.FrameEvents.Count; e++)
+                    if (sushi.FrameEvents[e].Kind == "pickup_dish") sawPickup = true;
+
                 if (sushi.Wasabi < 30f) sushi.SetGrindingWasabi(true);
                 else if (sushi.Wasabi > 80f) sushi.SetGrindingWasabi(false);
-                sushi.TapKitchenPickupReady();
-                for (int s = 0; s < SushiSim.SeatCount; s++)
+
+                if (sushi.CurrentTask == ServerTaskKind.Idle)
                 {
-                    if (sushi.Seats[s].State == SeatState.DirtyPlate)
-                        sushi.InteractSeat(s);
+                    if (!sushi.TapKitchenPickupReady())
+                    {
+                        for (int s = 0; s < SushiSim.SeatCount; s++)
+                        {
+                            if (sushi.Seats[s].State == SeatState.DirtyPlate) { sushi.InteractSeat(s); break; }
+                            if (sushi.Seats[s].State == SeatState.WaitingTea && !sushi.TeaPouring)
+                            {
+                                sushi.BeginTeaPour(s);
+                                break;
+                            }
+                        }
+                    }
                 }
+                if (sushi.TeaPouring && sushi.TeaFill >= 0.78f) sushi.ReleaseTeaPour();
             }
 
             Assert.IsTrue(sushi.RushFinished, "60 秒夜晚冲刺应准时打烊结算");
+            Assert.IsTrue(sawMoving, "阿海必须真实物理奔跑跑堂");
+            Assert.IsTrue(sawPickup, "阿海必须先跑到出餐口端起料理再送至食客");
             Assert.Greater(sushi.DishesServed, 0, "夜晚营业至少应售出寿司");
             Assert.Greater(sushi.NightGoldEarned, 0, "夜晚营业必须产出正金币收益");
 
@@ -96,9 +176,21 @@ namespace BlueDiver.Tests
         }
 
         [Test]
+        public void GameDefs_AllEightSpecies_HaveUniqueDishSprites()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < GameDefs.FishCatalog.Length; i++)
+            {
+                var f = GameDefs.FishCatalog[i];
+                Assert.IsFalse(string.IsNullOrEmpty(f.DishSprite), $"{f.Id} 缺少 DishSprite");
+                Assert.IsTrue(seen.Add(f.DishSprite), $"料理贴图重复: {f.DishSprite} ({f.Id})，应保证一鱼一菜");
+            }
+            Assert.AreEqual(8, seen.Count, "8 种海洋鱼必须拥有 8 套独立专属料理手绘贴图");
+        }
+
+        [Test]
         public void Economy_14Day_ThreeArchetype_Progression_HasZeroInflationAndZeroSoftLock()
         {
-            // 零广告(0)、标准IAA(6)、重度IAA(10)三画像 14 天成长边界审计
             int[] dailyAds = { 0, 6, 10 };
             int[] finalGold = new int[3];
             int[] finalGearSum = new int[3];
@@ -108,7 +200,6 @@ namespace BlueDiver.Tests
                 var p = new PlayerProgress();
                 for (int day = 1; day <= 14; day++)
                 {
-                    // 模拟每日 2 潜捕鱼
                     int baseCatch = 5 + p.CargoLevel * 2;
                     for (int c = 0; c < baseCatch; c++)
                     {
@@ -120,31 +211,38 @@ namespace BlueDiver.Tests
                         st.TotalCaught++;
                         st.BestStars = 3;
                     }
-                    // 模拟晚市经营收入
                     var sushi = new SushiSim(p, seed: 1000 + day * 17 + a);
                     if (dailyAds[a] >= 6) sushi.HireTempServerViaAd();
                     sushi.StartNightRush();
                     for (int step = 0; step < 1500 && !sushi.RushFinished; step++)
                     {
                         sushi.Step(0.05f);
-                        sushi.TapKitchenPickupReady();
                         if (sushi.Wasabi < 25f) sushi.SetGrindingWasabi(true);
                         else if (sushi.Wasabi > 85f) sushi.SetGrindingWasabi(false);
-                        for (int s = 0; s < SushiSim.SeatCount; s++)
+                        if (sushi.CurrentTask == ServerTaskKind.Idle)
                         {
-                            if (sushi.Seats[s].State == SeatState.WaitingTea && !sushi.TeaPouring)
+                            if (!sushi.TapKitchenPickupReady())
                             {
-                                sushi.BeginTeaPour(s);
-                                for (int k = 0; k < 26 && sushi.TeaPouring && sushi.TeaFill < 0.80f; k++) sushi.Step(0.05f);
-                                sushi.ReleaseTeaPour();
+                                for (int s = 0; s < SushiSim.SeatCount; s++)
+                                {
+                                    if (sushi.Seats[s].State == SeatState.WaitingTea && !sushi.TeaPouring)
+                                    {
+                                        sushi.BeginTeaPour(s);
+                                        break;
+                                    }
+                                    if (sushi.Seats[s].State == SeatState.DirtyPlate)
+                                    {
+                                        sushi.InteractSeat(s);
+                                        break;
+                                    }
+                                }
                             }
-                            else if (sushi.Seats[s].State == SeatState.DirtyPlate) sushi.InteractSeat(s);
                         }
+                        if (sushi.TeaPouring && sushi.TeaFill >= 0.80f) sushi.ReleaseTeaPour();
                     }
                     if (dailyAds[a] >= 6) sushi.ClaimDoubleRevenueViaAd();
-                    if (dailyAds[a] >= 10) p.Gold += 260; // 漂流箱
+                    if (dailyAds[a] >= 10) p.Gold += 260;
 
-                    // 贪心升级潜水装备、雇佣正式服务员与菜品升星（还原真实 14 天成长闭环）
                     for (int tries = 0; tries < 6; tries++)
                     {
                         int srvCost = GameDefs.GetPermanentServerCost(p.PermanentServers);
@@ -168,7 +266,6 @@ namespace BlueDiver.Tests
                             p.SetGearLevel(bestK, p.GetGearLevel(bestK) + 1);
                             continue;
                         }
-                        // 升级最贵有库存菜品星级
                         bool upgradedDish = false;
                         for (int si = 0; si < p.Stocks.Count; si++)
                         {
@@ -194,9 +291,23 @@ namespace BlueDiver.Tests
                 Assert.Less(finalGold[a], 100000, $"画像{a} 14天金币不应出现指数通膨");
             }
 
-            // 标准 IAA 成长应显著优于零广告，但不产生断崖失衡
             Assert.GreaterOrEqual(finalGearSum[1], finalGearSum[0]);
             Assert.GreaterOrEqual(finalGearSum[2], finalGearSum[1]);
+        }
+
+        [Test]
+        public void StaticHygiene_NoTrademarkStrings_NoEmojiOrBracketAdTags_InRuntimeCode()
+        {
+            string scriptsDir = Path.Combine(UnityEngine.Application.dataPath, "Scripts");
+            Assert.IsTrue(Directory.Exists(scriptsDir));
+            var banned = new Regex(@"(戴夫|班乔|柯布拉|🎬|💰|❤️|\[视频\]|\[广告\])");
+            foreach (string file in Directory.GetFiles(scriptsDir, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains("/Editor/")) continue;
+                string txt = File.ReadAllText(file);
+                var m = banned.Match(txt);
+                Assert.IsFalse(m.Success, $"运行时代码 {Path.GetFileName(file)} 含违禁词/表情/方括号广告标签: {m.Value}");
+            }
         }
     }
 }

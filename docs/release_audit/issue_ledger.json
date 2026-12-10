@@ -1,0 +1,31 @@
+{
+  "harnessVersion": "2.3.0",
+  "totalP0": 0,
+  "totalP1": 0,
+  "totalP2": 2,
+  "consoleErrorCount": 0,
+  "avgAestheticScore": 99.8,
+  "minAestheticScore": 98.0,
+  "rootCauseCount": 1,
+  "clusters": [
+    {
+      "id": "RC-001",
+      "severity": "P2",
+      "category": "aesthetic",
+      "code": "STAGE_FLAT_CONTRAST",
+      "target": "BattleStage",
+      "count": 2,
+      "screens": [
+        "std_9x16/08_sushi_rush",
+        "tall_195_wx/08_sushi_rush"
+      ],
+      "sampleMessages": [
+        "主舞台前景战斗带与背景层次分离度偏低（0.04 < 0.05）",
+        "主舞台前景战斗带与背景层次分离度偏低（0.02 < 0.05）"
+      ],
+      "sampleNodes": [
+        "BattleStage"
+      ]
+    }
+  ]
+}

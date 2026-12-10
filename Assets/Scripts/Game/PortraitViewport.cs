@@ -33,6 +33,15 @@ namespace BlueDiver.Game
         static Vector2Int _lastScreen;
         static Vector2 _lastCanvasSize;
         static Rect _lastSafe;
+        static float _simTopSafePx;
+        static float _simBottomSafePx;
+
+        public static void SetSimulatedSafeInsets(float topPx, float bottomPx)
+        {
+            _simTopSafePx = Mathf.Max(0f, topPx);
+            _simBottomSafePx = Mathf.Max(0f, bottomPx);
+            ApplyFit(true);
+        }
 
         public static void Init(Transform host)
         {
@@ -140,8 +149,8 @@ namespace BlueDiver.Game
             }
 
             // 计算顶部安全区（避让刘海与微信胶囊按钮）与底部安全区
-            float topPx = Mathf.Max(0f, sh - (_lastSafe.y + _lastSafe.height));
-            float botPx = Mathf.Max(0f, _lastSafe.y);
+            float topPx = Mathf.Max(_simTopSafePx, Mathf.Max(0f, sh - (_lastSafe.y + _lastSafe.height)));
+            float botPx = Mathf.Max(_simBottomSafePx, Mathf.Max(0f, _lastSafe.y));
             float scaleToDesign = ch / sh;
             float topDesign = topPx * scaleToDesign;
             float botDesign = botPx * scaleToDesign;

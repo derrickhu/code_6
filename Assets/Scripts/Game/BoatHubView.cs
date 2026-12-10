@@ -9,23 +9,30 @@ using UnityEngine.UI;
 namespace BlueDiver.Game
 {
     /// <summary>
-    /// 渔船海湾旗舰主城（100% 遵循工作室 flagship-home-lobby-standard & avatar-profile-hub-standard）：
-    /// - L3 顶栏：纯净头像个人中心一体枢纽（零齿轮、零底栏设置、零 Debug 外露）+ 雕金资源胶囊（点击展开获取途径卡）；
-    /// - L2 中景：全幅通透吉卜力海湾舞台 + 左右对称无框 3D 精雕大图标（零黑方框）；
-    /// - L1 底部黄金拇指区：单行状态丝带 + 超大呼吸 3D 釉面主 CTA（纵身潜海 / 今晚开张）；
-    /// - 全套双层石青海洋奶油羊皮纸弹窗 + 暖瓷待赚钮（反冷灰）+ 工作室翡翠绿/耀金激励视频大钮。
+    /// 渔船海湾旗舰主城（100% 遵守工作室 flagship-home-lobby-standard & avatar-profile-hub-standard）：
+    /// - L3 顶栏：纯净头像个人中心一体枢纽（零齿轮、零底栏设置、零 Debug/GM 外露）+ 雕金资源胶囊；
+    /// - L2 中景：全幅通透吉卜力海湾舞台 + 多帧浮动踢水阿海 + 左右对称无框 3D 精雕大图标；
+    /// - L1 底部黄金拇指区：Day-1 新手引导丝带（首日完成后自动隐退）+ 单行状态丝带 + 超大呼吸主 CTA；
+    /// - 个人中心底部版本号行静默挂载工作室 FiveTapTrigger → PublishDiagnosticDialog（含 6 位一次性认领码）。
     /// </summary>
     public sealed class BoatHubView : MonoBehaviour
     {
         BlueDiverApp _app;
         Image _bgImg;
         Image _tintOverlay;
+        GameObject _hudLayer;
         RectTransform _diverRt;
+        Image _diverImg;
+        readonly Sprite[] _diverSwimFrames = new Sprite[4];
+        readonly List<RectTransform> _harborFx = new List<RectTransform>();
+        readonly List<Vector2> _harborFxOrigin = new List<Vector2>();
 
         Text _avatarDayTxt;
         Text _goldTxt;
         Text _likesTxt;
         Text _statusRibbonTxt;
+        GameObject _ftueBannerObj;
+        Text _ftueBannerTxt;
 
         RectTransform _ctaRt;
         Image _ctaBgImg;
@@ -33,16 +40,14 @@ namespace BlueDiver.Game
         Text _ctaLabel;
         GameObject _earlySushiWingObj;
 
-        // 通用双层航海羊皮纸弹窗容器
         GameObject _modalBackdrop;
         Image _modalBannerImg;
         Text _modalTitle;
         RectTransform _modalContent;
         readonly List<GameObject> _modalItems = new List<GameObject>();
 
-        // 个人中心底部版本号 5 连点隐式诊断计数
-        int _verTapCount;
-        float _verTapFirstTime;
+        // 个人中心底部版本号 3 秒 5 连点统一触发器（唤起工作室中性账号诊断与认领码窗）
+        readonly FiveTapTrigger _verFiveTap = new FiveTapTrigger(5, 3.0f);
 
         public static BoatHubView Create(Transform parent, BlueDiverApp app)
         {
@@ -58,7 +63,6 @@ namespace BlueDiver.Game
             _app = app;
             var root = (RectTransform)transform;
 
-            // 全屏吉卜力晴朗海湾主舞台
             _bgImg = UiKit.CreateImage("BoatBg", root, UiKit.LoadArtSprite("Bg/bg_boat_hub"));
             UiKit.Stretch(_bgImg.rectTransform);
             _bgImg.preserveAspect = false;
@@ -67,39 +71,81 @@ namespace BlueDiver.Game
             UiKit.Stretch(_tintOverlay.rectTransform);
             _tintOverlay.raycastTarget = false;
 
-            // 船侧碧波中挥手浮动的阿海大叔
-            var diverImg = UiKit.CreateImage("DiverHero", root, UiKit.LoadArtSprite("Sprites/diver_swim"));
-            _diverRt = diverImg.rectTransform;
-            _diverRt.SetAnchors(0.33f, 0.34f, 0.65f, 0.46f);
-            diverImg.raycastTarget = false;
+            // 吉卜力晴朗海湾大气纵深 + 动态海面波光与微风流云（赋予主城活体生机 + 强化冷背景/暖前景反差）
+            var skyDepth = UiKit.CreatePanel("SkyDepthVeil", root, new Color(0.06f, 0.18f, 0.30f, 0.18f), false);
+            skyDepth.raycastTarget = false;
+            skyDepth.rectTransform.SetAnchors(0f, 0.56f, 1f, 0.88f);
+
+            var cloudSp = UiKit.LoadArtSprite("Vfx/fx_steam") ?? UiKit.SoftAuraSprite;
+            var glintSp = UiKit.LoadArtSprite("Vfx/fx_starburst") ?? UiKit.SoftAuraSprite;
+            var bubbleSp = UiKit.LoadArtSprite("Vfx/fx_bubble_glow") ?? UiKit.SoftAuraSprite;
+            for (int i = 0; i < 10; i++)
+            {
+                bool isCloud = i < 4;
+                bool isGlint = i >= 4 && i < 8;
+                var fx = UiKit.CreateImage("BayFx_" + i, root, isCloud ? cloudSp : (isGlint ? glintSp : bubbleSp),
+                    isCloud ? new Color(1f, 0.99f, 0.96f, 0.56f) : (isGlint ? new Color(1f, 0.96f, 0.68f, 0.84f) : new Color(0.86f, 0.99f, 1f, 0.72f)));
+                fx.raycastTarget = false;
+                var frt = fx.rectTransform;
+                frt.anchorMin = new Vector2(0.5f, 0.5f);
+                frt.anchorMax = new Vector2(0.5f, 0.5f);
+                frt.sizeDelta = isCloud ? new Vector2(320f + i * 35f, 130f) : (isGlint ? new Vector2(126f + (i - 4) * 18f, 64f) : new Vector2(68f, 68f));
+                Vector2 orig = isCloud
+                    ? new Vector2(-300f + i * 210f, 380f - (i % 2) * 120f)
+                    : (isGlint ? new Vector2(-280f + (i - 4) * 185f, 20f + (i % 2) * 105f) : new Vector2(-140f + (i - 8) * 280f, -45f));
+                frt.anchoredPosition = orig;
+                _harborFx.Add(frt);
+                _harborFxOrigin.Add(orig);
+            }
+
+            for (int i = 0; i < 4; i++)
+                _diverSwimFrames[i] = UiKit.LoadArtSprite("Anim/diver_swim_frame" + i) ?? UiKit.LoadArtSprite("Sprites/diver_swim");
+
+            _diverImg = UiKit.CreateImage("DiverHero", root, _diverSwimFrames[0]);
+            _diverRt = _diverImg.rectTransform;
+            _diverRt.SetAnchors(0.32f, 0.37f, 0.68f, 0.51f);
+            _diverImg.raycastTarget = false;
+
+            // 独立 HUD 容器：打开弹窗时整体隐退，杜绝底层按钮与文字在弹窗后方误触发或产生视觉干扰
+            var hudRt = UiKit.CreateRect("HudLayer", root);
+            UiKit.Stretch(hudRt);
+            _hudLayer = hudRt.gameObject;
 
             // === L3 顶栏（严格避让微信右上角胶囊 x <= 0.725）===
-            BuildAvatarHub(root);
+            BuildAvatarHub(hudRt);
 
-            _goldTxt = UiKit.CreateCurrencyPill("GoldPill", root, "UI/Studio/Pills/pill_obsidian",
+            _goldTxt = UiKit.CreateCurrencyPill("GoldPill", hudRt, "UI/Studio/Pills/pill_obsidian",
                 "UI/Icons/icon_coin", "120", new Color(1f, 0.90f, 0.44f), () => OpenResourceGuideModal(true));
             _goldTxt.transform.parent.GetComponent<RectTransform>().SetAnchors(0.355f, 0.892f, 0.535f, 0.942f);
 
-            _likesTxt = UiKit.CreateCurrencyPill("LikesPill", root, "UI/Studio/Pills/pill_obsidian",
+            _likesTxt = UiKit.CreateCurrencyPill("LikesPill", hudRt, "UI/Studio/Pills/pill_obsidian",
                 "UI/Icons/icon_heart_star", "18 ★1", new Color(1f, 0.78f, 0.86f), () => OpenResourceGuideModal(false));
             _likesTxt.transform.parent.GetComponent<RectTransform>().SetAnchors(0.548f, 0.892f, 0.728f, 0.942f);
 
-            // === L2 对称双翼无框 3D 精雕大图标（零黑方框，中景海湾 100% 透气）===
-            var gearWing = UiKit.CreateFramelessWingIcon("WingGear", root, "UI/Icons/icon_dock_gear", "装备工坊", OpenGearModal, false);
+            // === L2 对称双翼无框 3D 精雕大图标 ===
+            var gearWing = UiKit.CreateFramelessWingIcon("WingGear", hudRt, "UI/Icons/icon_dock_gear", "装备工坊", OpenGearModal, false);
             gearWing.GetComponent<RectTransform>().SetAnchors(0.025f, 0.675f, 0.170f, 0.780f);
 
-            var marincaWing = UiKit.CreateFramelessWingIcon("WingMarinca", root, "UI/Icons/icon_dock_marinca", "海洋图鉴", OpenMarincaModal, false);
+            var marincaWing = UiKit.CreateFramelessWingIcon("WingMarinca", hudRt, "UI/Icons/icon_dock_marinca", "海洋图鉴", OpenMarincaModal, false);
             marincaWing.GetComponent<RectTransform>().SetAnchors(0.025f, 0.545f, 0.170f, 0.650f);
 
-            var supplyWing = UiKit.CreateFramelessWingIcon("WingSupply", root, "UI/Icons/icon_dock_supply", "每日补给", OpenSupplyModal, true);
+            var supplyWing = UiKit.CreateFramelessWingIcon("WingSupply", hudRt, "UI/Icons/icon_dock_supply", "每日补给", OpenSupplyModal, true);
             supplyWing.GetComponent<RectTransform>().SetAnchors(0.830f, 0.675f, 0.975f, 0.780f);
 
-            var earlySushiWing = UiKit.CreateFramelessWingIcon("WingSushi", root, "UI/Icons/icon_dock_sushi", "提早开店", () => _app.StartSushiNight(), true);
+            var earlySushiWing = UiKit.CreateFramelessWingIcon("WingSushi", hudRt, "UI/Icons/icon_dock_sushi", "提早开店", () => _app.StartSushiNight(), true);
             earlySushiWing.GetComponent<RectTransform>().SetAnchors(0.830f, 0.545f, 0.975f, 0.650f);
             _earlySushiWingObj = earlySushiWing.gameObject;
 
-            // === L1 底部黄金拇指区（紧凑状态丝带 + 唯一超大呼吸主 CTA）===
-            var statusPill = UiKit.CreateSkinPanel("StatusRibbon", root, "UI/Studio/Pills/pill_obsidian", new Color(1f, 1f, 1f, 0.92f), true);
+            // === L1 底部黄金拇指区：首日 FTUE 轻引导丝带 + 状态丝带 + 超大呼吸主 CTA ===
+            var ftuePill = UiKit.CreateSkinPanel("FtueRibbon", hudRt, "UI/Studio/Pills/pill_gold", new Color(1f, 1f, 1f, 0.96f), true);
+            ftuePill.raycastTarget = false;
+            ftuePill.rectTransform.SetAnchors(0.08f, 0.228f, 0.92f, 0.272f);
+            _ftueBannerTxt = UiKit.CreateText("FtueTxt", ftuePill.transform, "新手任务：潜海抓 3 条鲜鱼并拾取副武器箱！",
+                UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline);
+            UiKit.Stretch(_ftueBannerTxt.rectTransform, 14f, 4f, 14f, 4f);
+            _ftueBannerObj = ftuePill.gameObject;
+
+            var statusPill = UiKit.CreateSkinPanel("StatusRibbon", hudRt, "UI/Studio/Pills/pill_obsidian", new Color(1f, 1f, 1f, 0.92f), true);
             statusPill.raycastTarget = false;
             statusPill.rectTransform.SetAnchors(0.11f, 0.174f, 0.89f, 0.218f);
 
@@ -111,7 +157,7 @@ namespace BlueDiver.Game
                 UiKit.FontMin, new Color(0.95f, 0.99f, 1f), TextAnchor.MiddleCenter, true, true);
             _statusRibbonTxt.rectTransform.SetAnchors(0.13f, 0.04f, 0.96f, 0.96f);
 
-            var ctaBtn = UiKit.CreateSkinButton("MainCta", root, "UI/ui_btn_ocean", "", Color.white, 42, OnMainCtaClicked, null, true, true);
+            var ctaBtn = UiKit.CreateSkinButton("MainCta", hudRt, "UI/ui_btn_ocean", "", Color.white, 42, OnMainCtaClicked, null, true, true);
             _ctaRt = ctaBtn.GetComponent<RectTransform>();
             _ctaRt.SetAnchors(0.13f, 0.052f, 0.87f, 0.156f);
             _ctaBgImg = ctaBtn.GetComponent<Image>();
@@ -129,7 +175,6 @@ namespace BlueDiver.Game
 
         void BuildAvatarHub(Transform root)
         {
-            // 左上纯净头像个人中心一体枢纽（零齿轮！点击任意处展开个人中心）
             var hub = UiKit.CreateRect("AvatarProfileHub", root);
             hub.SetAnchors(0.025f, 0.882f, 0.340f, 0.952f);
             var hit = hub.gameObject.AddComponent<Image>();
@@ -169,7 +214,6 @@ namespace BlueDiver.Game
             UiKit.Stretch(bg.rectTransform);
             _modalBackdrop = bg.gameObject;
 
-            // 89% 黄金宽比双层航海石青羊皮纸弹窗
             var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
             card.rectTransform.SetAnchors(0.055f, 0.105f, 0.945f, 0.865f);
 
@@ -177,7 +221,6 @@ namespace BlueDiver.Game
             _modalBannerImg = _modalTitle.transform.parent.GetComponent<Image>();
             UiKit.CreateCloseOctagon(card.transform, CloseModal);
 
-            // 温润内凹滚动槽底
             var well = UiKit.CreateSkinPanel("ScrollWell", card.transform, "UI/ui_card_inset", Color.white, true);
             well.rectTransform.SetAnchors(0.045f, 0.040f, 0.955f, 0.905f);
 
@@ -215,17 +258,44 @@ namespace BlueDiver.Game
 
         void Update()
         {
+            float t = Time.time;
+            for (int i = 0; i < _harborFx.Count; i++)
+            {
+                Vector2 o = _harborFxOrigin[i];
+                if (i < 4)
+                {
+                    float drift = ((t * (72f + i * 16f) + i * 270f) % 1160f) - 580f;
+                    _harborFx[i].anchoredPosition = new Vector2(drift, o.y + Mathf.Sin(t * 2.2f + i) * 22f);
+                }
+                else if (i < 8)
+                {
+                    float s = 0.55f + 0.65f * Mathf.Abs(Mathf.Sin(t * (4.2f + i * 0.7f) + i));
+                    _harborFx[i].anchoredPosition = new Vector2(o.x + Mathf.Sin(t * 3.4f + i) * 56f, o.y + Mathf.Cos(t * 3.1f + i) * 18f);
+                    _harborFx[i].localScale = new Vector3(s, s * 0.78f, 1f);
+                }
+                else
+                {
+                    float rise = ((t * 95f + i * 110f) % 240f) - 80f;
+                    _harborFx[i].anchoredPosition = new Vector2(o.x + Mathf.Sin(t * 3.8f + i) * 34f, o.y + rise);
+                }
+            }
             if (_diverRt != null)
-                _diverRt.anchoredPosition = new Vector2(0f, Mathf.Sin(Time.time * 2.1f) * 12f);
+            {
+                _diverRt.anchoredPosition = new Vector2(Mathf.Sin(t * 2.2f) * 62f, Mathf.Sin(t * 3.8f) * 24f);
+                int f = ((int)(t * 8.0f)) & 3;
+                if (_diverSwimFrames[f] != null) _diverImg.sprite = _diverSwimFrames[f];
+            }
             if (_ctaRt != null)
             {
-                float s = 1f + Mathf.Sin(Time.time * 2.8f) * 0.018f;
+                float s = 1f + Mathf.Sin(t * 2.8f) * 0.018f;
                 _ctaRt.localScale = new Vector3(s, s, 1f);
             }
         }
 
         public void SetVisible(bool visible) => gameObject.SetActive(visible);
         public void OpenGearForQa() => OpenGearModal();
+        public void OpenMarincaForQa() => OpenMarincaModal();
+        public void OpenSupplyForQa() => OpenSupplyModal();
         public void OpenProfileForQa() => OpenProfileModal();
         public void CloseModalForQa() => CloseModal();
 
@@ -237,7 +307,23 @@ namespace BlueDiver.Game
             string shortPhase = p.Phase == DayPhase.Morning ? "上午" : (p.Phase == DayPhase.Afternoon ? "午后" : "夜晚");
             string fullPhase = p.Phase == DayPhase.Morning ? "上午晴朗" : (p.Phase == DayPhase.Afternoon ? "午后暖阳" : "夜幕降临");
             _avatarDayTxt.text = $"第 {p.Day} 天 · {shortPhase}";
-            _statusRibbonTxt.text = $"{fullPhase} · 鱼仓 {p.TotalFishInFridge()} 条 · 安全深 {GameDefs.GetSafeDepth(p.SuitLevel):F0}m";
+            _statusRibbonTxt.text = $"{fullPhase} · 鱼仓 {p.TotalFishInFridge()} 份 · 安全深 {GameDefs.GetSafeDepth(p.SuitLevel):F0}m";
+
+            // Day-1 交互式 3 步引导丝带（完成后自动消失，不挡视野）
+            if (!p.TutorialCompleted)
+            {
+                _ftueBannerObj.SetActive(true);
+                if (p.TutorialStep <= 0)
+                    _ftueBannerTxt.text = "① 纵身潜海：按住鱼叉自由瞄准，拾取武器箱与逃生舱！";
+                else if (p.TutorialStep == 1 || p.Phase == DayPhase.Evening)
+                    _ftueBannerTxt.text = "② 开启夜场：点【今晚开张】或右翼【提早开店】排菜跑堂！";
+                else
+                    _ftueBannerTxt.text = "③ 升级装备：点左翼【装备工坊】升级氧气瓶或鱼叉枪！";
+            }
+            else
+            {
+                _ftueBannerObj.SetActive(false);
+            }
 
             if (p.Phase == DayPhase.Morning)
             {
@@ -279,11 +365,17 @@ namespace BlueDiver.Game
             _modalTitle.text = title;
             if (_modalBannerImg != null) _modalBannerImg.sprite = UiKit.LoadArtSprite(bannerPath);
             _modalBackdrop.SetActive(true);
+            if (_hudLayer != null) _hudLayer.SetActive(false);
+            PlatformService.SetNativeAuthOverlayVisible(false);
         }
 
-        void CloseModal() => _modalBackdrop.SetActive(false);
+        void CloseModal()
+        {
+            _modalBackdrop.SetActive(false);
+            if (_hudLayer != null) _hudLayer.SetActive(true);
+            PlatformService.SetNativeAuthOverlayVisible(true);
+        }
 
-        /// <summary>资源胶囊点击：展示「身份用途 + 获取途径直达」（遵守 anti-ai-copy-and-visual-clarity §4）。</summary>
         void OpenResourceGuideModal(bool isGold)
         {
             var p = _app.Progress;
@@ -350,7 +442,13 @@ namespace BlueDiver.Game
                     }
                     p.Gold -= cost;
                     p.SetGearLevel(k, lv + 1);
-                    AudioManager.Instance?.PlayCoinCombo();
+                    if (!p.TutorialCompleted)
+                    {
+                        p.TutorialStep = 4;
+                        p.TutorialCompleted = true;
+                    }
+                    AudioManager.Instance?.Play("sfx_upgrade_levelup", 0.92f);
+                    VfxOverlay.Instance?.SpawnUpgradeCelebration(new Vector2(0f, 120f));
                     _app.Save();
                     Refresh();
                     OpenGearModal();
@@ -359,7 +457,6 @@ namespace BlueDiver.Game
                 btn.GetComponent<RectTransform>().SetAnchors(0.69f, 0.14f, 0.96f, 0.86f);
             }
 
-            // 永久雇佣寿司屋服务员
             int srvCost = GameDefs.GetPermanentServerCost(p.PermanentServers);
             bool canHire = srvCost > 0 && p.Gold >= srvCost;
             var srvRow = MakeRowCard(164f, canHire ? "UI/ui_card_gold" : "UI/ui_card_cream");
@@ -378,7 +475,8 @@ namespace BlueDiver.Game
                 }
                 p.Gold -= srvCost;
                 p.PermanentServers++;
-                AudioManager.Instance?.Play("sfx_fanfare", 0.8f);
+                AudioManager.Instance?.Play("sfx_upgrade_levelup", 0.95f);
+                VfxOverlay.Instance?.SpawnUpgradeCelebration(new Vector2(0f, 120f));
                 _app.Save();
                 Refresh();
                 OpenGearModal();
@@ -405,7 +503,7 @@ namespace BlueDiver.Game
                 string starStr = seen ? new string('★', Math.Max(1, st.BestStars)) : "未捕获";
                 UiKit.CreateText("Name", row.transform, $"{def.Name}  <color=#C97A10>{starStr}</color>",
                     30, UiKit.InkDark, TextAnchor.MiddleLeft, true, false).rectTransform.SetAnchors(0.26f, 0.56f, 0.96f, 0.92f);
-                UiKit.CreateText("Meta", row.transform, $"水深 {def.MinDepth:F0}-{def.MaxDepth:F0}m · 售价 {GameDefs.GetDishPrice(def, st.DishLevel)}金 · 存 {st.Count} 条",
+                UiKit.CreateText("Meta", row.transform, $"水深 {def.MinDepth:F0}-{def.MaxDepth:F0}m · {def.DishName} {GameDefs.GetDishPrice(def, st.DishLevel)}金 · 存 {st.Count}",
                     UiKit.FontMin, UiKit.InkCaramel, TextAnchor.MiddleLeft, false, false).rectTransform.SetAnchors(0.26f, 0.12f, 0.96f, 0.54f);
             }
         }
@@ -415,7 +513,6 @@ namespace BlueDiver.Game
             var p = _app.Progress;
             ClearModal($"海 上 补 给（今日 {p.AdsWatchedToday} 次）", "UI/ui_banner_warm");
 
-            // 海上漂流补给箱
             var drift = MakeRowCard(176f, "UI/ui_card_gold");
             var ic = UiKit.CreateImage("ChestIc", drift.transform, UiKit.LoadArtSprite("UI/Icons/icon_dock_supply"));
             ic.rectTransform.SetAnchors(0.03f, 0.14f, 0.22f, 0.86f);
@@ -432,6 +529,7 @@ namespace BlueDiver.Game
                     st.Count += 2;
                     st.TotalCaught += 2;
                     if (st.BestStars < 2) st.BestStars = 2;
+                    VfxOverlay.Instance?.SpawnFlyingCoins(Vector2.zero, new Vector2(-120f, 840f), 6);
                     _app.Save();
                     Refresh();
                     OpenSupplyModal();
@@ -440,7 +538,6 @@ namespace BlueDiver.Game
             });
             dBtn.GetComponent<RectTransform>().SetAnchors(0.66f, 0.18f, 0.96f, 0.82f);
 
-            // 每日 1/3/6/9 里程碑宝箱
             for (int i = 0; i < GameDefs.AdMilestones.Length; i++)
             {
                 int idx = i;
@@ -466,6 +563,7 @@ namespace BlueDiver.Game
                         p.ClaimedMilestoneMask |= (1 << idx);
                         p.Gold += reward;
                         AudioManager.Instance?.PlayCoinCombo();
+                        VfxOverlay.Instance?.SpawnFlyingCoins(Vector2.zero, new Vector2(-120f, 840f), 6);
                         _app.Save();
                         Refresh();
                         OpenSupplyModal();
@@ -475,13 +573,12 @@ namespace BlueDiver.Game
             }
         }
 
-        /// <summary>业界顶级纯净四区「个人中心」（严格遵守 avatar-profile-hub-standard：零云同步钮、零 Debug/GM 外露）。</summary>
+        /// <summary>纯净四区个人中心（严格遵守 avatar-profile-hub-standard：零云同步钮、零 Debug/GM 外露）。</summary>
         void OpenProfileModal()
         {
             ClearModal("个 人 中 心", "UI/ui_banner_ocean");
             var p = _app.Progress;
 
-            // Zone 1: 深色玩家名片 + 复制 ID + 三格实时战绩
             var card = MakeRowCard(296f, "UI/ui_dive_housing");
             var avFace = UiKit.CreateImage("Av", card.transform, UiKit.LoadArtSprite("UI/Icons/icon_avatar_ahai"));
             avFace.rectTransform.SetAnchors(0.04f, 0.44f, 0.24f, 0.90f);
@@ -495,17 +592,15 @@ namespace BlueDiver.Game
 
             var copyBtn = UiKit.CreateSkinButton("CopyId", card.transform, "UI/ui_btn_amber", "复制ID", Color.white, 26, () =>
             {
-                PlatformService.CopyToClipboard(PlatformService.ShortPlayerId);
-                UiKit.SpawnFloatingToast("已复制玩家 ID", Vector2.zero, new Color(0.65f, 1f, 0.80f), 32);
+                PlatformService.CopyToClipboard(PlatformService.ShortPlayerId,
+                    () => UiKit.SpawnFloatingToast("已复制玩家 ID", Vector2.zero, new Color(0.65f, 1f, 0.80f), 32));
             }, null, true, true);
             copyBtn.GetComponent<RectTransform>().SetAnchors(0.71f, 0.50f, 0.96f, 0.86f);
 
-            // 名片底栏三格战绩速览
             AddProfileStatCell(card.transform, 0, "出海天数", $"第 {p.Day} 天");
             AddProfileStatCell(card.transform, 1, "已获图鉴", $"{p.DiscoveredSpeciesCount()}/{GameDefs.FishCatalog.Length}");
             AddProfileStatCell(card.transform, 2, "食堂星级", $"{p.CookstaRankStars()}★");
 
-            // Zone 2: 声音与手感调节卡（BGM / SFX / 震动开关）
             var audioCard = MakeRowCard(176f, "UI/ui_card_cream");
             UiKit.CreateText("AH", audioCard.transform, "声音与触感", 28, UiKit.InkDark, TextAnchor.MiddleLeft, true, false)
                 .rectTransform.SetAnchors(0.04f, 0.62f, 0.96f, 0.92f);
@@ -539,7 +634,6 @@ namespace BlueDiver.Game
                 }, null, true, hap);
             hapBtn.GetComponent<RectTransform>().SetAnchors(0.68f, 0.12f, 0.96f, 0.58f);
 
-            // Zone 3: 合规与社交互动双钮
             var socialRow = MakeRowCard(136f, "UI/ui_card_cream");
             var shareBtn = UiKit.CreateSkinButton("Share", socialRow.transform, "UI/ui_btn_jade", "分享给好友", Color.white, 28,
                 () => PlatformService.ShareToFriend(), null, true, true);
@@ -549,7 +643,7 @@ namespace BlueDiver.Game
                 () => PlatformService.OpenPrivacyContract(), null, true, true);
             privBtn.GetComponent<RectTransform>().SetAnchors(0.51f, 0.16f, 0.96f, 0.84f);
 
-            // Zone 4: 整行纯净动态版本号（静默绑定 3 秒 5 连点隐式诊断，严禁任何 Debug/GM 按钮！）
+            // Zone 4: 整行纯净动态版本号（静默绑定 FiveTapTrigger → PublishDiagnosticDialog，零外露 Debug/GM！）
             var verRow = MakeRowCard(92f, "UI/ui_card_inset");
             var verBtn = verRow.gameObject.AddComponent<Button>();
             verBtn.targetGraphic = verRow;
@@ -573,14 +667,27 @@ namespace BlueDiver.Game
 
         void OnVersionSilentTap()
         {
-            float now = Time.unscaledTime;
-            if (now - _verTapFirstTime > 3.0f) { _verTapFirstTime = now; _verTapCount = 1; }
-            else _verTapCount++;
-            if (_verTapCount >= 5)
+            if (!_verFiveTap.RecordTap()) return;
+            PublishDiagnosticDialog.Show(new PublishDiagnosticOptions
             {
-                _verTapCount = 0;
-                UiKit.SpawnFloatingToast($"诊断：{PlatformService.ShortPlayerId} · {AppVersionInfo.Display}", Vector2.zero, new Color(0.80f, 0.96f, 1f), 28);
-            }
+                GameName = CloudConfig.GameName,
+                PlayerId = PlatformService.ShortPlayerId,
+                CloudSyncStatus = PlatformService.CloudSyncSummary,
+                ExtraInfo = $"GM权限：{(PlatformService.GmAllowed ? "已授权" : "普通模式")}  ·  活服：{PlatformService.LiveOps.ConfigVersion}",
+                Font = UiKit.FontBold,
+                ParentRoot = PortraitViewport.FloatLayer,
+                RequestClaimCodeAsync = PlatformService.RequestClaimCodeAsync,
+                OnToast = msg => UiKit.SpawnFloatingToast(msg, Vector2.zero, new Color(0.78f, 0.96f, 1f), 28),
+            }, PortraitViewport.FloatLayer);
+        }
+
+        public async void TriggerGmWipeSave()
+        {
+            if (!PlatformService.GmAllowed) return;
+            var res = await PlatformService.ExecuteGmWipeSaveAsync(
+                () => _app.ResetFreshProgress(),
+                () => _app.ShowBoatHub());
+            UiKit.SpawnFloatingToast(res.Ok ? "GM 清档完成！" : ("清档提示：" + res.Error), Vector2.zero, new Color(1f, 0.88f, 0.42f), 28);
         }
 
         static string FormatCompactGearStat(GearKind kind, int level)

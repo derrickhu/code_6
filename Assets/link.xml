@@ -1,4 +1,5 @@
 <linker>
-  <assembly fullname="Gp.PublishSdk" preserve="all" ignoreIfMissing="1"/>
-  <assembly fullname="Gp.PublishSdk.WeChat" preserve="all" ignoreIfMissing="1"/>
+  <assembly fullname="Gp.PublishSdk" preserve="all" />
+  <assembly fullname="Gp.PublishSdk.WeChat" preserve="all" />
+  <assembly fullname="BlueDiver.Sim" preserve="all" />
 </linker>
