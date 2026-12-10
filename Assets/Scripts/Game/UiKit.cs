@@ -2,24 +2,40 @@ using System;
 using System.Collections.Generic;
 using BlueDiver.Platform;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace BlueDiver.Game
 {
     /// <summary>
-    /// 《蓝洞食堂》高质感暖海风 uGUI 构建工具集：
-    /// - 缓存中文字体（Heavy/Bold/Number）零缺字；
-    /// - 生成平滑圆角 9-Slice 卡片与圆形贴图，彻底消灭锯齿方块；
-    /// - 统一按钮按压回弹手感与全局飘字反馈。
+    /// 《蓝洞食堂》业界顶级商业 UI 构建工具集（100% 对齐工作室 minigame-ui-ux 标准）：
+    /// - 全套 4× 超采样 9-Slice 航海石青 × 和风雪松皮肤（零裸画平面矩形）；
+    /// - 工作室复用套件直连：Ad Kit（翡翠绿/耀金激励视频大钮 + 暖瓷待赚钮 + 场记板徽章）+ Pill Kit（雕金珐琅胶囊）+ Loading Kit；
+    /// - 黄金 5 级大字阶（正片 ≥ 26px 硬底线）+ 统一按钮按压回弹 0.94x + 全四边安全夹紧飘字。
     /// </summary>
     public static class UiKit
     {
+        // 黄金 5 级字阶常量（1080×1920 参考画布，正片硬底线 26px）
+        public const int FontHero = 44;
+        public const int FontCta = 38;
+        public const int FontSubBtn = 30;
+        public const int FontBody = 28;
+        public const int FontMin = 26;
+
+        // 温润奶油纸面文字专用暖可可深棕（绝不使用死纯黑）
+        public static readonly Color InkDark = new Color(0.24f, 0.16f, 0.10f, 1f);
+        public static readonly Color InkSub = new Color(0.42f, 0.31f, 0.22f, 1f);
+        public static readonly Color InkCaramel = new Color(0.58f, 0.34f, 0.12f, 1f);
+        public static readonly Color WarmOutline = new Color(0.18f, 0.11f, 0.06f, 0.88f);
+        public static readonly Color OceanOutline = new Color(0.05f, 0.12f, 0.20f, 0.88f);
+
         static Font _fontBold;
         static Font _fontHeavy;
         static Font _fontNumber;
         static Sprite _roundedRect;
         static Sprite _circleSprite;
         static Sprite _ringSprite;
+        static Sprite _softAuraSprite;
         static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
 
         public static Font FontBold => _fontBold ??= LoadFont("Fonts/Bold");
@@ -52,6 +68,7 @@ namespace BlueDiver.Game
         public static Sprite RoundedSprite => _roundedRect ??= BuildRoundedRectSprite(64, 18);
         public static Sprite CircleSprite => _circleSprite ??= BuildCircleSprite(64, false);
         public static Sprite RingSprite => _ringSprite ??= BuildCircleSprite(96, true);
+        public static Sprite SoftAuraSprite => _softAuraSprite ??= BuildSoftRadialAura(96);
 
         static Sprite BuildRoundedRectSprite(int size, int radius)
         {
@@ -66,8 +83,7 @@ namespace BlueDiver.Game
                     float dx = Mathf.Max(0f, Mathf.Max(r - x, x - (size - 1 - r)));
                     float dy = Mathf.Max(0f, Mathf.Max(r - y, y - (size - 1 - r)));
                     float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                    float a = Mathf.Clamp01(r + 0.5f - dist);
-                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(r + 0.5f - dist)));
                 }
             }
             tex.Apply();
@@ -97,6 +113,25 @@ namespace BlueDiver.Game
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
+        static Sprite BuildSoftRadialAura(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            float c = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float r = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+                    float a = Mathf.Pow(Mathf.Clamp01(1f - r), 1.85f);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
         public static RectTransform CreateRect(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -111,6 +146,19 @@ namespace BlueDiver.Game
             rt.offsetMin = new Vector2(left, bottom);
             rt.offsetMax = new Vector2(-right, -top);
             return rt;
+        }
+
+        /// <summary>通用 9-Slice 美术皮肤底板（优先使用 Art/UI/* 高定贴图，彻底消灭裸色块）。</summary>
+        public static Image CreateSkinPanel(string name, Transform parent, string artSubPath, Color? tint = null, bool sliced = true)
+        {
+            var rt = CreateRect(name, parent);
+            var img = rt.gameObject.AddComponent<Image>();
+            var sp = LoadArtSprite(artSubPath);
+            img.sprite = sp != null ? sp : RoundedSprite;
+            img.color = tint ?? Color.white;
+            img.type = sliced ? Image.Type.Sliced : Image.Type.Simple;
+            img.pixelsPerUnitMultiplier = 1f;
+            return img;
         }
 
         public static Image CreatePanel(string name, Transform parent, Color color, bool rounded = true)
@@ -137,7 +185,7 @@ namespace BlueDiver.Game
         }
 
         public static Text CreateText(string name, Transform parent, string text, int size, Color color,
-            TextAnchor align = TextAnchor.MiddleCenter, bool heavy = false, bool outline = true)
+            TextAnchor align = TextAnchor.MiddleCenter, bool heavy = false, bool outline = true, Color? outlineColor = null)
         {
             var rt = CreateRect(name, parent);
             var t = rt.gameObject.AddComponent<Text>();
@@ -152,30 +200,52 @@ namespace BlueDiver.Game
             if (outline)
             {
                 var ol = rt.gameObject.AddComponent<Outline>();
-                ol.effectColor = new Color(0.06f, 0.09f, 0.14f, 0.85f);
+                ol.effectColor = outlineColor ?? OceanOutline;
                 ol.effectDistance = new Vector2(1.8f, -1.8f);
             }
             return t;
         }
 
-        public static Button CreateButton(string name, Transform parent, string label, Color bgColor, Color textColor,
-            int fontSize, Action onClick, bool heavy = true)
+        /// <summary>商业级 4× 立体 3D 釉面按钮（支持可选左侧手绘图标 + 按压缩放 0.94x 手感）。</summary>
+        public static Button CreateSkinButton(string name, Transform parent, string skinPath, string label,
+            Color textColor, int fontSize, Action onClick, string iconPath = null, bool heavy = true, bool outline = true,
+            Color? outlineColor = null)
         {
-            var img = CreatePanel(name, parent, bgColor, true);
+            var img = CreateSkinPanel(name, parent, skinPath, Color.white, true);
             var btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
+            btn.transition = Selectable.Transition.ColorTint;
             var colors = btn.colors;
-            colors.highlightedColor = Color.Lerp(bgColor, Color.white, 0.12f);
-            colors.pressedColor = Color.Lerp(bgColor, Color.black, 0.16f);
-            colors.disabledColor = new Color(0.45f, 0.48f, 0.52f, 0.85f);
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
+            colors.pressedColor = new Color(0.90f, 0.90f, 0.90f, 1f);
+            colors.disabledColor = new Color(0.76f, 0.74f, 0.72f, 0.92f);
             btn.colors = colors;
+            img.gameObject.AddComponent<PressBounceFx>();
 
-            var shadow = img.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.05f, 0.08f, 0.14f, 0.45f);
-            shadow.effectDistance = new Vector2(0f, -5f);
+            if (!string.IsNullOrEmpty(iconPath))
+            {
+                var ic = CreateImage("Icon", img.transform, LoadArtSprite(iconPath));
+                ic.raycastTarget = false;
+                ic.rectTransform.anchorMin = new Vector2(0.05f, 0.14f);
+                ic.rectTransform.anchorMax = new Vector2(0.24f, 0.88f);
+                ic.rectTransform.offsetMin = Vector2.zero;
+                ic.rectTransform.offsetMax = Vector2.zero;
 
-            var txt = CreateText("Label", img.transform, label, fontSize, textColor, TextAnchor.MiddleCenter, heavy, true);
-            Stretch(txt.rectTransform, 14f, 6f, 14f, 6f);
+                if (!string.IsNullOrEmpty(label))
+                {
+                    var txt = CreateText("Label", img.transform, label, fontSize, textColor, TextAnchor.MiddleCenter, heavy, outline, outlineColor);
+                    txt.rectTransform.anchorMin = new Vector2(0.23f, 0.08f);
+                    txt.rectTransform.anchorMax = new Vector2(0.95f, 0.94f);
+                    txt.rectTransform.offsetMin = Vector2.zero;
+                    txt.rectTransform.offsetMax = Vector2.zero;
+                }
+            }
+            else if (!string.IsNullOrEmpty(label))
+            {
+                var txt = CreateText("Label", img.transform, label, fontSize, textColor, TextAnchor.MiddleCenter, heavy, outline, outlineColor);
+                Stretch(txt.rectTransform, 16f, 10f, 16f, 6f);
+            }
 
             btn.onClick.AddListener(() =>
             {
@@ -186,17 +256,171 @@ namespace BlueDiver.Game
             return btn;
         }
 
+        /// <summary>工作室统一激励视频广告按钮（复刻 universal-ad-button-and-hierarchy.md，彻底消灭文本括号标与系统彩绘符）。</summary>
+        public static Button CreateAdButton(string name, Transform parent, string label, bool goldStyle,
+            int fontSize, Action onClick)
+        {
+            string btnSkin = goldStyle ? "UI/Studio/Ad/ui_btn_ad_gold" : "UI/Studio/Ad/ui_btn_ad_emerald";
+            string iconPath = goldStyle ? "UI/Studio/Ad/icon_ad_video_gold" : "UI/Studio/Ad/icon_ad_video_white";
+            Color txtCol = goldStyle ? new Color(1f, 0.98f, 0.90f) : Color.white;
+            Color olCol = goldStyle ? new Color(0.36f, 0.18f, 0.04f, 0.92f) : new Color(0.05f, 0.26f, 0.16f, 0.92f);
+            return CreateSkinButton(name, parent, btnSkin, label, txtCol, fontSize, onClick, iconPath, true, true, olCol);
+        }
+
+        /// <summary>反冷灰规范：暂买不起但可赚币解锁的暖瓷奶油按钮（附金币图标 + 暖焦糖价标）。</summary>
+        public static Button CreatePriceButton(string name, Transform parent, string verb, int cost, bool canAfford,
+            Action onClick, string affordSkin = "UI/ui_btn_amber", string maxText = "已满级")
+        {
+            if (cost <= 0)
+            {
+                var maxBtn = CreateSkinButton(name, parent, "UI/Studio/Ad/ui_btn_soft_cream", maxText, InkSub, FontMin, onClick, null, true, false);
+                maxBtn.interactable = false;
+                return maxBtn;
+            }
+            string skin = canAfford ? affordSkin : "UI/Studio/Ad/ui_btn_soft_cream";
+            Color mainCol = canAfford ? Color.white : InkCaramel;
+            bool ol = canAfford;
+            var btn = CreateSkinButton(name, parent, skin, "", mainCol, FontMin, onClick, null, true, ol);
+
+            var vTxt = CreateText("Verb", btn.transform, verb, 26, mainCol, TextAnchor.MiddleCenter, true, ol, WarmOutline);
+            vTxt.rectTransform.SetAnchors(0.05f, 0.48f, 0.95f, 0.94f);
+
+            var coin = CreateImage("CoinIc", btn.transform, LoadArtSprite("UI/Icons/icon_coin"));
+            coin.raycastTarget = false;
+            coin.rectTransform.SetAnchors(0.12f, 0.12f, 0.36f, 0.48f);
+
+            var pTxt = CreateText("Price", btn.transform, cost.ToString("N0"), 26,
+                canAfford ? new Color(1f, 0.96f, 0.72f) : InkCaramel, TextAnchor.MiddleLeft, true, ol, WarmOutline);
+            pTxt.rectTransform.SetAnchors(0.38f, 0.10f, 0.94f, 0.48f);
+            return btn;
+        }
+
+        /// <summary>双折耳燕尾立体标题横幅（悬浮叠于双层弹窗顶沿）。</summary>
+        public static Text CreateRibbonHeader(Transform modalCard, string title, string bannerPath = "UI/ui_banner_ocean")
+        {
+            var ban = CreateSkinPanel("RibbonHeader", modalCard, bannerPath, Color.white, true);
+            ban.raycastTarget = false;
+            ban.rectTransform.SetAnchors(0.04f, 0.925f, 0.96f, 1.035f);
+            var t = CreateText("Title", ban.transform, title, 38, new Color(1f, 0.98f, 0.90f), TextAnchor.MiddleCenter, true, true, WarmOutline);
+            t.rectTransform.SetAnchors(0.18f, 0.22f, 0.82f, 0.92f);
+            return t;
+        }
+
+        /// <summary>珊瑚朱红立体八角关闭勋章（位于弹窗右上角，热区 ≥ 84px）。</summary>
+        public static Button CreateCloseOctagon(Transform modalCard, Action onClose)
+        {
+            var img = CreateImage("CloseBtn", modalCard, LoadArtSprite("UI/ui_btn_close"));
+            img.rectTransform.SetAnchors(0.88f, 0.915f, 1.01f, 1.02f);
+            var btn = img.gameObject.AddComponent<Button>();
+            btn.targetGraphic = img;
+            img.gameObject.AddComponent<PressBounceFx>();
+            btn.onClick.AddListener(() =>
+            {
+                AudioManager.Instance?.PlayClick();
+                PlatformService.VibrateLight();
+                onClose?.Invoke();
+            });
+            return btn;
+        }
+
+        /// <summary>雕金珐琅顶栏资源胶囊（图标探出左缘 + 单行粗体数值 + 可选点击弹窗）。</summary>
+        public static Text CreateCurrencyPill(string name, Transform parent, string pillPath, string iconPath,
+            string initialValue, Color textColor, Action onClick = null)
+        {
+            var pill = CreateSkinPanel(name, parent, pillPath, Color.white, true);
+            if (onClick != null)
+            {
+                var btn = pill.gameObject.AddComponent<Button>();
+                btn.targetGraphic = pill;
+                pill.gameObject.AddComponent<PressBounceFx>();
+                btn.onClick.AddListener(() =>
+                {
+                    AudioManager.Instance?.PlayClick();
+                    onClick();
+                });
+            }
+            else pill.raycastTarget = false;
+
+            var ic = CreateImage("Icon", pill.transform, LoadArtSprite(iconPath));
+            ic.raycastTarget = false;
+            ic.rectTransform.SetAnchors(-0.08f, -0.14f, 0.32f, 1.14f);
+
+            var txt = CreateText("Val", pill.transform, initialValue, 28, textColor, TextAnchor.MiddleLeft, true, true, OceanOutline);
+            txt.rectTransform.SetAnchors(0.32f, 0.04f, 0.94f, 0.96f);
+            return txt;
+        }
+
+        /// <summary>业界顶级无框 3D 精雕侧翼大图标（严格遵守 flagship-home-lobby-standard：零笨重黑框 + 柔和底影 + 图文分区零碰撞）。</summary>
+        public static Button CreateFramelessWingIcon(string name, Transform parent, string iconPath, string label,
+            Action onClick, bool warmGlow = false)
+        {
+            var root = CreateRect(name, parent);
+            var hit = root.gameObject.AddComponent<Image>();
+            hit.color = new Color(1f, 1f, 1f, 0.001f); // 透明大热区
+            var btn = root.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
+            root.gameObject.AddComponent<PressBounceFx>();
+
+            var aura = CreateImage("Aura", root, SoftAuraSprite,
+                warmGlow ? new Color(1f, 0.76f, 0.28f, 0.48f) : new Color(0.03f, 0.12f, 0.18f, 0.44f));
+            aura.raycastTarget = false;
+            aura.rectTransform.SetAnchors(0.02f, 0.20f, 0.98f, 1.00f);
+
+            var ic = CreateImage("Icon", root, LoadArtSprite(iconPath));
+            ic.raycastTarget = false;
+            ic.rectTransform.SetAnchors(0.06f, 0.25f, 0.94f, 1.00f);
+
+            var txt = CreateText("Lbl", root, label, FontMin, new Color(1f, 0.99f, 0.94f), TextAnchor.MiddleCenter, true, true, new Color(0.16f, 0.09f, 0.04f, 0.96f));
+            var ol = txt.GetComponent<Outline>();
+            if (ol != null) ol.effectDistance = new Vector2(2.6f, -2.6f);
+            var sh = txt.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0.10f, 0.06f, 0.02f, 0.85f);
+            sh.effectDistance = new Vector2(0f, -3.5f);
+            txt.rectTransform.SetAnchors(-0.14f, 0.00f, 1.14f, 0.24f);
+
+            btn.onClick.AddListener(() =>
+            {
+                AudioManager.Instance?.PlayClick();
+                PlatformService.VibrateLight();
+                onClick?.Invoke();
+            });
+            return btn;
+        }
+
+        public static Button CreateButton(string name, Transform parent, string label, Color bgColor, Color textColor,
+            int fontSize, Action onClick, bool heavy = true)
+        {
+            string skin = bgColor.r > 0.7f ? "UI/ui_btn_amber" : (bgColor.g > 0.6f && bgColor.b < 0.6f ? "UI/ui_btn_jade" : "UI/ui_btn_ocean");
+            return CreateSkinButton(name, parent, skin, label, textColor, fontSize, onClick, null, heavy, true);
+        }
+
         public static void SpawnFloatingToast(string msg, Vector2 anchoredPos, Color color, int fontSize = 34)
         {
             if (PortraitViewport.FloatLayer == null) return;
-            var t = CreateText("Toast", PortraitViewport.FloatLayer, msg, fontSize, color, TextAnchor.MiddleCenter, true, true);
+            // 四边安全夹紧，防飘字出屏裁切
+            float clampedX = Mathf.Clamp(anchoredPos.x, -300f, 300f);
+            float clampedY = Mathf.Clamp(anchoredPos.y, -680f, 680f);
+            var clamped = new Vector2(clampedX, clampedY);
+
+            var t = CreateText("Toast", PortraitViewport.FloatLayer, msg, fontSize, color, TextAnchor.MiddleCenter, true, true, WarmOutline);
             t.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             t.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            t.rectTransform.sizeDelta = new Vector2(640f, 80f);
-            t.rectTransform.anchoredPosition = anchoredPos;
+            t.rectTransform.sizeDelta = new Vector2(700f, 88f);
+            t.rectTransform.anchoredPosition = clamped;
             var fx = t.gameObject.AddComponent<FloatingToastFx>();
-            fx.Init(t, anchoredPos);
+            fx.Init(t, clamped);
         }
+    }
+
+    public sealed class PressBounceFx : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        Vector3 _baseScale = Vector3.one;
+        bool _pressed;
+
+        void Awake() => _baseScale = transform.localScale;
+        public void OnPointerDown(PointerEventData e) { _pressed = true; transform.localScale = _baseScale * 0.94f; }
+        public void OnPointerUp(PointerEventData e) { if (_pressed) { _pressed = false; transform.localScale = _baseScale; } }
+        public void OnPointerExit(PointerEventData e) { if (_pressed) { _pressed = false; transform.localScale = _baseScale; } }
     }
 
     public sealed class FloatingToastFx : MonoBehaviour

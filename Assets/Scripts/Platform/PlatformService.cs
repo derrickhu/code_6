@@ -37,12 +37,31 @@ namespace BlueDiver.Platform
         static bool _sessionTracked;
         static string SaveBackupKey => CloudConfig.SaveSlotKey + "_bak";
         public static string LocalUid { get; private set; } = "";
-        public static bool HapticEnabled { get; set; } = true;
+        public static string ShortPlayerId => string.IsNullOrEmpty(LocalUid) ? "BD-000001" : ("BD-" + (LocalUid.Length >= 8 ? LocalUid.Substring(LocalUid.Length - 8).ToUpperInvariant() : LocalUid.ToUpperInvariant()));
+        public static bool HapticEnabled { get; private set; } = true;
+
+        public static void SetHapticEnabled(bool enabled)
+        {
+            HapticEnabled = enabled;
+            PlayerPrefs.SetInt(CloudConfig.GameKey + "_haptic", enabled ? 1 : 0);
+            PlayerPrefs.Save();
+            if (enabled) VibrateLight();
+        }
+
+        public static void CopyToClipboard(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+#if BLUEDIVER_WX_RUNTIME
+            try { WX.SetClipboardData(new SetClipboardDataOption { data = text }); return; } catch { }
+#endif
+            GUIUtility.systemCopyBuffer = text;
+        }
 
         public static void Boot()
         {
             if (Initialized) return;
             Initialized = true;
+            HapticEnabled = PlayerPrefs.GetInt(CloudConfig.GameKey + "_haptic", 1) != 0;
 
             PublishSdk.Init(new PublishSdkInitOptions
             {
