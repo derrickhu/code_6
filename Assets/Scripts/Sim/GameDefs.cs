@@ -28,9 +28,9 @@ namespace BlueDiver.Sim
     public enum SecondaryWeaponKind
     {
         None = 0,
-        TranqRifle = 1,    // 麻醉步枪：催眠大鱼，游近鲜活三星捕捞(+额外肉份)
-        NetGun = 2,        // 钢丝网枪：AoE 撒网一次三星活捉鱼群
-        ShockHarpoon = 3,  // 高压雷叉枪：强穿透高压电击，专克暗礁鲨与巨齿白鲨
+        TranqRifle = 1,    // 催眠麻醉枪：催眠大鱼，游近鲜活三星捕捞(+额外肉份)
+        NetGun = 2,        // 钢丝捕鱼网：AoE 撒网一次三星活捉鱼群
+        ShockHarpoon = 3,  // 高压雷电枪：强穿透高压电击，专克暗礁鲨与巨齿白鲨
     }
 
     public sealed class FishDef
@@ -61,6 +61,15 @@ namespace BlueDiver.Sim
         public string Tag;
     }
 
+    public sealed class CommissionDef
+    {
+        public int Id;
+        public string Title;
+        public string GoalText;
+        public int TargetCount;
+        public int RewardGold;
+    }
+
     [Serializable]
     public sealed class FishStockEntry
     {
@@ -74,7 +83,7 @@ namespace BlueDiver.Sim
     [Serializable]
     public sealed class PlayerProgress
     {
-        public int SchemaVersion = 2;
+        public int SchemaVersion = 3;
         public int Gold = 120;
         public int Day = 1;
         public int PhaseInt = 0; // DayPhase
@@ -92,13 +101,82 @@ namespace BlueDiver.Sim
         public float BgmVolume = 0.85f;
         public float SfxVolume = 0.90f;
         public bool TutorialCompleted = false;
-        public int TutorialStep = 0; // 0:首潜捕鱼 1:返航开店 2:排菜单与端菜 3:升级首件装备 4+:完成
+        public int TutorialStep = 0;
+
+        // iDiver 手机：永久武器工坊、海底调味料、船长委托链、剧情对话标记与 Cooksta 实时热搜流
+        public int CraftedWeaponMask = 0;
+        public int EquippedLoadoutWeaponInt = 0;
+        public int SeasoningStock = 0;
+        public int CommissionIndex = 0;
+        public int CommissionProgress = 0;
+        public int DialogueSeenMask = 0;
+        public List<string> CookstaFeed = new List<string>();
         public List<FishStockEntry> Stocks = new List<FishStockEntry>();
 
         public DayPhase Phase
         {
             get => (DayPhase)Math.Max(0, Math.Min(2, PhaseInt));
             set => PhaseInt = (int)value;
+        }
+
+        public SecondaryWeaponKind EquippedLoadoutWeapon
+        {
+            get => (SecondaryWeaponKind)Math.Max(0, Math.Min(3, EquippedLoadoutWeaponInt));
+            set => EquippedLoadoutWeaponInt = (int)value;
+        }
+
+        public bool IsWeaponCrafted(SecondaryWeaponKind kind)
+        {
+            if (kind == SecondaryWeaponKind.None) return false;
+            return (CraftedWeaponMask & (1 << (int)kind)) != 0;
+        }
+
+        public bool CraftOrEquipWeapon(SecondaryWeaponKind kind)
+        {
+            if (kind == SecondaryWeaponKind.None) return false;
+            if (IsWeaponCrafted(kind))
+            {
+                EquippedLoadoutWeapon = kind;
+                return true;
+            }
+            int cost = GameDefs.GetWeaponCraftCost(kind);
+            if (cost <= 0 || Gold < cost) return false;
+            Gold -= cost;
+            CraftedWeaponMask |= (1 << (int)kind);
+            EquippedLoadoutWeapon = kind;
+            return true;
+        }
+
+        public void AddCookstaPost(string post)
+        {
+            if (string.IsNullOrEmpty(post)) return;
+            if (CookstaFeed == null) CookstaFeed = new List<string>();
+            CookstaFeed.Insert(0, post);
+            while (CookstaFeed.Count > 12) CookstaFeed.RemoveAt(CookstaFeed.Count - 1);
+        }
+
+        public void AdvanceCommission(int expectedId, int amount)
+        {
+            if (CommissionIndex != expectedId || amount <= 0) return;
+            var def = GameDefs.GetCommission(CommissionIndex);
+            if (def == null) return;
+            CommissionProgress = Math.Min(def.TargetCount, CommissionProgress + amount);
+        }
+
+        public bool CanClaimCommission()
+        {
+            var def = GameDefs.GetCommission(CommissionIndex);
+            return def != null && CommissionProgress >= def.TargetCount;
+        }
+
+        public int ClaimCurrentCommission()
+        {
+            var def = GameDefs.GetCommission(CommissionIndex);
+            if (def == null || CommissionProgress < def.TargetCount) return 0;
+            Gold += def.RewardGold;
+            CommissionIndex++;
+            CommissionProgress = 0;
+            return def.RewardGold;
         }
 
         public int GetGearLevel(GearKind kind)
@@ -176,6 +254,45 @@ namespace BlueDiver.Sim
         public const int MaxDishLevel = 5;
         public static readonly int[] AdMilestones = { 1, 3, 6, 9 };
         public static readonly int[] AdMilestoneRewards = { 180, 320, 520, 880 };
+
+        public static readonly CommissionDef[] Commissions =
+        {
+            new CommissionDef { Id = 0, Title = "船长首潜试水", GoalText = "潜海捕获 3 条鲜鱼", TargetCount = 3, RewardGold = 160 },
+            new CommissionDef { Id = 1, Title = "赤木秘制酱料", GoalText = "海底拾取 1 箱调味料", TargetCount = 1, RewardGold = 220 },
+            new CommissionDef { Id = 2, Title = "深夜食客满堂", GoalText = "晚市售出 4 盘寿司", TargetCount = 4, RewardGold = 280 },
+            new CommissionDef { Id = 3, Title = "金枪鱼祭典筹备", GoalText = "捕获 1 条蓝鳍金枪鱼", TargetCount = 1, RewardGold = 420 },
+            new CommissionDef { Id = 4, Title = "百米深海霸主", GoalText = "击败巨齿白鲨·铁颚", TargetCount = 1, RewardGold = 880 },
+        };
+
+        public static CommissionDef GetCommission(int index)
+        {
+            if (index < 0 || index >= Commissions.Length) return null;
+            return Commissions[index];
+        }
+
+        public static string GetPartyName(int day)
+        {
+            int m = ((Math.Max(1, day) - 1) % 4);
+            switch (m)
+            {
+                case 1: return "红鲷炙烤祭（红鲷1.35×）";
+                case 2: return "蓝鳍金枪鱼节（金枪1.35×）";
+                case 3: return "深海鲨鱼盛宴（鲨鱼1.35×）";
+                default: return "渔港迎新夜（口碑加速）";
+            }
+        }
+
+        public static string GetPartyFeaturedFishId(int day)
+        {
+            int m = ((Math.Max(1, day) - 1) % 4);
+            switch (m)
+            {
+                case 1: return "snapper";
+                case 2: return "tuna";
+                case 3: return "reefshark";
+                default: return "";
+            }
+        }
 
         public static readonly FishDef[] FishCatalog =
         {
@@ -281,6 +398,28 @@ namespace BlueDiver.Sim
                 case SecondaryWeaponKind.NetGun: return "钢网枪";
                 case SecondaryWeaponKind.ShockHarpoon: return "雷电枪";
                 default: return "副武器";
+            }
+        }
+
+        public static string GetSecondaryWeaponDesc(SecondaryWeaponKind kind)
+        {
+            switch (kind)
+            {
+                case SecondaryWeaponKind.NetGun: return "AoE 撒网一次活捉 3 条鱼（必出三星×2份刺身）";
+                case SecondaryWeaponKind.TranqRifle: return "远距催眠大鱼，游近三星无损活捉双倍肉份";
+                case SecondaryWeaponKind.ShockHarpoon: return "连锁高压电弧贯穿鲨鱼与 Boss，伤害翻倍";
+                default: return "";
+            }
+        }
+
+        public static int GetWeaponCraftCost(SecondaryWeaponKind kind)
+        {
+            switch (kind)
+            {
+                case SecondaryWeaponKind.NetGun: return 240;
+                case SecondaryWeaponKind.TranqRifle: return 360;
+                case SecondaryWeaponKind.ShockHarpoon: return 540;
+                default: return 0;
             }
         }
 

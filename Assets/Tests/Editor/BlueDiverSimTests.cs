@@ -296,6 +296,88 @@ namespace BlueDiver.Tests
         }
 
         [Test]
+        public void WeaponWorkshop_CommissionChain_And_DivePickups_WorkDeterministically()
+        {
+            var p = new PlayerProgress { Gold = 700 };
+
+            // 1. 永久锻造钢丝捕鱼网并自动装配进局内潜海
+            Assert.IsFalse(p.IsWeaponCrafted(SecondaryWeaponKind.NetGun));
+            Assert.IsTrue(p.CraftOrEquipWeapon(SecondaryWeaponKind.NetGun));
+            Assert.IsTrue(p.IsWeaponCrafted(SecondaryWeaponKind.NetGun));
+            Assert.AreEqual(SecondaryWeaponKind.NetGun, p.EquippedLoadoutWeapon);
+            Assert.AreEqual(700 - GameDefs.GetWeaponCraftCost(SecondaryWeaponKind.NetGun), p.Gold);
+
+            var sim = new DiveSim(p, seed: 303);
+            Assert.AreEqual(SecondaryWeaponKind.NetGun, sim.EquippedWeapon, "已锻造装配的副武器应自动带入下一次潜海");
+            Assert.Greater(sim.WeaponAmmo, 0);
+
+            // 2. 拾取海底调味料箱与弹药箱
+            OceanProp ingBox = null;
+            OceanProp ammoBox = null;
+            for (int i = 0; i < sim.Props.Count; i++)
+            {
+                if (ingBox == null && sim.Props[i].Kind == OceanPropKind.IngredientBox) ingBox = sim.Props[i];
+                if (ammoBox == null && sim.Props[i].Kind == OceanPropKind.AmmoBox) ammoBox = sim.Props[i];
+            }
+            Assert.IsNotNull(ingBox, "蓝洞必须生成海底调味料箱");
+            Assert.IsNotNull(ammoBox, "蓝洞必须生成战术弹药补给箱");
+
+            for (int step = 0; step < 320 && !ingBox.Collected; step++)
+                sim.Step(0.05f, ingBox.X - sim.DiverX, ingBox.Depth - sim.DiverDepth, true);
+            Assert.IsTrue(ingBox.Collected, "游近应自动拾取海底调味料箱");
+            Assert.GreaterOrEqual(sim.SeasoningsCollected, 1);
+
+            // 3. 船长委托链推进与领奖
+            p.AdvanceCommission(0, 3);
+            Assert.IsTrue(p.CanClaimCommission());
+            int goldBefore = p.Gold;
+            int reward = p.ClaimCurrentCommission();
+            Assert.AreEqual(GameDefs.Commissions[0].RewardGold, reward);
+            Assert.AreEqual(goldBefore + reward, p.Gold);
+            Assert.AreEqual(1, p.CommissionIndex);
+        }
+
+        [Test]
+        public void SushiSim_FourStoolAlignment_PartyNight_And_SeasoningBoost_WorkCleanly()
+        {
+            Assert.AreEqual(4, SushiSim.SeatCount, "吧台座位数必须与 bg_sushi_interior.png 四张实木高脚凳严格一致");
+            Assert.AreEqual(0.130f, SushiSim.SeatNormX(0), 0.002f);
+            Assert.AreEqual(0.785f, SushiSim.SeatNormX(3), 0.002f);
+
+            // 第 3 天为蓝鳍金枪鱼祭典（tuna 1.5x），叠加 2 瓶海底调味料（+24%）
+            var p = new PlayerProgress { Day = 3, Gold = 100, SeasoningStock = 2 };
+            var tuna = p.GetOrCreateStock("tuna");
+            tuna.Count = 6;
+            tuna.TotalCaught = 6;
+            tuna.BestStars = 3;
+
+            var sushi = new SushiSim(p, seed: 505);
+            Assert.AreEqual("tuna", sushi.PartyFishId);
+            sushi.StartNightRush();
+            Assert.AreEqual(2, sushi.SeasoningsUsedTonight);
+            Assert.AreEqual(0, p.SeasoningStock, "开业后自动消耗库存调味料入菜");
+            Assert.AreEqual(1.24f, sushi.SeasoningPriceMult, 0.001f);
+
+            for (int step = 0; step < 1500 && !sushi.RushFinished; step++)
+            {
+                sushi.Step(0.05f);
+                if (sushi.Wasabi < 30f) sushi.SetGrindingWasabi(true);
+                else if (sushi.Wasabi > 80f) sushi.SetGrindingWasabi(false);
+                if (sushi.CurrentTask == ServerTaskKind.Idle && !sushi.TapKitchenPickupReady())
+                {
+                    for (int s = 0; s < SushiSim.SeatCount; s++)
+                    {
+                        if (sushi.Seats[s].State == SeatState.WaitingTea && !sushi.TeaPouring) { sushi.BeginTeaPour(s); break; }
+                        if (sushi.Seats[s].State == SeatState.DirtyPlate) { sushi.InteractSeat(s); break; }
+                    }
+                }
+                if (sushi.TeaPouring && sushi.TeaFill >= 0.78f) sushi.ReleaseTeaPour();
+            }
+            Assert.IsTrue(sushi.RushFinished);
+            Assert.Greater(p.CookstaFeed.Count, 0, "夜晚售出寿司应自动生成 Cooksta 实时动态点评");
+        }
+
+        [Test]
         public void StaticHygiene_NoTrademarkStrings_NoEmojiOrBracketAdTags_InRuntimeCode()
         {
             string scriptsDir = Path.Combine(UnityEngine.Application.dataPath, "Scripts");

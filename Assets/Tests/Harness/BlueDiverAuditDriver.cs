@@ -68,8 +68,17 @@ namespace BlueDiver.TestHarness
             p.Day = 2;
             p.CookstaLikes = 88;
             p.Phase = DayPhase.Morning;
-            p.TutorialCompleted = false;
-            p.TutorialStep = 0;
+            p.TutorialCompleted = true;
+            p.TutorialStep = 4;
+            p.DialogueSeenMask = 3;
+            p.SeasoningStock = 2;
+            p.CommissionIndex = 0;
+            p.CommissionProgress = 2;
+            if (p.CookstaFeed == null || p.CookstaFeed.Count == 0)
+            {
+                p.AddCookstaPost("第1夜 · ★美食评委：「极上大腹金枪鱼太绝了！」♥+22");
+                p.AddCookstaPost("第1夜 · 探店达人酥酥：「炙烤红鲷寿司入口即化！」♥+11");
+            }
             foreach (var fid in new[] { "tuna", "snapper", "clownfish", "lionfish", "eel" })
             {
                 var st = p.GetOrCreateStock(fid);
@@ -94,18 +103,28 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "01_boat_hub_main",
-                Label = "渔船海湾旗舰主城（多帧浮动+FTUE丝带）",
+                Label = "渔船海湾旗舰主城（纯通透吉卜力天海+水中阿海+暖象牙胶囊）",
                 IsGameplayStage = true,
                 IsFtueStart = true,
                 CheckMotionVitality = true,
+                StageViewportBox = new NormalizedRect { x = 0.04f, y = 0.44f, w = 0.92f, h = 0.38f },
                 SettleFrames = 8,
                 ExtraWaitSec = 0.20f,
                 EnterRoutine = EnterBoatHub,
             },
             new AuditScenario
             {
-                Id = "02_gear_modal",
-                Label = "潜水装备工坊弹窗（升级+服务员）",
+                Id = "02_idiver_phone",
+                Label = "蓝洞手机·武器锻造工坊（永久副武器+调味料+四合一标签）",
+                SettleFrames = 6,
+                ExtraWaitSec = 0.10f,
+                EnterRoutine = () => EnterBoatModal(() => App.BoatHub.OpenPhoneWeaponsForQa()),
+                ExitRoutine = CloseBoatModal,
+            },
+            new AuditScenario
+            {
+                Id = "03_gear_modal",
+                Label = "蓝洞手机·潜水装备升级（4大装备+服务员）",
                 SettleFrames = 6,
                 ExtraWaitSec = 0.10f,
                 EnterRoutine = () => EnterBoatModal(() => App.BoatHub.OpenGearForQa()),
@@ -113,8 +132,8 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "03_marinca_modal",
-                Label = "海洋鱼类图鉴弹窗（8种鱼与8道菜）",
+                Id = "04_marinca_modal",
+                Label = "蓝洞手机·海洋鱼类图鉴（8种鱼与8道菜）",
                 SettleFrames = 6,
                 ExtraWaitSec = 0.10f,
                 EnterRoutine = () => EnterBoatModal(() => App.BoatHub.OpenMarincaForQa()),
@@ -122,7 +141,7 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "04_supply_modal",
+                Id = "05_supply_modal",
                 Label = "每日海上补给与里程碑宝箱弹窗",
                 SettleFrames = 6,
                 ExtraWaitSec = 0.10f,
@@ -131,7 +150,7 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "05_profile_modal",
+                Id = "06_profile_modal",
                 Label = "纯净个人中心弹窗（零Debug/GM外露）",
                 SettleFrames = 6,
                 ExtraWaitSec = 0.10f,
@@ -140,8 +159,8 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "06_diving_ocean",
-                Label = "白天深海蓝洞潜猎实机（多帧踢水+礁石+武器箱+小刀/副武）",
+                Id = "07_diving_ocean",
+                Label = "白天深海蓝洞潜猎实机（英雄潜水员+青金准星+毛玻璃战斗圆轮+海草礁石）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
                 SettleFrames = 10,
@@ -150,25 +169,26 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "07_sushi_prep",
-                Label = "夜晚寿司屋排菜单弹窗（8道独立手绘料理+份数微调）",
+                Id = "08_sushi_prep",
+                Label = "夜晚寿司屋排菜单弹窗（主题祭典+调味料增幅+份数微调）",
                 SettleFrames = 6,
                 ExtraWaitSec = 0.10f,
                 EnterRoutine = EnterSushiPrep,
             },
             new AuditScenario
             {
-                Id = "08_sushi_rush",
-                Label = "夜晚寿司屋高能营业实机（多帧跑堂+主厨切鱼+食客云气泡）",
+                Id = "09_sushi_rush",
+                Label = "夜晚寿司屋高能营业实机（4凳像素对齐+厨台遮挡赤木+洁净奔跑阿海）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
-                SettleFrames = 12,
-                ExtraWaitSec = 2.60f,
+                StageViewportBox = new NormalizedRect { x = 0.04f, y = 0.34f, w = 0.92f, h = 0.54f },
+                SettleFrames = 6,
+                ExtraWaitSec = 0.08f,
                 EnterRoutine = EnterSushiRush,
             },
             new AuditScenario
             {
-                Id = "09_sushi_report",
+                Id = "10_sushi_report",
                 Label = "夜晚打烊营业报表与热搜翻倍结算窗",
                 SettleFrames = 6,
                 ExtraWaitSec = 0.10f,

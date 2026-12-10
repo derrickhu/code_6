@@ -18,6 +18,8 @@ namespace BlueDiver.Sim
         PerkChest = 1,
         WeaponCrate = 2,
         EscapePod = 3,
+        IngredientBox = 4,
+        AmmoBox = 5,
     }
 
     public sealed class CaughtItem
@@ -161,6 +163,7 @@ namespace BlueDiver.Sim
         public float KnifeSwingTimer { get; private set; }
         public float SecondaryCooldown { get; private set; }
         public int BonusPearlGold { get; private set; }
+        public int SeasoningsCollected { get; private set; }
 
         // 副武器背包（麻醉步枪 / 钢丝网枪 / 高压雷电枪）
         public SecondaryWeaponKind EquippedWeapon { get; private set; } = SecondaryWeaponKind.None;
@@ -211,6 +214,12 @@ namespace BlueDiver.Sim
             _baseKnifeDmg = GameDefs.GetKnifeDamage(progress.HarpoonLevel);
             DiverX = 0f;
             DiverDepth = 7.5f;
+            // 若已在 iDiver 手机武器工坊锻造装备了副武器，入水直接满弹携行！
+            if (progress.EquippedLoadoutWeapon != SecondaryWeaponKind.None && progress.IsWeaponCrafted(progress.EquippedLoadoutWeapon))
+            {
+                EquippedWeapon = progress.EquippedLoadoutWeapon;
+                WeaponAmmo = GameDefs.GetSecondaryWeaponMaxAmmo(EquippedWeapon);
+            }
             SpawnWorld(progress.Day);
         }
 
@@ -313,7 +322,7 @@ namespace BlueDiver.Sim
                 });
             }
 
-            // 7. 原版灵魂：蓝洞三层紧急逃生舱浮标（44m / 92m / 132m）
+            // 7. 蓝洞三层紧急逃生舱浮标（44m / 92m / 132m）
             var podSpawns = new (float x, float d)[]
             {
                 ( 1.9f, 44.0f),
@@ -328,6 +337,32 @@ namespace BlueDiver.Sim
                     Kind = OceanPropKind.EscapePod,
                     X = podSpawns[i].x,
                     Depth = podSpawns[i].d,
+                });
+            }
+
+            // 8. 海底调味料沉箱（酱油/橄榄油/海盐，夜晚提升菜品营收 +12%/瓶！）
+            var ingSpawns = new (float x, float d)[] { (-2.4f, 22.0f), (2.2f, 64.0f), (-2.1f, 108.0f) };
+            for (int i = 0; i < ingSpawns.Length; i++)
+            {
+                Props.Add(new OceanProp
+                {
+                    InstanceId = _nextEntityId++,
+                    Kind = OceanPropKind.IngredientBox,
+                    X = ingSpawns[i].x,
+                    Depth = ingSpawns[i].d,
+                });
+            }
+
+            // 9. 防水弹药补给箱（补充副武器弹药 +3）
+            var ammoSpawns = new (float x, float d)[] { (2.5f, 36.0f), (-2.3f, 78.0f), (2.2f, 118.0f) };
+            for (int i = 0; i < ammoSpawns.Length; i++)
+            {
+                Props.Add(new OceanProp
+                {
+                    InstanceId = _nextEntityId++,
+                    Kind = OceanPropKind.AmmoBox,
+                    X = ammoSpawns[i].x,
+                    Depth = ammoSpawns[i].d,
                 });
             }
         }
@@ -1162,6 +1197,32 @@ namespace BlueDiver.Sim
                     Depth = p.Depth,
                     Label = $"拾取 {GameDefs.GetSecondaryWeaponName(EquippedWeapon)} x{WeaponAmmo}!",
                     Value = WeaponAmmo,
+                });
+            }
+            else if (p.Kind == OceanPropKind.IngredientBox)
+            {
+                SeasoningsCollected++;
+                FrameEvents.Add(new DiveEvent
+                {
+                    Kind = "ingredient",
+                    X = p.X,
+                    Depth = p.Depth,
+                    Label = "秘制调味料 +1（今晚菜价+12%）",
+                    Value = 1,
+                });
+            }
+            else if (p.Kind == OceanPropKind.AmmoBox)
+            {
+                if (EquippedWeapon == SecondaryWeaponKind.None)
+                    EquippedWeapon = SecondaryWeaponKind.NetGun;
+                WeaponAmmo = Math.Min(GameDefs.GetSecondaryWeaponMaxAmmo(EquippedWeapon) + 3, WeaponAmmo + 3);
+                FrameEvents.Add(new DiveEvent
+                {
+                    Kind = "ammo",
+                    X = p.X,
+                    Depth = p.Depth,
+                    Label = $"副武弹药 +3（剩余 {WeaponAmmo}）",
+                    Value = 3,
                 });
             }
             else if (p.Kind == OceanPropKind.PerkChest)

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T23:35:30",
+  "generatedAt": "2026-12-11T00:11:33",
   "project": "code_6",
   "engine": "unity",
   "gateStatus": "GREEN",
@@ -10,17 +10,17 @@
   "wechat": {
     "ready": true,
     "wxDir": "/Users/huyi/dk_proj/code_6/wechat-minigame/minigame",
-    "checkOutput": "=== 微信小游戏自动上传预检 (bluediver) ===\n  AppID        : wx4afec790790030e8 (miniGame)\n  导出目录     : /Users/huyi/dk_proj/code_6/wechat-minigame/minigame\n  目标版本     : 1.3.4 | 备注: 74ad488 feat(ui): overhaul all BlueDiver screens (2026-12-10 23:35)\n  代码包体     : 主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.43 MB | 已忽略 5.70 MB\n  首包 CDN     : ✅ HTTP 200 → 75789ec2f3417817.webgl.data.unityweb.bin.txt\n  DevTools HTTP: ✅ 端口 17446 已登录\n\n✅ 本地自动上传通道已就绪，可直接运行 node tools/upload_wx.mjs 上传版本！",
+    "checkOutput": "=== 微信小游戏自动上传预检 (bluediver) ===\n  AppID        : wx4afec790790030e8 (miniGame)\n  导出目录     : /Users/huyi/dk_proj/code_6/wechat-minigame/minigame\n  目标版本     : 1.3.5 | 备注: ea6b15d feat(bluediver): v1.3.3 1:1 faithful dee (2026-12-11 00:11)\n  代码包体     : 主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.44 MB | 已忽略 5.71 MB\n  首包 CDN     : ✅ HTTP 200 → 30f028809e2b0811.webgl.data.unityweb.bin.txt\n  DevTools HTTP: ✅ 端口 17446 已登录\n\n✅ 本地自动上传通道已就绪，可直接运行 node tools/upload_wx.mjs 上传版本！",
     "appid": "wx4afec790790030e8",
-    "nextVersion": "1.3.4",
-    "pkgSummary": "主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.43 MB | 已忽略 5.70 MB",
-    "cdnSummary": "✅ HTTP 200 → 75789ec2f3417817.webgl.data.unityweb.bin.txt",
+    "nextVersion": "1.3.5",
+    "pkgSummary": "主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.44 MB | 已忽略 5.71 MB",
+    "cdnSummary": "✅ HTTP 200 → 30f028809e2b0811.webgl.data.unityweb.bin.txt",
     "portSummary": "✅ 端口 17446 已登录"
   },
   "uiSummary": {
-    "totalScreens": 20,
+    "totalScreens": 22,
     "motionChecked": 6,
-    "maxAvgFrameMs": 16.9,
+    "maxAvgFrameMs": 16.8,
     "uxReview": {
       "project": "蓝洞食堂 (code_6)",
       "reviewedAt": "2026-12-10",
@@ -105,7 +105,7 @@
       "title": "Unity 包名四处对齐与版本号",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "bundleId=com.xingyungua.bluediver (company=XingYunGua, product=\"\\u84DD\\u6D1E\\u98DF\\u5802\", bundleVersion=1.3.3)",
+      "evidence": "bundleId=com.xingyungua.bluediver (company=XingYunGua, product=\"\\u84DD\\u6D1E\\u98DF\\u5802\", bundleVersion=1.3.4)",
       "fix_hint": ""
     },
     {
@@ -231,7 +231,7 @@
       "title": "中文字库资产就绪（防微信真机缺字）",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "随包字体 4 套：Heavy.ttf(362KB), Bold.ttf(362KB), Brush.ttf(768KB), Number.ttf(10KB)",
+      "evidence": "随包字体 4 套：Heavy.ttf(384KB), Bold.ttf(383KB), Brush.ttf(828KB), Number.ttf(10KB)",
       "fix_hint": ""
     },
     {
@@ -240,7 +240,7 @@
       "title": "角色/怪物/场景美术与动作帧资产完整度",
       "severity": "P1",
       "status": "PASS",
-      "evidence": "美术贴图共 118 张，其中角色/怪物/动作序列相关贴图 14 张",
+      "evidence": "美术贴图共 131 张，其中角色/怪物/动作序列相关贴图 14 张",
       "fix_hint": ""
     },
     {
@@ -249,7 +249,7 @@
       "title": "全技能手绘特效制作一致性（禁程序几何敷衍）",
       "severity": "P1",
       "status": "PASS",
-      "evidence": "已就绪 8 张独立手绘 VFX 贴图，核心技能演出未检出 CircleSoft/WhiteRect 替代品",
+      "evidence": "已就绪 9 张独立手绘 VFX 贴图，核心技能演出未检出 CircleSoft/WhiteRect 替代品",
       "fix_hint": ""
     },
     {
@@ -267,7 +267,7 @@
       "title": "L1+L2 实机 0 P0 与 0 Console 报错",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "P0=0, consoleErr=0（账本龄 0.0h，harness=2.3.0）",
+      "evidence": "P0=0, consoleErr=0（账本龄 0.1h，harness=2.3.0）",
       "fix_hint": ""
     },
     {
@@ -276,7 +276,7 @@
       "title": "L2 审美/对比度/微碰撞（0 P1 & 审美分>=90）",
       "severity": "P1",
       "status": "PASS",
-      "evidence": "P1=0, P2=2（avgAesthetic=99.8 / min=98.0）",
+      "evidence": "P1=0, P2=0（avgAesthetic=100.0 / min=100.0）",
       "fix_hint": ""
     },
     {
@@ -330,7 +330,7 @@
       "title": "自动化单元测试全通过",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "6/6 Passed, 0 Failed (code6_editmode_final.xml)",
+      "evidence": "8/8 Passed, 0 Failed (code6_editmode_v134.xml)",
       "fix_hint": ""
     },
     {
@@ -339,7 +339,7 @@
       "title": "实机帧耗时预算（<=20ms）",
       "severity": "P1",
       "status": "PASS",
-      "evidence": "全部 20 屏实机最高均帧耗时 16.9ms <= 20ms",
+      "evidence": "全部 22 屏实机最高均帧耗时 16.8ms <= 20ms",
       "fix_hint": ""
     },
     {
@@ -375,7 +375,7 @@
       "title": "微信导出包体、首包 CDN HTTP 200 与上传通道",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "AppID=wx4afec790790030e8 | 主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.43 MB | 已忽略 5.70 MB | ✅ HTTP 200 → 75789ec2f3417817.webgl.data.unityweb.bin.txt | ✅ 端口 17446 已登录",
+      "evidence": "AppID=wx4afec790790030e8 | 主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.44 MB | 已忽略 5.71 MB | ✅ HTTP 200 → 30f028809e2b0811.webgl.data.unityweb.bin.txt | ✅ 端口 17446 已登录",
       "fix_hint": ""
     }
   ],

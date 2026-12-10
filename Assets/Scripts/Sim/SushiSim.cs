@@ -73,9 +73,13 @@ namespace BlueDiver.Sim
     public sealed class SushiSim
     {
         public const float RushDuration = 60f;
-        public const int SeatCount = 5;
-        public const float KitchenHatchX = 0.84f;
+        public const int SeatCount = 4; // 精准对齐 bg_sushi_interior.png 四张实木高脚凳！
+        public const float KitchenHatchX = 0.86f;
         public const float WasabiStationX = 0.90f;
+
+        public string PartyFishId { get; private set; } = "";
+        public int SeasoningsUsedTonight { get; private set; }
+        public float SeasoningPriceMult => 1.0f + Math.Min(3, SeasoningsUsedTonight) * 0.12f;
 
         public bool RushStarted { get; private set; }
         public bool RushFinished { get; private set; }
@@ -133,8 +137,9 @@ namespace BlueDiver.Sim
             _progress = progress;
             _rng = new Random(seed);
             AutoHelpers = Math.Max(0, progress.PermanentServers);
+            PartyFishId = GameDefs.GetPartyFeaturedFishId(progress.Day);
             for (int i = 0; i < SeatCount; i++)
-                Seats[i] = new BarSeat { SeatIndex = i, CooldownBeforeNext = 0.8f + i * 1.1f };
+                Seats[i] = new BarSeat { SeatIndex = i, CooldownBeforeNext = 0.7f + i * 1.15f };
             BuildAutoMenu();
         }
 
@@ -242,8 +247,11 @@ namespace BlueDiver.Sim
             Wasabi = 100f;
             ServerStamina = 1.0f;
             ServeCombo = 0;
+            // 自动启用白天打捞的海底调味料（最多3瓶，每瓶提升今晚菜品售价+12%）
+            SeasoningsUsedTonight = Math.Min(3, Math.Max(0, _progress.SeasoningStock));
+            _progress.SeasoningStock = Math.Max(0, _progress.SeasoningStock - SeasoningsUsedTonight);
             for (int i = 0; i < SeatCount; i++)
-                Seats[i].CooldownBeforeNext = 0.6f + i * 1.4f;
+                Seats[i].CooldownBeforeNext = 0.55f + i * 1.35f;
         }
 
         public void SetManualMove(float dirX, bool sprint)
@@ -774,8 +782,11 @@ namespace BlueDiver.Sim
             float comboMult = 1.0f + Math.Min(4, Math.Max(0, ServeCombo - 1)) * 0.03f;
             float speedBonus = seat.Patience >= 0.55f ? 1.15f : 1.0f;
             float vipMult = seat.IsVip ? 1.45f : 1.0f;
-            int earned = (int)Math.Round(price * speedBonus * vipMult * comboMult);
+            bool isPartyDish = !string.IsNullOrEmpty(PartyFishId) && (fishId == PartyFishId || (PartyFishId == "reefshark" && fishId == "boss_shark"));
+            float partyMult = isPartyDish ? 1.35f : 1.0f;
+            int earned = (int)Math.Round(price * speedBonus * vipMult * comboMult * partyMult * SeasoningPriceMult);
             int likes = seat.IsVip ? 22 : (seat.Patience >= 0.55f ? 9 : 5);
+            if (isPartyDish) likes += 6;
 
             Wasabi = Math.Max(0f, Wasabi - 14f);
             NightGoldEarned += earned;
@@ -803,14 +814,17 @@ namespace BlueDiver.Sim
             });
             if (seat.IsVip || DishesServed % 3 == 1)
             {
+                string post = $"{seat.GuestName}：「{def.DishName}太绝了！」♥+{likes}";
+                _progress.AddCookstaPost($"第{_progress.Day}夜 · {post}");
                 FrameEvents.Add(new SushiEvent
                 {
                     Kind = "review",
                     SeatIndex = seat.SeatIndex,
-                    Label = $"{seat.GuestName}：「{def.DishName}太绝了！」♥+{likes}",
+                    Label = post,
                     LikesDelta = likes,
                 });
             }
+            _progress.AdvanceCommission(2, 1);
         }
 
         void CleanSeat(BarSeat seat)
@@ -870,6 +884,8 @@ namespace BlueDiver.Sim
             return null;
         }
 
-        public static float SeatNormX(int seatIndex) => 0.12f + seatIndex * 0.165f;
+        // 精准匹配 bg_sushi_interior.png 四张实木高脚凳中心 X 坐标！
+        static readonly float[] StoolNormXs = { 0.130f, 0.352f, 0.570f, 0.785f };
+        public static float SeatNormX(int seatIndex) => StoolNormXs[Math.Max(0, Math.Min(StoolNormXs.Length - 1, seatIndex))];
     }
 }

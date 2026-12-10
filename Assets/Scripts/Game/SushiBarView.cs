@@ -9,11 +9,11 @@ using UnityEngine.UI;
 namespace BlueDiver.Game
 {
     /// <summary>
-    /// 夜晚海鲜寿司屋完整经营视图（1:1 复刻深夜居酒屋高能冲刺体验）：
-    /// - 营业前手动排菜与份数微调（- / + 份数步进 + 菜品升星 + 8 鱼 8 菜专属手绘料理图）；
-    /// - 实体物理跑堂阿海（Anim/diver_run_frame0..2 多帧奔跑 + 头顶冲刺耐力条 + 真实端菜托盘显示）；
-    /// - 赤木主厨三帧切鱼动画（Anim/chef_chop_frame0..2）+ 缺芥末停工发飙动画（chef_angry_idle）；
-    /// - 贝塞尔飞金币直入顶部金币槽、Cooksta 爱心喷泉、料理热气蒸腾与完美倒茶三星爆光。
+    /// 夜晚海鲜寿司屋 AAA 温馨居酒屋经营视图（零窗户黑框 · 四张实木高脚凳像素对齐 · 厨台真实遮挡）：
+    /// - 4 位食客严格对齐 bg_sushi_interior.png 四张实木高脚凳（x = 0.130 / 0.352 / 0.570 / 0.785），点单云气泡严避三盏纸灯笼；
+    /// - 赤木主厨置于右侧厨房暖帘下，并由像素级同源木质厨台前景（UI/ui_counter_lip）自然遮挡腰部，杜绝悬浮半截身；
+    /// - 3 条出餐进度卡水平收口于梁顶（y = 0.800..0.836），彻底让出右侧纸灯笼与月光海景窗；
+    /// - 等比例放大洁净奔跑阿海（无脚底灰团）+ 托盘料理 + 冲刺耐力条 + 主题祭典夜与海底调味料倍率加成。
     /// </summary>
     public sealed class SushiBarView : MonoBehaviour
     {
@@ -25,6 +25,7 @@ namespace BlueDiver.Game
         Text _likesTxt;
         Image _clockRing;
         Text _clockTxt;
+        GameObject _reviewToastObj;
         Text _reviewToastTxt;
         float _reviewToastTimer;
 
@@ -36,7 +37,7 @@ namespace BlueDiver.Game
         Sprite _chefAngrySprite;
         float _chefAnimPhase;
         float _steamSpawnTimer;
-        Image _lanternAuraImg;
+        readonly List<Image> _lanternGlows = new List<Image>();
         readonly List<RectTransform> _ambientSteams = new List<RectTransform>();
 
         readonly Image[] _cookFills = new Image[3];
@@ -105,109 +106,59 @@ namespace BlueDiver.Game
             }
             _chefAngrySprite = UiKit.LoadArtSprite("Anim/chef_angry_idle") ?? _chefChopFrames[0];
 
+            // 1. 纯净手绘深夜居酒屋底图（彻底清除此前糊在海景窗上的黑框 WindowDim！）
             var bg = UiKit.CreateImage("SushiBg", root, UiKit.LoadArtSprite("Bg/bg_sushi_interior"));
             UiKit.Stretch(bg.rectTransform);
             bg.preserveAspect = false;
             bg.raycastTarget = false;
 
-            // 暖金居酒屋灯笼动态光晕 + 夜窗深蓝压暗层 + 料理热气烟缕（拉开前景吧台与夜海纵深反差 + 饱满经营生命力）
-            var nightWindowDim = UiKit.CreatePanel("WindowDim", root, new Color(0.03f, 0.08f, 0.16f, 0.24f), false);
-            nightWindowDim.raycastTarget = false;
-            nightWindowDim.rectTransform.SetAnchors(0.08f, 0.54f, 0.72f, 0.76f);
-
-            _lanternAuraImg = UiKit.CreateImage("LanternAura", root, UiKit.SoftAuraSprite, new Color(1f, 0.80f, 0.34f, 0.34f));
-            _lanternAuraImg.raycastTarget = false;
-            _lanternAuraImg.rectTransform.SetAnchors(0.06f, 0.42f, 0.94f, 0.76f);
-
-            var steamSp = UiKit.LoadArtSprite("Vfx/fx_steam") ?? UiKit.SoftAuraSprite;
-            for (int i = 0; i < 4; i++)
+            // 2. 精准对齐原画三盏吊挂和风灯笼的柔和暖光呼吸晕（绝不遮挡月夜海窗）
+            float[] lanternXs = { 0.172f, 0.478f, 0.772f };
+            for (int i = 0; i < lanternXs.Length; i++)
             {
-                var stFx = UiKit.CreateImage("CounterSteam_" + i, root, steamSp, new Color(1f, 0.98f, 0.90f, 0.46f));
+                var lg = UiKit.CreateImage("LanternGlow_" + i, root, UiKit.SoftAuraSprite, new Color(1f, 0.76f, 0.30f, 0.24f));
+                lg.raycastTarget = false;
+                lg.rectTransform.anchorMin = new Vector2(lanternXs[i], 0.748f);
+                lg.rectTransform.anchorMax = new Vector2(lanternXs[i], 0.748f);
+                lg.rectTransform.sizeDelta = new Vector2(210f, 210f);
+                lg.rectTransform.anchoredPosition = Vector2.zero;
+                _lanternGlows.Add(lg);
+            }
+
+            // 轻柔细微吧台热气烟缕（仅在吧台正上方升腾，零白块脏斑）
+            var steamSp = UiKit.LoadArtSprite("Vfx/fx_steam") ?? UiKit.SoftAuraSprite;
+            for (int i = 0; i < 3; i++)
+            {
+                var stFx = UiKit.CreateImage("CounterSteam_" + i, root, steamSp, new Color(1f, 0.98f, 0.92f, 0.24f));
                 stFx.raycastTarget = false;
                 var srt = stFx.rectTransform;
                 srt.anchorMin = new Vector2(0.5f, 0.5f);
                 srt.anchorMax = new Vector2(0.5f, 0.5f);
-                srt.sizeDelta = new Vector2(130f, 130f);
-                srt.anchoredPosition = new Vector2(-280f + i * 195f, 40f);
+                srt.sizeDelta = new Vector2(68f, 68f);
+                srt.anchoredPosition = new Vector2(-240f + i * 240f, -80f);
                 _ambientSteams.Add(srt);
             }
 
-            // 右侧主厨（三帧切鱼动画 + 缺芥末停工发飙）
+            // 3. 右侧赤木主厨站立在厨房暖帘下（随后由全局像素同源木质吧台/厨台前景自然遮挡腰部）
             _chefImg = UiKit.CreateImage("ChefMaster", root, _chefChopFrames[0]);
             _chefRt = _chefImg.rectTransform;
-            _chefRt.SetAnchors(0.71f, 0.390f, 0.98f, 0.608f);
+            _chefRt.SetAnchors(0.805f, 0.378f, 1.015f, 0.562f);
             _chefImg.raycastTarget = false;
 
-            // 独立实机经营 HUD 与座位层（打开排菜单 / 打烊报表弹窗时自动隐退，杜绝跨层按钮与文字叠加）
+            // 独立实机经营 HUD 与座位层（打开排菜单 / 打烊报表弹窗时自动隐退）
             var rushHud = UiKit.CreateRect("RushHudLayer", root);
             UiKit.Stretch(rushHud);
             _rushHudLayer = rushHud.gameObject;
 
-            // === 顶部和风资源胶囊（严避右上微信胶囊 x <= 0.725）===
-            _goldTxt = UiKit.CreateCurrencyPill("GoldPill", rushHud, "UI/Studio/Pills/pill_obsidian",
-                "UI/Icons/icon_coin", "0", new Color(1f, 0.90f, 0.44f));
-            _goldTxt.transform.parent.GetComponent<RectTransform>().SetAnchors(0.03f, 0.892f, 0.34f, 0.944f);
-
-            _likesTxt = UiKit.CreateCurrencyPill("LikesPill", rushHud, "UI/Studio/Pills/pill_obsidian",
-                "UI/Icons/icon_heart_star", "+0 · 蓝洞食堂", new Color(1f, 0.78f, 0.86f));
-            _likesTxt.transform.parent.GetComponent<RectTransform>().SetAnchors(0.355f, 0.892f, 0.725f, 0.944f);
-
-            var clockPill = UiKit.CreateSkinPanel("ClockPill", rushHud, "UI/Studio/Pills/pill_gold", Color.white, true);
-            clockPill.raycastTarget = false;
-            clockPill.rectTransform.SetAnchors(0.03f, 0.832f, 0.32f, 0.880f);
-            var clockBg = UiKit.CreateImage("ClockBg", clockPill.transform, UiKit.CircleSprite, new Color(0.10f, 0.14f, 0.24f, 1f));
-            clockBg.rectTransform.SetAnchors(0.06f, 0.12f, 0.28f, 0.88f);
-            _clockRing = UiKit.CreateImage("ClockRing", clockBg.transform, UiKit.RingSprite, new Color(1f, 0.82f, 0.28f, 1f));
-            UiKit.Stretch(_clockRing.rectTransform, 3f, 3f, 3f, 3f);
-            _clockRing.type = Image.Type.Filled;
-            _clockRing.fillMethod = Image.FillMethod.Radial360;
-            _clockRing.fillOrigin = (int)Image.Origin360.Top;
-            _clockTxt = UiKit.CreateText("ClockTxt", clockPill.transform, "剩 60s", UiKit.FontMin, new Color(1f, 0.98f, 0.88f), TextAnchor.MiddleLeft, true, true, UiKit.WarmOutline);
-            _clockTxt.rectTransform.SetAnchors(0.32f, 0.04f, 0.95f, 0.96f);
-
-            var wall = UiKit.CreateSkinPanel("WallMenu", rushHud, "UI/ui_wood_sign", Color.white, true);
-            wall.raycastTarget = false;
-            wall.rectTransform.SetAnchors(0.335f, 0.828f, 0.97f, 0.882f);
-            for (int i = 0; i < 4; i++)
-            {
-                var st = UiKit.CreateText("Stock_" + i, wall.transform, "", UiKit.FontMin, new Color(1f, 0.95f, 0.82f), TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline);
-                st.rectTransform.SetAnchors(0.02f + i * 0.24f, 0.06f, 0.02f + (i + 1) * 0.24f, 0.94f);
-                _wallStockTexts.Add(st);
-            }
-
-            var rev = UiKit.CreateSkinPanel("ReviewToast", rushHud, "UI/Studio/Pills/pill_ivory", Color.white, true);
-            rev.raycastTarget = false;
-            rev.rectTransform.SetAnchors(0.03f, 0.768f, 0.58f, 0.818f);
-            _reviewToastTxt = UiKit.CreateText("RevTxt", rev.transform, "热搜：食客进店，点击吧台跑堂上菜！", UiKit.FontMin,
-                UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
-            _reviewToastTxt.rectTransform.SetAnchors(0.05f, 0.04f, 0.95f, 0.96f);
-
-            for (int i = 0; i < 3; i++)
-            {
-                float topY = 0.812f - i * 0.044f;
-                float botY = topY - 0.038f;
-                var slot = UiKit.CreateSkinPanel("CookSlot_" + i, rushHud, "UI/ui_bar_track", Color.white, true);
-                slot.raycastTarget = false;
-                slot.rectTransform.SetAnchors(0.61f, botY, 0.97f, topY);
-                var fill = UiKit.CreateSkinPanel("Fill", slot.transform, "UI/ui_bar_fill_green", Color.white, true);
-                fill.raycastTarget = false;
-                fill.rectTransform.SetAnchors(0.01f, 0.10f, 0.25f, 0.90f);
-                var lbl = UiKit.CreateText("Lbl", slot.transform, "切鱼中", UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true);
-                UiKit.Stretch(lbl.rectTransform, 6f, 0f, 6f, 0f);
-                _cookSlots[i] = slot.gameObject;
-                _cookFills[i] = fill;
-                _cookLabels[i] = lbl;
-                slot.gameObject.SetActive(false);
-            }
-
-            // 5 个吧台食客座位（整座自带透明热区底，点食客或气泡 100% 灵敏不穿透！）
+            // === 4 席吧台食客座位（像素级对齐四张实木高脚凳 X 中心：0.130 / 0.352 / 0.570 / 0.785，腰沿切入木吧台后方！）===
             for (int i = 0; i < SushiSim.SeatCount; i++)
             {
                 int seatIdx = i;
-                float xMin = 0.02f + i * 0.170f;
-                float xMax = xMin + 0.168f;
+                float cx = SushiSim.SeatNormX(i);
+                float xMin = Mathf.Clamp(cx - 0.100f, 0.015f, 0.785f);
+                float xMax = Mathf.Clamp(cx + 0.100f, 0.215f, 0.985f);
                 var sRoot = UiKit.CreateRect("Seat_" + i, rushHud);
-                sRoot.SetAnchors(xMin, 0.250f, xMax, 0.635f);
+                sRoot.SetAnchors(xMin, 0.346f, xMax, 0.672f);
 
                 var hitArea = sRoot.gameObject.AddComponent<Image>();
                 hitArea.color = new Color(1f, 1f, 1f, 0.001f);
@@ -216,29 +167,30 @@ namespace BlueDiver.Game
                 string defaultPatron = (i % 2 == 0) ? "Sprites/patron_tourist" : "Sprites/patron_fisher";
                 var pat = UiKit.CreateImage("Patron", sRoot, UiKit.LoadArtSprite(defaultPatron));
                 pat.raycastTarget = false;
-                pat.rectTransform.SetAnchors(0.02f, 0.04f, 0.98f, 0.48f);
+                pat.rectTransform.SetAnchors(0.02f, -0.055f, 0.98f, 0.495f);
                 var btn = sRoot.gameObject.AddComponent<Button>();
                 btn.targetGraphic = hitArea;
                 btn.onClick.AddListener(() => OnSeatClicked(seatIdx));
 
                 var vipPill = UiKit.CreateSkinPanel("Vip", sRoot, "UI/Studio/Pills/pill_gold", Color.white, true);
                 vipPill.raycastTarget = false;
-                vipPill.rectTransform.SetAnchors(0.10f, 0.46f, 0.90f, 0.55f);
+                vipPill.rectTransform.SetAnchors(0.14f, 0.49f, 0.86f, 0.58f);
                 UiKit.CreateText("VT", vipPill.transform, "★VIP", UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline)
                     .rectTransform.SetAnchors(0, 0, 1, 1);
                 vipPill.gameObject.SetActive(false);
 
+                // 点单云气泡稳稳悬于食客头顶、严格低于三盏纸灯笼底沿（y_screen <= 0.655）
                 var bub = UiKit.CreateImage("Bubble", sRoot, UiKit.LoadArtSprite("UI/ui_cloud_bubble"));
                 bub.preserveAspect = true;
                 bub.raycastTarget = false;
-                bub.rectTransform.SetAnchors(-0.04f, 0.56f, 1.04f, 0.81f);
+                bub.rectTransform.SetAnchors(-0.02f, 0.58f, 1.02f, 0.96f);
 
                 var bIcon = UiKit.CreateImage("Icon", bub.transform, UiKit.LoadArtSprite("Sprites/dish_nigiri"));
                 bIcon.raycastTarget = false;
                 bIcon.rectTransform.SetAnchors(0.22f, 0.44f, 0.78f, 0.78f);
 
                 var bTag = UiKit.CreateText("Tag", bub.transform, "点单", UiKit.FontMin, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
-                bTag.rectTransform.SetAnchors(0.08f, 0.26f, 0.92f, 0.45f);
+                bTag.rectTransform.SetAnchors(0.08f, 0.24f, 0.92f, 0.44f);
 
                 var pTrack = UiKit.CreateSkinPanel("PTrack", bub.transform, "UI/ui_bar_track", Color.white, true);
                 pTrack.raycastTarget = false;
@@ -249,13 +201,13 @@ namespace BlueDiver.Game
 
                 var dirty = UiKit.CreateSkinPanel("Dirty", sRoot, "UI/Studio/Pills/pill_gold", Color.white, true);
                 dirty.raycastTarget = false;
-                dirty.rectTransform.SetAnchors(0.08f, 0.48f, 0.92f, 0.62f);
+                dirty.rectTransform.SetAnchors(0.10f, 0.52f, 0.90f, 0.66f);
                 UiKit.CreateText("DT", dirty.transform, "擦桌", UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline)
                     .rectTransform.SetAnchors(0, 0, 1, 1);
 
                 var eat = UiKit.CreateSkinPanel("Eat", sRoot, "UI/Studio/Pills/pill_crimson", Color.white, true);
                 eat.raycastTarget = false;
-                eat.rectTransform.SetAnchors(0.08f, 0.48f, 0.92f, 0.62f);
+                eat.rectTransform.SetAnchors(0.10f, 0.52f, 0.90f, 0.66f);
                 UiKit.CreateText("ET", eat.transform, "真香!", UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline)
                     .rectTransform.SetAnchors(0, 0, 1, 1);
 
@@ -275,55 +227,122 @@ namespace BlueDiver.Game
                 };
             }
 
-            // 右侧和风木框山葵（芥末）竖向余量槽
+            // 全局像素级同源木质吧台/厨台前景遮挡（无缝遮住 4 位食客胸沿与赤木主厨围裙，零悬浮感，不拦点击！）
+            var counterLip = UiKit.CreateImage("KitchenCounterLip", rushHud, UiKit.LoadArtSprite("UI/ui_counter_lip"));
+            counterLip.preserveAspect = false;
+            counterLip.raycastTarget = false;
+            counterLip.rectTransform.SetAnchors(0.000f, 0.342f, 1.000f, 0.455f);
+
+            // === 顶部和风木梁 HUD 区（严格收口于三盏灯笼之上 y >= 0.800，严避右上微信胶囊 x <= 0.725）===
+            _goldTxt = UiKit.CreateCurrencyPill("GoldPill", rushHud, "UI/ui_pill_nautical",
+                "UI/Icons/icon_coin", "0", UiKit.InkDark, null, outline: false);
+            _goldTxt.transform.parent.GetComponent<RectTransform>().SetAnchors(0.03f, 0.896f, 0.34f, 0.946f);
+
+            _likesTxt = UiKit.CreateCurrencyPill("LikesPill", rushHud, "UI/ui_pill_nautical",
+                "UI/Icons/icon_heart_star", "+0 · 蓝洞食堂", UiKit.InkCaramel, null, outline: false);
+            _likesTxt.transform.parent.GetComponent<RectTransform>().SetAnchors(0.355f, 0.896f, 0.725f, 0.946f);
+
+            var clockPill = UiKit.CreateSkinPanel("ClockPill", rushHud, "UI/Studio/Pills/pill_gold", Color.white, true);
+            clockPill.raycastTarget = false;
+            clockPill.rectTransform.SetAnchors(0.03f, 0.844f, 0.285f, 0.888f);
+            var clockBg = UiKit.CreateImage("ClockBg", clockPill.transform, UiKit.CircleSprite, new Color(0.10f, 0.14f, 0.24f, 1f));
+            clockBg.rectTransform.SetAnchors(0.06f, 0.12f, 0.30f, 0.88f);
+            _clockRing = UiKit.CreateImage("ClockRing", clockBg.transform, UiKit.RingSprite, new Color(1f, 0.82f, 0.28f, 1f));
+            UiKit.Stretch(_clockRing.rectTransform, 3f, 3f, 3f, 3f);
+            _clockRing.type = Image.Type.Filled;
+            _clockRing.fillMethod = Image.FillMethod.Radial360;
+            _clockRing.fillOrigin = (int)Image.Origin360.Top;
+            _clockTxt = UiKit.CreateText("ClockTxt", clockPill.transform, "剩 60s", UiKit.FontMin, new Color(1f, 0.98f, 0.88f), TextAnchor.MiddleLeft, true, true, UiKit.WarmOutline);
+            _clockTxt.rectTransform.SetAnchors(0.34f, 0.04f, 0.95f, 0.96f);
+
+            var wall = UiKit.CreateSkinPanel("WallMenu", rushHud, "UI/ui_wood_sign", Color.white, true);
+            wall.raycastTarget = false;
+            wall.rectTransform.SetAnchors(0.298f, 0.842f, 0.97f, 0.890f);
+            for (int i = 0; i < 4; i++)
+            {
+                var st = UiKit.CreateText("Stock_" + i, wall.transform, "", UiKit.FontMin, new Color(1f, 0.95f, 0.82f), TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline);
+                st.rectTransform.SetAnchors(0.02f + i * 0.24f, 0.06f, 0.02f + (i + 1) * 0.24f, 0.94f);
+                _wallStockTexts.Add(st);
+            }
+
+            // 3 轨水平后厨出餐进度条（收口于顶梁 y=0.800..0.836，彻底移出纸灯笼区域！）
+            for (int i = 0; i < 3; i++)
+            {
+                float x0 = 0.030f + i * 0.320f;
+                float x1 = x0 + 0.300f;
+                var slot = UiKit.CreateSkinPanel("CookSlot_" + i, rushHud, "UI/ui_bar_track", Color.white, true);
+                slot.raycastTarget = false;
+                slot.rectTransform.SetAnchors(x0, 0.800f, x1, 0.836f);
+                var fill = UiKit.CreateSkinPanel("Fill", slot.transform, "UI/ui_bar_fill_green", Color.white, true);
+                fill.raycastTarget = false;
+                fill.rectTransform.SetAnchors(0.01f, 0.10f, 0.25f, 0.90f);
+                var lbl = UiKit.CreateText("Lbl", slot.transform, "切鱼中", UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true);
+                UiKit.Stretch(lbl.rectTransform, 6f, 0f, 6f, 0f);
+                _cookSlots[i] = slot.gameObject;
+                _cookFills[i] = fill;
+                _cookLabels[i] = lbl;
+                slot.gameObject.SetActive(false);
+            }
+
+            // 食客热搜点评浮动条（仅触发真实评价时短时浮现，平时隐藏让海景窗通透无遮挡）
+            var rev = UiKit.CreateSkinPanel("ReviewToast", rushHud, "UI/ui_pill_nautical", Color.white, true);
+            rev.raycastTarget = false;
+            rev.rectTransform.SetAnchors(0.10f, 0.658f, 0.90f, 0.696f);
+            _reviewToastTxt = UiKit.CreateText("RevTxt", rev.transform, "", UiKit.FontMin,
+                UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
+            _reviewToastTxt.rectTransform.SetAnchors(0.05f, 0.04f, 0.95f, 0.96f);
+            _reviewToastObj = rev.gameObject;
+            _reviewToastObj.SetActive(false);
+
+            // 右下和风木框山葵（芥末）竖向余量槽（紧凑贴右墙，让出地板跑堂空间）
             var wCard = UiKit.CreateSkinPanel("WasabiGauge", rushHud, "UI/ui_wood_sign", Color.white, true);
             wCard.raycastTarget = false;
-            wCard.rectTransform.SetAnchors(0.900f, 0.175f, 0.975f, 0.410f);
+            wCard.rectTransform.SetAnchors(0.902f, 0.140f, 0.978f, 0.345f);
             var wIcon = UiKit.CreateImage("WIcon", wCard.transform, UiKit.LoadArtSprite("Sprites/item_wasabi"));
             wIcon.raycastTarget = false;
-            wIcon.rectTransform.SetAnchors(0.06f, 0.78f, 0.94f, 0.98f);
+            wIcon.rectTransform.SetAnchors(0.06f, 0.76f, 0.94f, 0.98f);
             var wTrack = UiKit.CreatePanel("WTrack", wCard.transform, new Color(0.10f, 0.14f, 0.08f, 0.95f), true);
             wTrack.raycastTarget = false;
-            wTrack.rectTransform.SetAnchors(0.24f, 0.06f, 0.76f, 0.76f);
+            wTrack.rectTransform.SetAnchors(0.24f, 0.06f, 0.76f, 0.74f);
             _wasabiFill = UiKit.CreatePanel("WFill", wTrack.transform, new Color(0.42f, 0.88f, 0.24f, 1f), true);
             _wasabiFill.raycastTarget = false;
             _wasabiFill.rectTransform.SetAnchors(0f, 0f, 1f, 1f);
             _wasabiWarnTxt = UiKit.CreateText("WWarn", rushHud, "赤木停工！快磨芥末！", 28, new Color(1f, 0.36f, 0.26f), TextAnchor.MiddleRight, true, true);
-            _wasabiWarnTxt.rectTransform.SetAnchors(0.42f, 0.158f, 0.89f, 0.208f);
+            _wasabiWarnTxt.rectTransform.SetAnchors(0.40f, 0.138f, 0.89f, 0.188f);
             _wasabiWarnTxt.gameObject.SetActive(false);
 
-            // 地板过道实体奔跑端菜阿海（多帧奔跑动画 + 真实菜品托盘 + 头顶奔跑耐力条！）
+            // 地板过道等比例放大实体奔跑阿海（无脚底灰团 + 清晰料理托盘 + 头顶奔跑耐力条！）
             _serverImg = UiKit.CreateImage("DiverServer", rushHud, _serverRunFrames[0]);
             _serverRt = _serverImg.rectTransform;
-            _serverRt.anchorMin = new Vector2(0f, 0.158f);
-            _serverRt.anchorMax = new Vector2(0f, 0.288f);
-            _serverRt.sizeDelta = new Vector2(180f, 0f);
+            _serverRt.anchorMin = new Vector2(0f, 0.120f);
+            _serverRt.anchorMax = new Vector2(0f, 0.285f);
+            _serverRt.sizeDelta = new Vector2(268f, 0f);
             _serverImg.raycastTarget = false;
 
             _carryDishImg = UiKit.CreateImage("CarryDish", _serverRt, UiKit.LoadArtSprite("Sprites/dish_nigiri"));
             _carryDishImg.raycastTarget = false;
-            _carryDishImg.rectTransform.SetAnchors(0.54f, 0.42f, 1.12f, 0.88f);
+            _carryDishImg.rectTransform.SetAnchors(0.56f, 0.44f, 1.12f, 0.86f);
             _carryDishImg.gameObject.SetActive(false);
 
             var stTrack = UiKit.CreateSkinPanel("StaminaTrack", _serverRt, "UI/ui_bar_track", Color.white, true);
             stTrack.raycastTarget = false;
-            stTrack.rectTransform.SetAnchors(0.14f, 0.94f, 0.86f, 1.06f);
+            stTrack.rectTransform.SetAnchors(0.16f, 0.94f, 0.84f, 1.05f);
             _staminaFillImg = UiKit.CreateSkinPanel("StaminaFill", stTrack.transform, "UI/ui_bar_fill_cyan", Color.white, true);
             _staminaFillImg.raycastTarget = false;
             _staminaFillImg.rectTransform.SetAnchors(0.02f, 0.14f, 0.98f, 0.86f);
             _staminaTrackObj = stTrack.gameObject;
             _staminaTrackObj.SetActive(false);
 
-            // === 底部双立体 3D 釉面行动巨钮 ===
-            var pickupBtn = UiKit.CreateSkinButton("PickupBtn", rushHud, "UI/ui_btn_amber", "奔跑端菜", Color.white, 34, () =>
+            // === 底部精比例双和风立体操作钮（紧凑优雅不笨重）===
+            var pickupBtn = UiKit.CreateSkinButton("PickupBtn", rushHud, "UI/ui_btn_amber", "奔跑端菜", Color.white, 32, () =>
             {
                 if (_sim != null && _sim.TapKitchenPickupReady())
                     PlatformService.VibrateLight();
             }, "UI/Icons/icon_serve_tray", true, true, UiKit.WarmOutline);
-            pickupBtn.GetComponent<RectTransform>().SetAnchors(0.03f, 0.032f, 0.52f, 0.146f);
+            pickupBtn.GetComponent<RectTransform>().SetAnchors(0.035f, 0.028f, 0.505f, 0.118f);
 
             var grindPanel = UiKit.CreateSkinPanel("GrindBtn", rushHud, "UI/ui_btn_jade", Color.white, true);
-            grindPanel.rectTransform.SetAnchors(0.54f, 0.032f, 0.97f, 0.146f);
+            grindPanel.rectTransform.SetAnchors(0.525f, 0.028f, 0.965f, 0.118f);
             grindPanel.gameObject.AddComponent<PressBounceFx>();
             var wGrater = UiKit.CreateImage("GIc", grindPanel.transform, UiKit.LoadArtSprite("UI/Icons/icon_wasabi_grater"));
             wGrater.raycastTarget = false;
@@ -390,9 +409,9 @@ namespace BlueDiver.Game
             _prepListRoot = UiKit.CreateRect("List", listWell.transform);
             UiKit.Stretch(_prepListRoot, 10f, 10f, 10f, 10f);
 
-            _prepHelperStatusTxt = UiKit.CreateText("HStat", card.transform, "当前金币：120 · 自动帮手：0 名", UiKit.FontMin,
+            _prepHelperStatusTxt = UiKit.CreateText("HStat", card.transform, "今晚主题夜 · 调味料自动入菜加成", UiKit.FontMin,
                 UiKit.InkCaramel, TextAnchor.MiddleCenter, true, false);
-            _prepHelperStatusTxt.rectTransform.SetAnchors(0.05f, 0.220f, 0.95f, 0.268f);
+            _prepHelperStatusTxt.rectTransform.SetAnchors(0.04f, 0.218f, 0.96f, 0.270f);
 
             var tempAdBtn = UiKit.CreateAdButton("TempHelperAd", card.transform, "借用金牌临时工（自动磨芥末+倒茶）", false, 26, () =>
             {
@@ -467,6 +486,8 @@ namespace BlueDiver.Game
             _sim = new SushiSim(progress, Environment.TickCount);
             _teaOverlay.SetActive(false);
             _reportModal.SetActive(false);
+            _reviewToastObj.SetActive(false);
+            _reviewToastTimer = 0f;
             if (_rushHudLayer != null) _rushHudLayer.SetActive(false);
             RefreshPrepModal();
             _prepModal.SetActive(true);
@@ -478,27 +499,54 @@ namespace BlueDiver.Game
             if (_prepModal != null) _prepModal.SetActive(false);
             if (_reportModal != null) _reportModal.SetActive(false);
             if (_rushHudLayer != null) _rushHudLayer.SetActive(true);
-            _sim?.StartNightRush();
-            // 预推 3 秒并触发一次跑堂端菜，让实机巡检帧完整展现多桌点单 + 主厨切鱼 + 阿海奔跑！
-            if (_sim != null)
+            VfxOverlay.Instance?.ClearAll();
+            if (PortraitViewport.FloatLayer != null)
             {
-                for (int i = 0; i < 65; i++) _sim.Step(0.05f);
-                _sim.TapKitchenPickupReady();
+                for (int i = PortraitViewport.FloatLayer.childCount - 1; i >= 0; i--)
+                    Destroy(PortraitViewport.FloatLayer.GetChild(i).gameObject);
             }
+            // 使用确定性种子复现经典端盘奔跑+主厨切鱼双活体高光帧（确保双分辨率零随机漂移）
+            _sim = new SushiSim(_app.Progress, seed: 20261210);
+            _sim.StartNightRush();
+            bool dispatched = false;
+            for (int i = 0; i < 120; i++)
+            {
+                _sim.Step(0.05f);
+                if (i >= 50 && !dispatched && _sim.TapKitchenPickupReady())
+                {
+                    dispatched = true;
+                    break;
+                }
+            }
+            SyncVisuals();
         }
 
         public void ForceFinishReportForQa()
         {
             if (_prepModal != null) _prepModal.SetActive(false);
             if (_rushHudLayer != null) _rushHudLayer.SetActive(false);
-            if (_sim != null && !_sim.RushStarted) _sim.StartNightRush();
-            if (_sim != null)
+            VfxOverlay.Instance?.ClearAll();
+            if (PortraitViewport.FloatLayer != null)
             {
-                for (int i = 0; i < 60 && !_sim.RushFinished; i++)
+                for (int i = PortraitViewport.FloatLayer.childCount - 1; i >= 0; i--)
+                    Destroy(PortraitViewport.FloatLayer.GetChild(i).gameObject);
+            }
+            _sim = new SushiSim(_app.Progress, seed: 20261210);
+            _sim.StartNightRush();
+            for (int i = 0; i < 360 && !_sim.RushFinished; i++)
+            {
+                _sim.Step(0.05f);
+                if (_sim.Wasabi < 30f) _sim.SetGrindingWasabi(true);
+                else if (_sim.Wasabi > 80f) _sim.SetGrindingWasabi(false);
+                if (_sim.CurrentTask == ServerTaskKind.Idle && !_sim.TapKitchenPickupReady())
                 {
-                    _sim.Step(0.05f);
-                    _sim.TapKitchenPickupReady();
+                    for (int s = 0; s < SushiSim.SeatCount; s++)
+                    {
+                        if (_sim.Seats[s].State == SeatState.WaitingTea && !_sim.TeaPouring) { _sim.BeginTeaPour(s); break; }
+                        if (_sim.Seats[s].State == SeatState.DirtyPlate) { _sim.InteractSeat(s); break; }
+                    }
                 }
+                if (_sim.TeaPouring && _sim.TeaFill >= 0.80f) _sim.ReleaseTeaPour();
             }
             RefreshReportModal();
             _reportModal.SetActive(true);
@@ -510,7 +558,8 @@ namespace BlueDiver.Game
             _prepRows.Clear();
 
             var p = _app.Progress;
-            _prepHelperStatusTxt.text = $"持有金币：{p.Gold:N0}  ·  自动帮手：{_sim.AutoHelpers} 名（可调上架份数）";
+            string spiceTag = p.SeasoningStock > 0 ? $" · 调味×{Math.Min(3, p.SeasoningStock)}(+{Math.Min(3, p.SeasoningStock) * 12}%)" : "";
+            _prepHelperStatusTxt.text = $"{GameDefs.GetPartyName(p.Day)}{spiceTag} · 金币 {p.Gold:N0}";
 
             int n = Math.Min(5, _sim.Menu.Count);
             for (int i = 0; i < n; i++)
@@ -522,19 +571,20 @@ namespace BlueDiver.Game
 
                 int upCost = GameDefs.GetDishUpgradeCost(def, slot.DishLevel);
                 bool canUp = upCost > 0 && p.Gold >= upCost;
-                var row = UiKit.CreateSkinPanel("MRow_" + i, _prepListRoot, canUp ? "UI/ui_card_gold" : "UI/ui_card_cream", Color.white, true);
+                bool isParty = !string.IsNullOrEmpty(_sim.PartyFishId) && slot.FishId == _sim.PartyFishId;
+                var row = UiKit.CreateSkinPanel("MRow_" + i, _prepListRoot, (isParty || canUp) ? "UI/ui_card_gold" : "UI/ui_card_cream", Color.white, true);
                 row.rectTransform.SetAnchors(0f, bot, 1f, top);
                 _prepRows.Add(row.gameObject);
 
                 var ic = UiKit.CreateImage("Ic", row.transform, UiKit.LoadArtSprite("Sprites/" + def.DishSprite));
                 ic.rectTransform.SetAnchors(0.02f, 0.10f, 0.17f, 0.90f);
 
+                string partySub = isParty ? " · 祭1.35×" : "";
                 UiKit.CreateText("Nm", row.transform, $"{def.DishName} Lv.{slot.DishLevel}", 26, UiKit.InkDark, TextAnchor.MiddleLeft, true, false)
                     .rectTransform.SetAnchors(0.185f, 0.52f, 0.56f, 0.92f);
-                UiKit.CreateText("St", row.transform, $"{slot.UnitPrice}金/份 · 备 {slot.Stock}/{slot.FridgeMax}", UiKit.FontMin, UiKit.InkCaramel, TextAnchor.MiddleLeft, false, false)
+                UiKit.CreateText("St", row.transform, $"{slot.UnitPrice}金{partySub} · 备{slot.Stock}/{slot.FridgeMax}", UiKit.FontMin, UiKit.InkCaramel, TextAnchor.MiddleLeft, false, false)
                     .rectTransform.SetAnchors(0.185f, 0.08f, 0.56f, 0.50f);
 
-                // 手动排菜份数 - / + 微调步进按钮
                 string fid = slot.FishId;
                 var minusBtn = UiKit.CreateSkinButton("Minus", row.transform, "UI/Studio/Ad/ui_btn_soft_cream", "－", UiKit.InkDark, 28, () =>
                 {
@@ -587,7 +637,6 @@ namespace BlueDiver.Game
 
             if (!_sim.RushFinished)
             {
-                // 键盘左右奔跑测试支持（Mac/PC 试玩也顺滑）
                 float kx = Input.GetAxisRaw("Horizontal");
                 bool kSprint = Input.GetKey(KeyCode.LeftShift);
                 if (Mathf.Abs(kx) > 0.05f) _sim.SetManualMove(kx, kSprint);
@@ -620,7 +669,11 @@ namespace BlueDiver.Game
                 }
             }
 
-            if (_reviewToastTimer > 0f) _reviewToastTimer -= dt;
+            if (_reviewToastTimer > 0f)
+            {
+                _reviewToastTimer -= dt;
+                if (_reviewToastTimer <= 0f && _reviewToastObj != null) _reviewToastObj.SetActive(false);
+            }
             SyncVisuals(dt);
         }
 
@@ -634,7 +687,7 @@ namespace BlueDiver.Game
                 {
                     case "cook_done":
                         AudioManager.Instance?.Play("sfx_sushi_chop", 0.82f);
-                        VfxOverlay.Instance?.SpawnSteamPuff(new Vector2(320f, 80f));
+                        VfxOverlay.Instance?.SpawnSteamPuff(new Vector2(340f, 40f));
                         break;
                     case "pickup_dish":
                         AudioManager.Instance?.PlayClick();
@@ -643,23 +696,23 @@ namespace BlueDiver.Game
                         if (_sim.ServeCombo >= 3) AudioManager.Instance?.Play("sfx_crit_burst", 0.88f, 1.05f);
                         else AudioManager.Instance?.PlayCoinCombo();
                         PlatformService.VibrateLight();
-                        VfxOverlay.Instance?.SpawnFlyingCoins(new Vector2(seatX, 20f), new Vector2(-340f, 820f), Math.Min(6, 3 + _sim.ServeCombo));
-                        VfxOverlay.Instance?.SpawnHeartFountain(new Vector2(seatX, 90f), _sim.ServeCombo >= 3 ? 4 : 2);
-                        VfxOverlay.Instance?.SpawnSteamPuff(new Vector2(seatX, 10f));
-                        UiKit.SpawnFloatingToast(ev.Label, new Vector2(seatX, 130f), new Color(1f, 0.90f, 0.36f), 32);
+                        VfxOverlay.Instance?.SpawnFlyingCoins(new Vector2(seatX, -140f), new Vector2(-340f, 820f), Math.Min(6, 3 + _sim.ServeCombo));
+                        VfxOverlay.Instance?.SpawnHeartFountain(new Vector2(seatX, 240f), _sim.ServeCombo >= 3 ? 4 : 2);
+                        VfxOverlay.Instance?.SpawnSteamPuff(new Vector2(seatX, -120f));
+                        UiKit.SpawnFloatingToast(ev.Label, new Vector2(seatX, 270f), new Color(1f, 0.90f, 0.36f), 34);
                         break;
                     case "tea_perfect":
                         AudioManager.Instance?.Play("sfx_crit_burst", 0.92f, 1.12f);
                         PlatformService.VibrateMedium();
-                        VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_starburst", new Vector2(seatX, 90f), 190f, new Color(1f, 0.92f, 0.44f, 0.95f), 0.42f, 0.35f, 1.3f, 0f, 95f);
-                        VfxOverlay.Instance?.SpawnFlyingCoins(new Vector2(seatX, 40f), new Vector2(-340f, 820f), 4);
-                        UiKit.SpawnFloatingToast(ev.Label, new Vector2(seatX, 160f), new Color(0.56f, 1f, 0.68f), 34);
+                        VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_starburst", new Vector2(seatX, 240f), 190f, new Color(1f, 0.92f, 0.44f, 0.95f), 0.42f, 0.35f, 1.3f, 0f, 95f);
+                        VfxOverlay.Instance?.SpawnFlyingCoins(new Vector2(seatX, -120f), new Vector2(-340f, 820f), 4);
+                        UiKit.SpawnFloatingToast(ev.Label, new Vector2(seatX, 280f), new Color(0.56f, 1f, 0.68f), 34);
                         break;
                     case "tea_good":
                     case "clean":
                         AudioManager.Instance?.PlayCoinCombo();
-                        VfxOverlay.Instance?.SpawnFlyingCoins(new Vector2(seatX, 20f), new Vector2(-340f, 820f), 2);
-                        UiKit.SpawnFloatingToast(ev.Label, new Vector2(seatX, 120f), new Color(0.82f, 0.96f, 1f), 28);
+                        VfxOverlay.Instance?.SpawnFlyingCoins(new Vector2(seatX, -120f), new Vector2(-340f, 820f), 2);
+                        UiKit.SpawnFloatingToast(ev.Label, new Vector2(seatX, 260f), new Color(0.82f, 0.96f, 1f), 30);
                         break;
                     case "angry_leave":
                         UiKit.SpawnFloatingToast(ev.Label, new Vector2(seatX, 140f), new Color(1f, 0.40f, 0.34f), 30);
@@ -673,7 +726,8 @@ namespace BlueDiver.Game
                         break;
                     case "review":
                         _reviewToastTxt.text = ev.Label;
-                        _reviewToastTimer = 4.0f;
+                        _reviewToastObj.SetActive(true);
+                        _reviewToastTimer = 3.5f;
                         break;
                 }
             }
@@ -683,9 +737,10 @@ namespace BlueDiver.Game
         {
             var p = _app.Progress;
             int shownGold = _sim.DoubleRevenueClaimed ? _sim.NightGoldEarned * 2 : _sim.NightGoldEarned;
+            string spiceLine = _sim.SeasoningsUsedTonight > 0 ? $"  ·  调味增幅 +{_sim.SeasoningsUsedTonight * 12}%" : "";
             _reportBodyTxt.text =
                 $"售出寿司：{_sim.DishesServed} 盘  ·  完美绿茶：{_sim.PerfectTeas} 杯\n" +
-                $"折服评委：{_sim.VipDelighted} 位  ·  新增点赞：+{(_sim.DoubleRevenueClaimed ? _sim.NightLikesEarned * 2 : _sim.NightLikesEarned)}\n\n" +
+                $"折服评委：{_sim.VipDelighted} 位  ·  新增点赞：+{(_sim.DoubleRevenueClaimed ? _sim.NightLikesEarned * 2 : _sim.NightLikesEarned)}{spiceLine}\n\n" +
                 $"<color=#C96A08>今晚进账：{shownGold:N0} 金币（{p.CookstaRankName()}）</color>";
 
             _doubleRevBtn.interactable = !_sim.DoubleRevenueClaimed;
@@ -715,21 +770,22 @@ namespace BlueDiver.Game
                 else _wallStockTexts[i].text = "";
             }
 
-            if (_lanternAuraImg != null)
+            // 三盏真实纸灯笼柔和呼吸
+            for (int i = 0; i < _lanternGlows.Count; i++)
             {
-                float pulse = 0.28f + 0.14f * Mathf.Sin(Time.time * 4.5f);
-                _lanternAuraImg.color = new Color(1f, 0.80f, 0.34f, pulse);
+                float pulse = 0.18f + 0.10f * Mathf.Sin(Time.time * 3.6f + i * 1.2f);
+                _lanternGlows[i].color = new Color(1f, 0.76f, 0.30f, pulse);
             }
             for (int i = 0; i < _ambientSteams.Count; i++)
             {
-                float phase = ((Time.time * 0.75f + i * 0.27f) % 1f);
-                float baseX = -280f + i * 195f;
-                _ambientSteams[i].anchoredPosition = new Vector2(baseX + Mathf.Sin(Time.time * 3.5f + i) * 32f, -20f + phase * 260f);
-                float sc = 0.65f + phase * 0.75f;
+                float phase = ((Time.time * 0.65f + i * 0.31f) % 1f);
+                float baseX = -240f + i * 240f;
+                _ambientSteams[i].anchoredPosition = new Vector2(baseX + Mathf.Sin(Time.time * 2.8f + i) * 18f, -155f + phase * 125f);
+                float sc = 0.55f + phase * 0.55f;
                 _ambientSteams[i].localScale = new Vector3(sc, sc, 1f);
             }
 
-            // 赤木主厨多帧切鱼 / 缺芥末停工发飙表现
+            // 赤木主厨三帧切鱼 / 缺芥末停工发飙
             bool cooking = _sim.KitchenQueue.Count > 0 && !_sim.ChefHaltedNoWasabi;
             if (_sim.ChefHaltedNoWasabi)
             {
@@ -741,19 +797,19 @@ namespace BlueDiver.Game
             {
                 _chefAnimPhase += dt * 7.5f;
                 _chefImg.sprite = _chefChopFrames[((int)_chefAnimPhase) % 3];
-                float chopOsc = Mathf.Sin(Time.time * 16f) * 0.04f;
+                float chopOsc = Mathf.Sin(Time.time * 16f) * 0.035f;
                 _chefRt.localScale = new Vector3(1f + chopOsc, 1f - chopOsc, 1f);
                 _steamSpawnTimer -= dt;
                 if (_steamSpawnTimer <= 0f)
                 {
-                    _steamSpawnTimer = 0.95f;
-                    VfxOverlay.Instance?.SpawnSteamPuff(new Vector2(360f, 60f));
+                    _steamSpawnTimer = 1.05f;
+                    VfxOverlay.Instance?.SpawnSteamPuff(new Vector2(360f, 30f));
                 }
             }
             else
             {
                 _chefImg.sprite = _chefChopFrames[0];
-                float idleOsc = Mathf.Sin(Time.time * 2.5f) * 0.014f;
+                float idleOsc = Mathf.Sin(Time.time * 2.5f) * 0.012f;
                 _chefRt.localScale = new Vector3(1f + idleOsc, 1f - idleOsc, 1f);
             }
 
@@ -763,11 +819,11 @@ namespace BlueDiver.Game
                 {
                     var ord = _sim.KitchenQueue[i];
                     var f = GameDefs.FindFish(ord.FishId);
-                    string sn = f.Name.Length > 3 ? f.Name.Substring(f.Name.Length - 3) : f.Name;
+                    string sn = ShortFishMenuName(f.Id, f.Name);
                     _cookSlots[i].SetActive(true);
                     _cookFills[i].rectTransform.anchorMax = new Vector2(Mathf.Clamp01(ord.Progress), 0.90f);
                     _cookFills[i].sprite = UiKit.LoadArtSprite(ord.Ready ? "UI/ui_bar_fill_gold" : "UI/ui_bar_fill_green");
-                    _cookLabels[i].text = ord.Ready ? $"{sn} 就绪" : (_sim.ChefHaltedNoWasabi ? $"{sn} 缺芥末!" : $"{sn} {(int)(ord.Progress * 100)}%");
+                    _cookLabels[i].text = ord.Ready ? $"{sn} 就绪" : (_sim.ChefHaltedNoWasabi ? $"{sn} 缺芥末" : $"{sn} {(int)(ord.Progress * 100)}%");
                 }
                 else _cookSlots[i].SetActive(false);
             }
@@ -777,7 +833,7 @@ namespace BlueDiver.Game
             _wasabiFill.color = wRatio < 0.25f ? new Color(1f, 0.34f, 0.24f) : new Color(0.44f, 0.88f, 0.24f);
             _wasabiWarnTxt.gameObject.SetActive(_sim.RushStarted && wRatio < 0.22f);
 
-            // 5 个座位食客状态 + 8 种专属手绘料理图
+            // 4 个实木高脚凳食客同步
             for (int i = 0; i < SushiSim.SeatCount; i++)
             {
                 var st = _sim.Seats[i];
@@ -809,12 +865,12 @@ namespace BlueDiver.Game
                     {
                         var f = GameDefs.FindFish(st.OrderedFishId);
                         sv.BubbleIcon.sprite = UiKit.LoadArtSprite("Sprites/" + f.DishSprite);
-                        sv.BubbleTag.text = f.Name.Length > 3 ? f.Name.Substring(f.Name.Length - 3) : f.Name;
+                        sv.BubbleTag.text = ShortFishMenuName(f.Id, f.Name);
                     }
                 }
             }
 
-            // 阿海实体物理奔跑多帧动画 + 朝向翻转 + 真实端菜精灵 + 奔跑耐力条
+            // 阿海在木地板过道等比例洁净奔跑
             float px = _sim.ServerX * 980f;
             float runBob = _sim.IsServerMoving ? Mathf.Abs(Mathf.Sin(Time.time * (_sim.IsServerSprinting ? 18f : 11f))) * 10f : 0f;
             _serverRt.anchoredPosition = new Vector2(px, runBob);

@@ -322,6 +322,8 @@ namespace BlueDiver.Game
         {
             var caught = sim.CollectAllSafeFish();
             int totalPortions = 0;
+            bool caughtTuna = false;
+            bool caughtBoss = false;
             for (int i = 0; i < caught.Count; i++)
             {
                 var item = caught[i];
@@ -331,8 +333,18 @@ namespace BlueDiver.Game
                 st.TotalCaught++;
                 totalPortions += portions;
                 if (item.Stars > st.BestStars) st.BestStars = item.Stars;
+                if (item.FishId == "tuna") caughtTuna = true;
+                if (item.FishId == "boss_shark") caughtBoss = true;
             }
             Progress.Gold += sim.BonusPearlGold;
+            if (sim.SeasoningsCollected > 0)
+                Progress.SeasoningStock += sim.SeasoningsCollected;
+
+            // 推进船长与赤木 5 环剧情委托链
+            if (caught.Count > 0) Progress.AdvanceCommission(0, caught.Count);
+            if (sim.SeasoningsCollected > 0) Progress.AdvanceCommission(1, sim.SeasoningsCollected);
+            if (caughtTuna) Progress.AdvanceCommission(3, 1);
+            if (caughtBoss) Progress.AdvanceCommission(4, 1);
 
             if (Progress.TutorialStep == 0 && caught.Count >= 1)
                 Progress.TutorialStep = 1;
@@ -342,7 +354,8 @@ namespace BlueDiver.Game
 
             Save();
             ShowBoatHub();
-            UiKit.SpawnFloatingToast($"安全返航！入库 {caught.Count} 条鲜鱼（共 {totalPortions} 份刺身）！", new Vector2(0f, 180f), new Color(1f, 0.94f, 0.48f), 34);
+            string spiceTxt = sim.SeasoningsCollected > 0 ? $" + {sim.SeasoningsCollected}箱调味料" : "";
+            UiKit.SpawnFloatingToast($"安全返航！入库 {caught.Count} 条鲜鱼（{totalPortions}份刺身{spiceTxt}）！", new Vector2(0f, 180f), new Color(1f, 0.94f, 0.48f), 34);
         }
 
         public void StartSushiNight()

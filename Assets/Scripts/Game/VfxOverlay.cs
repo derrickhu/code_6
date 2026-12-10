@@ -39,6 +39,16 @@ namespace BlueDiver.Game
 
         public bool IsInHitStop => _hitStopRemain > 0f;
 
+        public void ClearAll()
+        {
+            _hitStopRemain = 0f;
+            for (int i = 0; i < _pool.Count; i++)
+            {
+                _pool[i].Active = false;
+                if (_pool[i].Img != null) _pool[i].Img.gameObject.SetActive(false);
+            }
+        }
+
         public static VfxOverlay Create(Transform parent)
         {
             var rt = UiKit.CreateRect("VfxOverlay", parent);

@@ -9,11 +9,12 @@ using UnityEngine.UI;
 namespace BlueDiver.Game
 {
     /// <summary>
-    /// 白天深海蓝洞潜猎视图（1:1 复刻深海潜猎体验 + 移动端竖屏单手手感优化）：
-    /// - 多帧踢水/挥刀角色动画（Anim/diver_swim_frame0..3 + diver_knife_attack）；
-    /// - 实体珊瑚礁石障碍地形 + 上升气泡洋流 + 44m/92m/132m 紧急逃生舱 + 游回水面登船提示；
-    /// - 右下角「按住拖曳 360° 自由瞄准 / 轻点智能锁鱼」黄金鱼叉 + 近战潜水刀 + 战术副武器槽（麻醉枪/钢网枪/雷电枪）+ 冲刺脚蹼；
-    /// - 全手绘光学 VFX（水花/三星星芒/月牙水刃/钢丝网/电弧环）与顿帧震屏反馈。
+    /// 白天深海蓝洞 AAA 潜猎视图（全面对标深海潜猎顶级质感 + 移动端竖屏单手畅爽手感）：
+    /// - 英雄级放大潜水员并置顶鱼群之上（4帧踢水 + 挥刀帧 + 柔和潜光晕），12 株摇曳海底海草与远景银鱼群；
+    /// - 精密激光瞄准线 + 旋转青金准星（Vfx/aim_reticle）+ 实体倒刺钢叉矛头（Sprites/harpoon_spearhead）；
+    /// - 全 6 类海底可拾取道具（氧贝 / 神兵金箱 / 战术武器箱 / 紧急逃生舱 / 海底调味料箱 / 弹药补给箱）；
+    /// - 右下角航海毛玻璃圆形战斗轮盘（鱼叉/潜水刀/副武器/冲刺，零笨重方框，零 AABB 重叠）；
+    /// - 清空顶部大黑条，打开神兵/救援弹窗时自动隐退底层 HUD。
     /// </summary>
     public sealed class DivingView : MonoBehaviour
     {
@@ -23,14 +24,18 @@ namespace BlueDiver.Game
         Image _reefBgA;
         Image _reefBgB;
         RectTransform _worldLayer;
+        GameObject _hudLayer;
+
         RectTransform _diverRt;
         Image _diverImg;
         readonly Sprite[] _swimFrames = new Sprite[4];
         Sprite _knifeAtkSprite;
         float _swimAnimPhase;
 
-        Image _aimArcImg;
         RectTransform _aimLineRt;
+        Image _aimLineImg;
+        RectTransform _aimReticleRt;
+        Image _aimReticleImg;
         RectTransform _harpoonLineRt;
         RectTransform _harpoonHeadRt;
         RectTransform _subBoltRt;
@@ -40,6 +45,8 @@ namespace BlueDiver.Game
         readonly List<RectTransform> _sunbeams = new List<RectTransform>();
         readonly List<RectTransform> _bubbles = new List<RectTransform>();
         readonly List<Vector2> _bubbleSpeeds = new List<Vector2>();
+        readonly List<RectTransform> _kelpViews = new List<RectTransform>();
+        readonly List<RectTransform> _baitSchools = new List<RectTransform>();
 
         readonly List<RectTransform> _reefViews = new List<RectTransform>();
         readonly List<RectTransform> _updraftViews = new List<RectTransform>();
@@ -54,8 +61,6 @@ namespace BlueDiver.Game
         Text _zoneTxt;
         Text _cargoTxt;
         GameObject _pressureBanner;
-        GameObject _ftueHintObj;
-        Text _ftueHintTxt;
 
         // 左上捕鱼发现卡片
         GameObject _catchCardObj;
@@ -74,7 +79,7 @@ namespace BlueDiver.Game
         GameObject _struggleObj;
         Image _struggleFill;
 
-        // 副武器按钮状态
+        // 副武器圆形轮盘状态
         Image _secBtnBg;
         Text _secBtnLbl;
         Button _secBtn;
@@ -157,6 +162,27 @@ namespace BlueDiver.Game
                 _sunbeams.Add(brt);
             }
 
+            // 远景微光游动银鱼群（采用真实剪影小鱼在阳光上层水体穿梭，营造蓝洞灵动生机与纵深感）
+            var baitSp = UiKit.LoadArtSprite("Sprites/fish_snapper") ?? UiKit.LoadArtSprite("Sprites/fish_tuna") ?? UiKit.CircleSprite;
+            for (int i = 0; i < 4; i++)
+            {
+                var school = UiKit.CreateRect("BaitSchool_" + i, root);
+                school.anchorMin = new Vector2(0.5f, 0.5f);
+                school.anchorMax = new Vector2(0.5f, 0.5f);
+                school.sizeDelta = new Vector2(260f, 96f);
+                school.anchoredPosition = new Vector2(-280f + i * 195f, 460f - i * 150f);
+                for (int k = 0; k < 6; k++)
+                {
+                    var dot = UiKit.CreateImage("B_" + k, school, baitSp, new Color(0.66f, 0.94f, 1f, 0.34f));
+                    dot.raycastTarget = false;
+                    dot.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                    dot.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                    dot.rectTransform.sizeDelta = new Vector2(46f, 30f);
+                    dot.rectTransform.anchoredPosition = new Vector2((k - 2.5f) * 38f, ((k % 3) - 1) * 22f);
+                }
+                _baitSchools.Add(school);
+            }
+
             var bubbleSp = UiKit.LoadArtSprite("Vfx/fx_bubble_glow") ?? UiKit.RingSprite;
             for (int i = 0; i < 16; i++)
             {
@@ -165,7 +191,7 @@ namespace BlueDiver.Game
                 var rt = b.rectTransform;
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
-                float sz = UnityEngine.Random.Range(16f, 34f);
+                float sz = UnityEngine.Random.Range(14f, 30f);
                 rt.sizeDelta = new Vector2(sz, sz);
                 rt.anchoredPosition = new Vector2(UnityEngine.Random.Range(-460f, 460f), UnityEngine.Random.Range(-900f, 900f));
                 _bubbles.Add(rt);
@@ -178,45 +204,52 @@ namespace BlueDiver.Game
             _worldLayer.anchorMax = new Vector2(0.5f, 0.5f);
             _worldLayer.sizeDelta = Vector2.zero;
 
-            var aimLine = UiKit.CreatePanel("AimLine", _worldLayer, new Color(0.96f, 0.99f, 0.78f, 0.56f), false);
-            aimLine.raycastTarget = false;
-            _aimLineRt = aimLine.rectTransform;
+            // AAA 精密激光瞄准线 + 旋转青金准星（彻底告别丑白半圆块与粗棍！）
+            _aimLineImg = UiKit.CreatePanel("AimLaser", _worldLayer, new Color(0.62f, 0.98f, 1f, 0.68f), false);
+            _aimLineImg.raycastTarget = false;
+            _aimLineRt = _aimLineImg.rectTransform;
             _aimLineRt.pivot = new Vector2(0f, 0.5f);
-            _aimLineRt.sizeDelta = new Vector2(230f, 6f);
+            _aimLineRt.sizeDelta = new Vector2(210f, 3.5f);
 
-            var hLine = UiKit.CreatePanel("HarpoonRope", _worldLayer, new Color(0.88f, 0.97f, 1f, 0.94f), false);
+            _aimReticleImg = UiKit.CreateImage("AimReticle", _worldLayer,
+                UiKit.LoadArtSprite("Vfx/aim_reticle") ?? UiKit.RingSprite, new Color(1f, 0.96f, 0.72f, 0.92f));
+            _aimReticleImg.raycastTarget = false;
+            _aimReticleRt = _aimReticleImg.rectTransform;
+            _aimReticleRt.sizeDelta = new Vector2(72f, 72f);
+
+            var hLine = UiKit.CreatePanel("HarpoonRope", _worldLayer, new Color(0.90f, 0.98f, 1f, 0.95f), false);
             hLine.raycastTarget = false;
             _harpoonLineRt = hLine.rectTransform;
             _harpoonLineRt.pivot = new Vector2(0f, 0.5f);
-            _harpoonLineRt.sizeDelta = new Vector2(0f, 6f);
+            _harpoonLineRt.sizeDelta = new Vector2(0f, 4f);
 
-            var hHead = UiKit.CreateImage("HarpoonHead", _worldLayer, UiKit.CircleSprite, new Color(1f, 0.86f, 0.30f, 1f));
+            var spearSp = UiKit.LoadArtSprite("Sprites/harpoon_spearhead") ?? UiKit.CircleSprite;
+            var hHead = UiKit.CreateImage("HarpoonHead", _worldLayer, spearSp, Color.white);
             hHead.raycastTarget = false;
             _harpoonHeadRt = hHead.rectTransform;
-            _harpoonHeadRt.sizeDelta = new Vector2(26f, 26f);
+            _harpoonHeadRt.sizeDelta = new Vector2(68f, 34f);
 
-            var sHead = UiKit.CreateImage("SubBolt", _worldLayer, UiKit.CircleSprite, new Color(0.42f, 0.96f, 1f, 1f));
+            var sHead = UiKit.CreateImage("SubBolt", _worldLayer, spearSp, new Color(0.58f, 0.98f, 1f, 1f));
             sHead.raycastTarget = false;
             _subBoltRt = sHead.rectTransform;
-            _subBoltRt.sizeDelta = new Vector2(20f, 20f);
+            _subBoltRt.sizeDelta = new Vector2(52f, 26f);
 
             _secShotImg = UiKit.CreateImage("SecShot", _worldLayer, UiKit.LoadArtSprite("Vfx/fx_electric_ring") ?? UiKit.CircleSprite, new Color(0.50f, 0.96f, 1f, 1f));
             _secShotImg.raycastTarget = false;
             _secShotRt = _secShotImg.rectTransform;
-            _secShotRt.sizeDelta = new Vector2(46f, 46f);
+            _secShotRt.sizeDelta = new Vector2(48f, 48f);
             _secShotRt.gameObject.SetActive(false);
 
+            // 英雄化潜水员阿海（放大至 206×138 + 潜光晕 + 永远置顶于鱼群与礁石之上！）
             _diverImg = UiKit.CreateImage("Diver", _worldLayer, _swimFrames[0]);
             _diverImg.raycastTarget = false;
             _diverRt = _diverImg.rectTransform;
-            _diverRt.sizeDelta = new Vector2(174f, 118f);
+            _diverRt.sizeDelta = new Vector2(206f, 138f);
 
-            _aimArcImg = UiKit.CreateImage("AimArc", _worldLayer, UiKit.RingSprite, new Color(0.96f, 1f, 0.88f, 0.78f));
-            _aimArcImg.raycastTarget = false;
-            _aimArcImg.type = Image.Type.Filled;
-            _aimArcImg.fillMethod = Image.FillMethod.Radial360;
-            _aimArcImg.fillAmount = 0.24f;
-            _aimArcImg.rectTransform.sizeDelta = new Vector2(204f, 204f);
+            var diverGlow = UiKit.CreateImage("DiverAura", _diverRt, UiKit.SoftAuraSprite, new Color(0.55f, 0.96f, 1f, 0.24f));
+            diverGlow.raycastTarget = false;
+            diverGlow.rectTransform.SetAnchors(-0.14f, -0.18f, 1.14f, 1.18f);
+            diverGlow.transform.SetAsFirstSibling();
 
             // 3. 全屏触控摇杆捕获层
             var touchCatcher = UiKit.CreatePanel("TouchCatcher", root, new Color(0, 0, 0, 0), false);
@@ -236,14 +269,19 @@ namespace BlueDiver.Game
             _joyKnob.sizeDelta = new Vector2(74f, 74f);
             _joyBase.gameObject.SetActive(false);
 
-            BuildDivingHud(root);
+            // 独立 HUD 层：神兵三选一或濒死救援弹窗出现时自动隐退，保证界面零杂乱
+            var hudRt = UiKit.CreateRect("DiveHudLayer", root);
+            UiKit.Stretch(hudRt);
+            _hudLayer = hudRt.gameObject;
+
+            BuildDivingHud(hudRt);
             BuildChestModal(root);
             BuildRescueModal(root);
         }
 
         void BuildDivingHud(Transform root)
         {
-            // 顶部左：船锚返航钮（安全避让右侧微信胶囊 x <= 0.725）
+            // 顶部左：船锚返航钮（安全避让右侧微信胶囊 x <= 0.725；彻底删去丑陋的顶部大黑条！）
             var surfBtn = UiKit.CreateSkinButton("SurfaceBtn", root, "UI/ui_btn_jade", "返航", Color.white, 30, () =>
             {
                 AudioManager.Instance?.Play("sfx_dive_splash", 0.8f);
@@ -266,19 +304,10 @@ namespace BlueDiver.Game
             _airliftBtnObj = airBtn.gameObject;
             _airliftBtnObj.SetActive(false);
 
-            // 首日 FTUE 轻提示胶囊（位于顶栏下方，捕获提示出现时自动让位）
-            var ftuePill = UiKit.CreateSkinPanel("DiveFtue", root, "UI/Studio/Pills/pill_obsidian", new Color(1f, 1f, 1f, 0.88f), true);
-            ftuePill.raycastTarget = false;
-            ftuePill.rectTransform.SetAnchors(0.04f, 0.834f, 0.96f, 0.876f);
-            _ftueHintTxt = UiKit.CreateText("FTxt", ftuePill.transform, "划动游动 · 按住【鱼叉】拖曳 360° 瞄准 · 靠近武器箱拾副武",
-                UiKit.FontMin, new Color(0.95f, 0.99f, 1f), TextAnchor.MiddleCenter, true, true);
-            UiKit.Stretch(_ftueHintTxt.rectTransform, 14f, 2f, 14f, 2f);
-            _ftueHintObj = ftuePill.gameObject;
-
-            // 左上捕鱼发现卡片
+            // 左上捕鱼发现卡片（与顶栏留出优雅呼吸间距）
             var cCard = UiKit.CreateSkinPanel("CatchCard", root, "UI/ui_card_gold", Color.white, true);
             cCard.raycastTarget = false;
-            cCard.rectTransform.SetAnchors(0.03f, 0.750f, 0.49f, 0.828f);
+            cCard.rectTransform.SetAnchors(0.03f, 0.785f, 0.50f, 0.865f);
             _catchFishImg = UiKit.CreateImage("CFish", cCard.transform, UiKit.LoadArtSprite("Sprites/fish_clown"));
             _catchFishImg.raycastTarget = false;
             _catchFishImg.rectTransform.SetAnchors(0.04f, 0.10f, 0.30f, 0.90f);
@@ -292,7 +321,7 @@ namespace BlueDiver.Game
             // 水压超限警示胶囊
             var pBan = UiKit.CreateSkinPanel("PressureWarn", root, "UI/Studio/Pills/pill_crimson", Color.white, true);
             pBan.raycastTarget = false;
-            pBan.rectTransform.SetAnchors(0.12f, 0.780f, 0.88f, 0.828f);
+            pBan.rectTransform.SetAnchors(0.12f, 0.815f, 0.88f, 0.863f);
             UiKit.CreateText("PTxt", pBan.transform, "超过安全水深 · 氧气消耗加倍！", UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true)
                 .rectTransform.SetAnchors(0.04f, 0.04f, 0.96f, 0.96f);
             _pressureBanner = pBan.gameObject;
@@ -301,7 +330,7 @@ namespace BlueDiver.Game
             // Boss 雕塑血条
             var bossCard = UiKit.CreateSkinPanel("BossBar", root, "UI/ui_dive_housing", Color.white, true);
             bossCard.raycastTarget = false;
-            bossCard.rectTransform.SetAnchors(0.08f, 0.708f, 0.92f, 0.776f);
+            bossCard.rectTransform.SetAnchors(0.08f, 0.728f, 0.92f, 0.798f);
             _bossNameTxt = UiKit.CreateText("BName", bossCard.transform, "巨齿白鲨·铁颚", 28, new Color(1f, 0.88f, 0.44f), TextAnchor.MiddleLeft, true, true);
             _bossNameTxt.rectTransform.SetAnchors(0.05f, 0.50f, 0.95f, 0.94f);
             var bTrack = UiKit.CreateSkinPanel("BTrack", bossCard.transform, "UI/ui_bar_track", Color.white, true);
@@ -311,7 +340,7 @@ namespace BlueDiver.Game
             _bossBarObj = bossCard.gameObject;
             _bossBarObj.SetActive(false);
 
-            // 靠近紧急逃生舱 / 水面时的浮空快捷返航按钮
+            // 靠近紧急逃生舱 / 水面时的浮空快捷返航按钮（严格位于战斗轮盘之上 y >= 0.295）
             var podBtn = UiKit.CreateSkinButton("EscapePodCta", root, "UI/ui_btn_jade", "乘坐逃生舱返航", Color.white, 30, () =>
             {
                 if (_sim == null) return;
@@ -330,7 +359,7 @@ namespace BlueDiver.Game
                     _app.OnDiveComplete(_sim);
                 }
             }, "UI/Icons/icon_anchor_home", true, true);
-            podBtn.GetComponent<RectTransform>().SetAnchors(0.14f, 0.275f, 0.86f, 0.345f);
+            podBtn.GetComponent<RectTransform>().SetAnchors(0.14f, 0.298f, 0.86f, 0.368f);
             _escapePodBtnObj = podBtn.gameObject;
             _escapePodBtnTxt = podBtn.GetComponentInChildren<Text>();
             _escapePodBtnObj.SetActive(false);
@@ -338,8 +367,8 @@ namespace BlueDiver.Game
             // 大鱼拉扯角力条
             var stCard = UiKit.CreateSkinPanel("StruggleCard", root, "UI/ui_dive_housing", Color.white, true);
             stCard.raycastTarget = false;
-            stCard.rectTransform.SetAnchors(0.11f, 0.275f, 0.89f, 0.355f);
-            UiKit.CreateText("STxt", stCard.transform, "狂点【发射鱼叉】把大鱼拽上来！", 28, new Color(1f, 0.92f, 0.42f), TextAnchor.MiddleCenter, true, true)
+            stCard.rectTransform.SetAnchors(0.11f, 0.298f, 0.89f, 0.376f);
+            UiKit.CreateText("STxt", stCard.transform, "狂点【鱼叉】把大鱼拽上来！", 28, new Color(1f, 0.92f, 0.42f), TextAnchor.MiddleCenter, true, true)
                 .rectTransform.SetAnchors(0.04f, 0.48f, 0.96f, 0.94f);
             var stTrack = UiKit.CreateSkinPanel("STrack", stCard.transform, "UI/ui_bar_track", Color.white, true);
             stTrack.rectTransform.SetAnchors(0.06f, 0.14f, 0.94f, 0.44f);
@@ -351,7 +380,7 @@ namespace BlueDiver.Game
             // === 左下斜角潜水电脑仪表盘 ===
             var dashCard = UiKit.CreateSkinPanel("DiveDashboard", root, "UI/ui_dive_housing", Color.white, true);
             dashCard.raycastTarget = false;
-            dashCard.rectTransform.SetAnchors(0.025f, 0.032f, 0.525f, 0.168f);
+            dashCard.rectTransform.SetAnchors(0.025f, 0.030f, 0.515f, 0.160f);
 
             var o2Bezel = UiKit.CreateImage("O2Bezel", dashCard.transform, UiKit.LoadArtSprite("UI/ui_o2_bezel"));
             o2Bezel.raycastTarget = false;
@@ -384,38 +413,28 @@ namespace BlueDiver.Game
             _cargoTxt = UiKit.CreateText("Cargo", dashCard.transform, "0.0/14.0kg", UiKit.FontMin, new Color(0.96f, 0.98f, 0.84f), TextAnchor.MiddleLeft, false, true);
             _cargoTxt.rectTransform.SetAnchors(0.50f, 0.08f, 0.96f, 0.39f);
 
-            // === 右下角全套战斗扇区：冲刺脚蹼 + 近战潜水刀 + 副武器战术槽 + 按住360°自由瞄准黄金鱼叉 ===
-            var dashBtnObj = UiKit.CreateSkinPanel("DashBtn", root, "UI/ui_btn_ocean", Color.white, true);
-            dashBtnObj.rectTransform.SetAnchors(0.542f, 0.032f, 0.706f, 0.132f);
-            dashBtnObj.gameObject.AddComponent<PressBounceFx>();
-            var finIc = UiKit.CreateImage("FinIc", dashBtnObj.transform, UiKit.LoadArtSprite("UI/Icons/icon_fin_boost"));
-            finIc.raycastTarget = false;
-            finIc.rectTransform.SetAnchors(0.16f, 0.38f, 0.84f, 0.94f);
-            UiKit.CreateText("DLbl", dashBtnObj.transform, "冲刺", UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true)
-                .rectTransform.SetAnchors(0.06f, 0.06f, 0.94f, 0.42f);
-            var dashTr = dashBtnObj.gameObject.AddComponent<EventTrigger>();
+            // === 右下角 AAA 航海毛玻璃圆形战斗轮盘（零方框 · 零 AABB 重叠）===
+            // 1) 冲刺脚蹼圆轮 (lower-left)
+            var dashBtn = CreateWheelButton("DashBtn", root, "UI/ui_wheel_cyan", "UI/Icons/icon_fin_boost", "冲刺", null);
+            dashBtn.GetComponent<RectTransform>().SetAnchors(0.542f, 0.032f, 0.716f, 0.130f);
+            var dashTr = dashBtn.gameObject.AddComponent<EventTrigger>();
             AddTrigger(dashTr, EventTriggerType.PointerDown, _ => _dashHeld = true);
             AddTrigger(dashTr, EventTriggerType.PointerUp, _ => _dashHeld = false);
             AddTrigger(dashTr, EventTriggerType.PointerExit, _ => _dashHeld = false);
 
-            // 近战潜水刀钮
-            var knifeBtn = UiKit.CreateSkinButton("KnifeBtn", root, "UI/ui_btn_coral", "", Color.white, UiKit.FontMin, () =>
+            // 2) 近战潜水刀圆轮 (upper-left)
+            var knifeBtn = CreateWheelButton("KnifeBtn", root, "UI/ui_wheel_crimson", "UI/Icons/icon_knife", "潜水刀", () =>
             {
                 if (_sim != null && _sim.SwingKnife())
                 {
                     AudioManager.Instance?.Play("sfx_knife_slash", 0.95f);
                     PlatformService.VibrateLight();
                 }
-            }, null, true, true);
-            knifeBtn.GetComponent<RectTransform>().SetAnchors(0.542f, 0.144f, 0.706f, 0.244f);
-            var knIc = UiKit.CreateImage("KnifeIc", knifeBtn.transform, UiKit.LoadArtSprite("UI/Icons/icon_knife"));
-            knIc.raycastTarget = false;
-            knIc.rectTransform.SetAnchors(0.16f, 0.38f, 0.84f, 0.94f);
-            UiKit.CreateText("KLbl", knifeBtn.transform, "潜水刀", UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline)
-                .rectTransform.SetAnchors(0.04f, 0.06f, 0.96f, 0.42f);
+            });
+            knifeBtn.GetComponent<RectTransform>().SetAnchors(0.542f, 0.144f, 0.716f, 0.242f);
 
-            // 战术副武器发射槽（拾取武器箱后激活：麻醉枪 / 钢网枪 / 雷电枪）
-            _secBtn = UiKit.CreateSkinButton("SecondaryBtn", root, "UI/ui_btn_jade", "", Color.white, UiKit.FontMin, () =>
+            // 3) 战术副武器圆轮 (upper-right)
+            _secBtn = CreateWheelButton("SecondaryBtn", root, "UI/ui_wheel_glass", "UI/Icons/icon_gun_secondary", "副武", () =>
             {
                 if (_sim == null) return;
                 if (_sim.FireSecondaryWeapon())
@@ -425,31 +444,56 @@ namespace BlueDiver.Game
                 }
                 else
                 {
-                    UiKit.SpawnFloatingToast("游近深海黄色武器箱拾取麻醉枪/钢网枪！", new Vector2(0, 140), new Color(0.75f, 0.96f, 1f), 28);
+                    UiKit.SpawnFloatingToast("游近深海武器箱或在【蓝洞手机】锻造永久副武器！", new Vector2(0, 140), new Color(0.75f, 0.96f, 1f), 28);
                 }
-            }, null, true, true);
-            _secBtn.GetComponent<RectTransform>().SetAnchors(0.722f, 0.172f, 0.975f, 0.254f);
+            });
+            _secBtn.GetComponent<RectTransform>().SetAnchors(0.768f, 0.174f, 0.958f, 0.280f);
             _secBtnBg = _secBtn.GetComponent<Image>();
-            var secIc = UiKit.CreateImage("SecIc", _secBtn.transform, UiKit.LoadArtSprite("UI/Icons/icon_gun_secondary"));
-            secIc.raycastTarget = false;
-            secIc.rectTransform.SetAnchors(0.06f, 0.12f, 0.34f, 0.88f);
-            _secBtnLbl = UiKit.CreateText("SLbl", _secBtn.transform, "待拾副武", UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.OceanOutline);
-            _secBtnLbl.rectTransform.SetAnchors(0.32f, 0.08f, 0.95f, 0.92f);
+            _secBtnLbl = _secBtn.GetComponentInChildren<Text>();
 
-            // 按住拖曳 360° 自由瞄准 + 轻点智能锁鱼 黄金鱼叉大钮
-            var firePanel = UiKit.CreateSkinPanel("HarpoonBtn", root, "UI/ui_btn_amber", Color.white, true);
-            firePanel.rectTransform.SetAnchors(0.722f, 0.032f, 0.975f, 0.160f);
-            firePanel.gameObject.AddComponent<PressBounceFx>();
-            var harpIc = UiKit.CreateImage("HarpIc", firePanel.transform, UiKit.LoadArtSprite("UI/Icons/icon_harpoon_gold"));
+            // 4) 黄金鱼叉主圆轮（按住拖曳 360° 自由瞄准 + 轻点智能锁鱼）
+            var fireWheel = UiKit.CreateImage("HarpoonBtn", root, UiKit.LoadArtSprite("UI/ui_wheel_amber"));
+            fireWheel.preserveAspect = true;
+            fireWheel.rectTransform.SetAnchors(0.742f, 0.030f, 0.972f, 0.160f);
+            fireWheel.gameObject.AddComponent<PressBounceFx>();
+
+            var harpIc = UiKit.CreateImage("HarpIc", fireWheel.transform, UiKit.LoadArtSprite("UI/Icons/icon_harpoon_gold"));
             harpIc.raycastTarget = false;
-            harpIc.rectTransform.SetAnchors(0.18f, 0.38f, 0.82f, 0.94f);
-            UiKit.CreateText("HLbl", firePanel.transform, "鱼叉瞄射", 28, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline)
-                .rectTransform.SetAnchors(0.06f, 0.08f, 0.94f, 0.42f);
+            harpIc.rectTransform.SetAnchors(0.22f, 0.42f, 0.78f, 0.88f);
+            UiKit.CreateText("HLbl", fireWheel.transform, "鱼叉", 28, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline)
+                .rectTransform.SetAnchors(0.12f, 0.14f, 0.88f, 0.42f);
 
-            var aimTr = firePanel.gameObject.AddComponent<EventTrigger>();
+            var aimTr = fireWheel.gameObject.AddComponent<EventTrigger>();
             AddTrigger(aimTr, EventTriggerType.PointerDown, OnHarpoonDown);
             AddTrigger(aimTr, EventTriggerType.Drag, OnHarpoonDrag);
             AddTrigger(aimTr, EventTriggerType.PointerUp, OnHarpoonUp);
+        }
+
+        static Button CreateWheelButton(string name, Transform parent, string wheelArt, string iconArt, string label, Action onClick)
+        {
+            var img = UiKit.CreateImage(name, parent, UiKit.LoadArtSprite(wheelArt) ?? UiKit.CircleSprite);
+            img.preserveAspect = true;
+            var btn = img.gameObject.AddComponent<Button>();
+            btn.targetGraphic = img;
+            img.gameObject.AddComponent<PressBounceFx>();
+
+            var ic = UiKit.CreateImage("Ic", img.transform, UiKit.LoadArtSprite(iconArt));
+            ic.raycastTarget = false;
+            ic.rectTransform.SetAnchors(0.23f, 0.44f, 0.77f, 0.86f);
+
+            UiKit.CreateText("Lbl", img.transform, label, UiKit.FontMin, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.OceanOutline)
+                .rectTransform.SetAnchors(0.08f, 0.14f, 0.92f, 0.43f);
+
+            if (onClick != null)
+            {
+                btn.onClick.AddListener(() =>
+                {
+                    AudioManager.Instance?.PlayClick();
+                    PlatformService.VibrateLight();
+                    onClick();
+                });
+            }
+            return btn;
         }
 
         void OnHarpoonDown(BaseEventData data)
@@ -478,7 +522,6 @@ namespace BlueDiver.Game
             if (delta.sqrMagnitude >= 16f * 16f)
             {
                 _aimPointerMoved = true;
-                // 屏幕 Y 向上，世界深度向下，因此 dy 取反
                 _sim.SetAiming(true, delta.x, -delta.y);
             }
         }
@@ -518,6 +561,7 @@ namespace BlueDiver.Game
                 {
                     _sim.PickAllChestPerksViaAd();
                     _chestModal.SetActive(false);
+                    if (_hudLayer != null) _hudLayer.SetActive(true);
                     VfxOverlay.Instance?.SpawnUpgradeCelebration(Vector2.zero);
                     UiKit.SpawnFloatingToast("三项神兵全部觉醒！", new Vector2(0, 140), new Color(1f, 0.92f, 0.42f), 36);
                 });
@@ -550,6 +594,7 @@ namespace BlueDiver.Game
                 {
                     _sim.RescueDroneReviveViaAd();
                     _rescueModal.SetActive(false);
+                    if (_hudLayer != null) _hudLayer.SetActive(true);
                     UiKit.SpawnFloatingToast("救援满氧！全部鱼获已保住！", new Vector2(0, 140), new Color(0.52f, 1f, 0.78f), 36);
                 });
             });
@@ -559,6 +604,7 @@ namespace BlueDiver.Game
                 "放弃救援（仅留 1 条返航）", UiKit.InkSub, UiKit.FontMin, () =>
                 {
                     _rescueModal.SetActive(false);
+                    if (_hudLayer != null) _hudLayer.SetActive(true);
                     _sim.GiveUpRescueKeepOne();
                     _app.OnDiveComplete(_sim);
                 }, null, true, false);
@@ -580,9 +626,9 @@ namespace BlueDiver.Game
             _joyBase.gameObject.SetActive(false);
             _chestModal.SetActive(false);
             _rescueModal.SetActive(false);
+            if (_hudLayer != null) _hudLayer.SetActive(true);
             _catchCardObj.SetActive(false);
             _catchCardTimer = 0f;
-            _ftueHintObj.SetActive(!progress.TutorialCompleted);
 
             RebuildEntityVisuals();
             SyncVisuals();
@@ -590,6 +636,8 @@ namespace BlueDiver.Game
 
         void RebuildEntityVisuals()
         {
+            for (int i = 0; i < _kelpViews.Count; i++) if (_kelpViews[i] != null) Destroy(_kelpViews[i].gameObject);
+            _kelpViews.Clear();
             for (int i = 0; i < _reefViews.Count; i++) if (_reefViews[i] != null) Destroy(_reefViews[i].gameObject);
             _reefViews.Clear();
             for (int i = 0; i < _updraftViews.Count; i++) if (_updraftViews[i] != null) Destroy(_updraftViews[i].gameObject);
@@ -603,7 +651,7 @@ namespace BlueDiver.Game
             for (int i = 0; i < _sim.Updrafts.Count; i++)
             {
                 var u = _sim.Updrafts[i];
-                var col = UiKit.CreatePanel("Updraft_" + u.Id, _worldLayer, new Color(0.56f, 0.94f, 1f, 0.16f), true);
+                var col = UiKit.CreatePanel("Updraft_" + u.Id, _worldLayer, new Color(0.56f, 0.94f, 1f, 0.15f), true);
                 col.raycastTarget = false;
                 var rt = col.rectTransform;
                 float midD = (u.DepthTop + u.DepthBottom) * 0.5f;
@@ -613,7 +661,26 @@ namespace BlueDiver.Game
                 _updraftViews.Add(rt);
             }
 
-            // 2. 渲染实体珊瑚礁石障碍
+            // 2. 渲染 12 株摇曳水粉海底海草（紧贴峡谷两侧与礁盘，打造真实深海生态氛围）
+            var kelpSp = UiKit.LoadArtSprite("Sprites/prop_kelp");
+            if (kelpSp != null)
+            {
+                float[] kelpXs = { -5.1f, 4.9f, -4.4f, 5.2f, -3.6f, 4.2f, -5.0f, 4.7f, -4.0f, 5.0f, -4.6f, 4.4f };
+                float[] kelpDs = { 9.5f, 13.0f, 22.5f, 31.0f, 43.0f, 54.0f, 67.0f, 79.0f, 94.0f, 108.0f, 122.0f, 136.0f };
+                for (int i = 0; i < kelpXs.Length; i++)
+                {
+                    var k = UiKit.CreateImage("Kelp_" + i, _worldLayer, kelpSp, new Color(0.92f, 1f, 0.96f, 0.90f));
+                    k.raycastTarget = false;
+                    var krt = k.rectTransform;
+                    krt.pivot = new Vector2(0.5f, 0.08f);
+                    float sz = 148f + (i % 3) * 32f;
+                    krt.sizeDelta = new Vector2(sz * 0.74f, sz);
+                    krt.anchoredPosition = new Vector2(kelpXs[i] * PixelsPerUnit, -kelpDs[i] * PixelsPerUnit);
+                    _kelpViews.Add(krt);
+                }
+            }
+
+            // 3. 渲染实体珊瑚礁石障碍（100% 源自背景水粉岩体纹理采样）
             var reefSpA = UiKit.LoadArtSprite("Sprites/reef_obstacle_a");
             var reefSpB = UiKit.LoadArtSprite("Sprites/reef_obstacle_b");
             for (int i = 0; i < _sim.Reefs.Count; i++)
@@ -629,29 +696,32 @@ namespace BlueDiver.Game
                 _reefViews.Add(img.rectTransform);
             }
 
-            // 3. 渲染海底道具（氧贝 / 神兵金箱 / 战术武器箱 / 紧急逃生舱）
+            // 4. 渲染全 6 类海底道具（氧贝 / 神兵金箱 / 战术武器箱 / 紧急逃生舱 / 调味料箱 / 弹药箱）
             for (int i = 0; i < _sim.Props.Count; i++)
             {
                 var prop = _sim.Props[i];
                 string sp = prop.Kind == OceanPropKind.PerkChest ? "Sprites/prop_chest"
                           : prop.Kind == OceanPropKind.WeaponCrate ? "Sprites/prop_weapon_crate"
                           : prop.Kind == OceanPropKind.EscapePod ? "Sprites/prop_escape_pod"
+                          : prop.Kind == OceanPropKind.IngredientBox ? "Sprites/prop_ingredient_box"
+                          : prop.Kind == OceanPropKind.AmmoBox ? "Sprites/prop_ammo_box"
                           : "Sprites/prop_oxygen";
                 var img = UiKit.CreateImage("Prop_" + prop.InstanceId, _worldLayer, UiKit.LoadArtSprite(sp));
                 img.raycastTarget = false;
-                float sz = prop.Kind == OceanPropKind.EscapePod ? 148f
+                float sz = prop.Kind == OceanPropKind.EscapePod ? 152f
                          : prop.Kind == OceanPropKind.PerkChest ? 124f
-                         : prop.Kind == OceanPropKind.WeaponCrate ? 116f : 86f;
+                         : prop.Kind == OceanPropKind.WeaponCrate ? 114f
+                         : (prop.Kind == OceanPropKind.IngredientBox || prop.Kind == OceanPropKind.AmmoBox) ? 102f : 86f;
                 img.rectTransform.sizeDelta = new Vector2(sz, sz);
                 _propViews[prop.InstanceId] = img.rectTransform;
             }
 
-            // 4. 渲染鱼群
+            // 5. 渲染鱼群（合理区分小鱼/大鱼/Boss体量，确保英雄潜水员视觉焦距清晰领先浅海小鱼！）
             for (int i = 0; i < _sim.Fishes.Count; i++)
             {
                 var f = _sim.Fishes[i];
                 var rt = UiKit.CreateRect("Fish_" + f.InstanceId, _worldLayer);
-                float baseSz = f.Def.IsBoss ? 320f : Mathf.Clamp(f.Def.VisualRadius * 165f, 108f, 240f);
+                float baseSz = f.Def.IsBoss ? 330f : Mathf.Clamp(f.Def.VisualRadius * 150f, 94f, 232f);
                 rt.sizeDelta = new Vector2(baseSz, baseSz * 0.72f);
 
                 var body = UiKit.CreateImage("Body", rt, UiKit.LoadArtSprite("Sprites/" + f.Def.SpriteName));
@@ -685,8 +755,10 @@ namespace BlueDiver.Game
                 };
             }
 
+            // 严格分层：激光准星 → 英雄阿海（永久置顶于所有鱼群之上！）→ 钢索与鱼叉矛头 → 副武器弹道
+            _aimLineRt.SetAsLastSibling();
+            _aimReticleRt.SetAsLastSibling();
             _diverRt.SetAsLastSibling();
-            _aimArcImg.rectTransform.SetAsLastSibling();
             _harpoonLineRt.SetAsLastSibling();
             _harpoonHeadRt.SetAsLastSibling();
             _subBoltRt.SetAsLastSibling();
@@ -794,6 +866,16 @@ namespace BlueDiver.Game
                         VfxOverlay.Instance?.SpawnUpgradeCelebration(uiPos);
                         UiKit.SpawnFloatingToast(ev.Label, uiPos + new Vector2(0, 64f), new Color(1f, 0.92f, 0.46f), 34);
                         break;
+                    case "ingredient":
+                        AudioManager.Instance?.Play("sfx_coin_ping", 0.92f, 1.15f);
+                        VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_starburst", uiPos, 118f, new Color(1f, 0.86f, 0.42f, 0.95f), 0.34f, 0.4f, 1.2f);
+                        UiKit.SpawnFloatingToast(ev.Label, uiPos + new Vector2(0, 54f), new Color(1f, 0.90f, 0.44f), 32);
+                        break;
+                    case "ammo":
+                        AudioManager.Instance?.Play("sfx_upgrade_levelup", 0.86f, 1.10f);
+                        VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_bubble_glow", uiPos, 110f, new Color(0.60f, 1f, 0.78f, 0.92f), 0.30f, 0.4f, 1.15f);
+                        UiKit.SpawnFloatingToast(ev.Label, uiPos + new Vector2(0, 54f), new Color(0.62f, 1f, 0.78f), 32);
+                        break;
                     case "hurt":
                         AudioManager.Instance?.Play("sfx_shark_roar", 0.92f);
                         PlatformService.VibrateMedium();
@@ -838,6 +920,7 @@ namespace BlueDiver.Game
 
         void AnimateAmbientOcean(float dt)
         {
+            float t = Time.time;
             float depth01 = Mathf.Clamp01(_camDepth / 135f);
             Color tintShallow = new Color(1f, 1f, 1f, 1f);
             Color tintMid = new Color(0.68f, 0.82f, 0.96f, 1f);
@@ -859,14 +942,32 @@ namespace BlueDiver.Game
             for (int i = 0; i < _sunbeams.Count; i++)
             {
                 var img = _sunbeams[i].GetComponent<Image>();
-                if (img != null) img.color = new Color(0.86f, 0.99f, 1f, beamAlpha * (0.8f + 0.2f * Mathf.Sin(Time.time * 1.2f + i)));
+                if (img != null) img.color = new Color(0.86f, 0.99f, 1f, beamAlpha * (0.8f + 0.2f * Mathf.Sin(t * 1.2f + i)));
+            }
+
+            // 远景银鱼群悠然横游
+            for (int i = 0; i < _baitSchools.Count; i++)
+            {
+                float dir = (i % 2 == 0) ? 1f : -1f;
+                Vector2 p = _baitSchools[i].anchoredPosition + new Vector2(dir * (98f + i * 22f) * dt, Mathf.Sin(t * 2.4f + i) * 24f * dt);
+                if (p.x > 640f) p.x = -640f;
+                if (p.x < -640f) p.x = 640f;
+                _baitSchools[i].anchoredPosition = p;
+                _baitSchools[i].localScale = new Vector3(dir, 1f, 1f);
+            }
+
+            // 12 株海底海草自然洋流摇曳
+            for (int i = 0; i < _kelpViews.Count; i++)
+            {
+                float sway = Mathf.Sin(t * (1.8f + (i % 3) * 0.35f) + i * 0.9f) * 7.5f;
+                _kelpViews[i].localRotation = Quaternion.Euler(0f, 0f, sway);
             }
 
             for (int i = 0; i < _bubbles.Count; i++)
             {
                 var rt = _bubbles[i];
                 var spd = _bubbleSpeeds[i];
-                Vector2 p = rt.anchoredPosition + new Vector2(Mathf.Sin(Time.time * 2f + i) * spd.x, spd.y) * dt;
+                Vector2 p = rt.anchoredPosition + new Vector2(Mathf.Sin(t * 2f + i) * spd.x, spd.y) * dt;
                 if (p.y > 960f) { p.y = -960f; p.x = UnityEngine.Random.Range(-460f, 460f); }
                 rt.anchoredPosition = p;
             }
@@ -883,7 +984,6 @@ namespace BlueDiver.Game
             }
             _worldLayer.anchoredPosition = new Vector2(0f, _camDepth * PixelsPerUnit) + shake;
 
-            // 多帧潜水踢水与潜水刀挥砍帧驱动
             if (_sim.KnifeSwingTimer > 0f)
             {
                 _diverImg.sprite = _knifeAtkSprite;
@@ -903,14 +1003,23 @@ namespace BlueDiver.Game
             _diverImg.color = (_sim.InvulnTimer > 0f && ((int)(Time.time * 14f) % 2 == 0))
                 ? new Color(1f, 0.62f, 0.62f, 0.72f) : Color.white;
 
+            // AAA 精密激光线 + 旋转青金准星
             float aimDeg = Mathf.Atan2(-_sim.AimDirY, _sim.AimDirX) * Mathf.Rad2Deg;
-            _aimArcImg.rectTransform.anchoredPosition = _diverRt.anchoredPosition;
-            _aimArcImg.rectTransform.localRotation = Quaternion.Euler(0, 0, aimDeg + 132f);
-            _aimArcImg.color = _sim.IsAiming ? new Color(1f, 0.92f, 0.36f, 0.96f) : new Color(0.96f, 1f, 0.88f, 0.72f);
-            _aimLineRt.anchoredPosition = _diverRt.anchoredPosition;
+            float beamLen = _sim.IsAiming ? 310f : 195f;
+            Vector2 aimDirScreen = new Vector2(_sim.AimDirX, -_sim.AimDirY).normalized;
+            Vector2 muzzle = _diverRt.anchoredPosition + aimDirScreen * 54f;
+            _aimLineRt.anchoredPosition = muzzle;
             _aimLineRt.localRotation = Quaternion.Euler(0, 0, aimDeg);
-            _aimLineRt.sizeDelta = new Vector2(_sim.IsAiming ? 340f : 215f, _sim.IsAiming ? 8f : 5f);
+            _aimLineRt.sizeDelta = new Vector2(beamLen - 54f, _sim.IsAiming ? 5.0f : 3.2f);
+            _aimLineImg.color = _sim.IsAiming ? new Color(1f, 0.90f, 0.34f, 0.92f) : new Color(0.62f, 0.98f, 1f, 0.56f);
 
+            _aimReticleRt.anchoredPosition = _diverRt.anchoredPosition + aimDirScreen * beamLen;
+            _aimReticleRt.localRotation = Quaternion.Euler(0, 0, Time.time * (_sim.IsAiming ? 120f : 42f));
+            float rScale = _sim.IsAiming ? (1.08f + 0.08f * Mathf.Sin(Time.time * 12f)) : 0.86f;
+            _aimReticleRt.localScale = new Vector3(rScale, rScale, 1f);
+            _aimReticleImg.color = _sim.IsAiming ? new Color(1f, 0.90f, 0.32f, 1f) : new Color(0.84f, 0.99f, 1f, 0.82f);
+
+            // 实体钢索 + 倒刺钢叉矛头
             bool bActive = _sim.MainBolt.Active;
             _harpoonLineRt.gameObject.SetActive(bActive);
             _harpoonHeadRt.gameObject.SetActive(bActive);
@@ -919,14 +1028,20 @@ namespace BlueDiver.Game
                 Vector2 p0 = _diverRt.anchoredPosition;
                 Vector2 p1 = new Vector2(_sim.MainBolt.X * PixelsPerUnit, -_sim.MainBolt.Depth * PixelsPerUnit);
                 Vector2 delta = p1 - p0;
+                float boltDeg = Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
                 _harpoonLineRt.anchoredPosition = p0;
-                _harpoonLineRt.sizeDelta = new Vector2(delta.magnitude, 6f);
-                _harpoonLineRt.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+                _harpoonLineRt.sizeDelta = new Vector2(delta.magnitude, 4.2f);
+                _harpoonLineRt.localRotation = Quaternion.Euler(0, 0, boltDeg);
                 _harpoonHeadRt.anchoredPosition = p1;
+                _harpoonHeadRt.localRotation = Quaternion.Euler(0, 0, boltDeg);
             }
             _subBoltRt.gameObject.SetActive(_sim.SubBolt.Active);
             if (_sim.SubBolt.Active)
+            {
                 _subBoltRt.anchoredPosition = new Vector2(_sim.SubBolt.X * PixelsPerUnit, -_sim.SubBolt.Depth * PixelsPerUnit);
+                float subDeg = Mathf.Atan2(-_sim.SubBolt.DirY, _sim.SubBolt.DirX) * Mathf.Rad2Deg;
+                _subBoltRt.localRotation = Quaternion.Euler(0, 0, subDeg);
+            }
 
             _secShotRt.gameObject.SetActive(_sim.SecShot.Active);
             if (_sim.SecShot.Active)
@@ -983,16 +1098,15 @@ namespace BlueDiver.Game
             _cargoTxt.text = $"{_sim.CargoKg:F1}/{_sim.MaxCargoKg:F1}kg ({_sim.Bag.Count}条)";
             _cargoTxt.color = _sim.Overweight ? new Color(1f, 0.44f, 0.34f) : new Color(0.96f, 0.98f, 0.84f);
 
-            // 更新副武器按钮文案与状态
+            // 更新副武器毛玻璃圆形轮盘状态
             bool hasSec = _sim.EquippedWeapon != SecondaryWeaponKind.None && _sim.WeaponAmmo > 0;
-            _secBtnBg.sprite = UiKit.LoadArtSprite(hasSec ? "UI/ui_btn_jade" : "UI/Studio/Ad/ui_btn_soft_cream");
-            _secBtnLbl.color = hasSec ? Color.white : UiKit.InkSub;
-            _secBtnLbl.text = hasSec ? $"{GameDefs.GetSecondaryWeaponShort(_sim.EquippedWeapon)} ×{_sim.WeaponAmmo}" : "待拾副武";
+            _secBtnBg.sprite = UiKit.LoadArtSprite(hasSec ? "UI/ui_wheel_jade" : "UI/ui_wheel_glass");
+            _secBtnLbl.color = hasSec ? Color.white : new Color(0.86f, 0.94f, 1f);
+            _secBtnLbl.text = hasSec ? $"{GameDefs.GetSecondaryWeaponShort(_sim.EquippedWeapon)}×{_sim.WeaponAmmo}" : "副武";
 
             _pressureBanner.SetActive(_sim.PressureWarning);
             _airliftBtnObj.SetActive(_sim.NearFullCargo || _sim.Bag.Count >= 4);
 
-            // 紧急逃生舱 / 游回水面快捷浮钮（无角力时显示）
             bool showEscape = _sim.StrugglingFishId < 0 && (_sim.NearEscapePod != null || _sim.NearSurface);
             _escapePodBtnObj.SetActive(showEscape);
             if (showEscape && _escapePodBtnTxt != null)
@@ -1016,6 +1130,7 @@ namespace BlueDiver.Game
         {
             for (int i = 0; i < _chestCards.Count; i++) Destroy(_chestCards[i]);
             _chestCards.Clear();
+            if (_hudLayer != null) _hudLayer.SetActive(false);
             _chestModal.SetActive(true);
 
             int n = _sim.PendingChestChoices.Count;
@@ -1030,6 +1145,7 @@ namespace BlueDiver.Game
                 {
                     _sim.PickOneChestPerk(idx);
                     _chestModal.SetActive(false);
+                    if (_hudLayer != null) _hudLayer.SetActive(true);
                     AudioManager.Instance?.Play("sfx_upgrade_levelup", 0.90f);
                     VfxOverlay.Instance?.SpawnUpgradeCelebration(Vector2.zero);
                     UiKit.SpawnFloatingToast($"装备 {pk.Name}！", new Vector2(0, 140), new Color(0.62f, 1f, 0.84f), 34);
@@ -1046,6 +1162,7 @@ namespace BlueDiver.Game
 
         void ShowNearDeathModal()
         {
+            if (_hudLayer != null) _hudLayer.SetActive(false);
             _rescueModal.SetActive(true);
             int est = _sim.EstimateBagValue();
             _rescueSummaryTxt.text = _sim.Bag.Count > 0

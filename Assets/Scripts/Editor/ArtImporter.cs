@@ -13,7 +13,7 @@ namespace BlueDiver.EditorTools
     /// </summary>
     public sealed class ArtImporter : AssetPostprocessor
     {
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         void OnPreprocessAudio()
         {
@@ -103,6 +103,7 @@ namespace BlueDiver.EditorTools
                 case "pill_azure":
                 case "pill_ivory":
                 case "pill_neutral":
+                case "ui_pill_nautical":
                     return new Vector4(48, 0, 48, 0);
                 default:
                     return Vector4.zero;

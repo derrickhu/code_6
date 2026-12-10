@@ -323,9 +323,9 @@ namespace BlueDiver.Game
             return btn;
         }
 
-        /// <summary>雕金珐琅顶栏资源胶囊（图标探出左缘 + 单行粗体数值 + 可选点击弹窗）。</summary>
+        /// <summary>雕金珐琅 / 暖象牙顶栏资源胶囊（图标探出左缘 + 单行粗体数值 + 可选点击弹窗）。</summary>
         public static Text CreateCurrencyPill(string name, Transform parent, string pillPath, string iconPath,
-            string initialValue, Color textColor, Action onClick = null)
+            string initialValue, Color textColor, Action onClick = null, bool outline = true)
         {
             var pill = CreateSkinPanel(name, parent, pillPath, Color.white, true);
             if (onClick != null)
@@ -345,7 +345,7 @@ namespace BlueDiver.Game
             ic.raycastTarget = false;
             ic.rectTransform.SetAnchors(-0.08f, -0.14f, 0.32f, 1.14f);
 
-            var txt = CreateText("Val", pill.transform, initialValue, 28, textColor, TextAnchor.MiddleLeft, true, true, OceanOutline);
+            var txt = CreateText("Val", pill.transform, initialValue, 28, textColor, TextAnchor.MiddleLeft, true, outline, OceanOutline);
             txt.rectTransform.SetAnchors(0.32f, 0.04f, 0.94f, 0.96f);
             return txt;
         }
@@ -434,14 +434,14 @@ namespace BlueDiver.Game
         {
             _txt = txt;
             _start = start;
-            transform.localScale = Vector3.one * 0.72f;
+            transform.localScale = Vector3.one * 0.90f;
         }
 
         void Update()
         {
             _t += Time.unscaledDeltaTime;
             float u = Mathf.Clamp01(_t / Dur);
-            float pop = u < 0.18f ? Mathf.Lerp(0.72f, 1.14f, u / 0.18f) : Mathf.Lerp(1.14f, 1.0f, (u - 0.18f) / 0.25f);
+            float pop = u < 0.18f ? Mathf.Lerp(0.90f, 1.12f, u / 0.18f) : Mathf.Lerp(1.12f, 1.0f, (u - 0.18f) / 0.25f);
             transform.localScale = Vector3.one * pop;
             if (_txt != null)
             {
