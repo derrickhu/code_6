@@ -226,6 +226,29 @@ namespace BlueDiver.Sim
             return sum;
         }
 
+        public bool CanAffordAnyGearUpgrade()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var k = (GearKind)i;
+                int c = GameDefs.GetGearUpgradeCost(k, GetGearLevel(k));
+                if (c > 0 && Gold >= c) return true;
+            }
+            return false;
+        }
+
+        public bool CanAffordAnyWeaponCraft()
+        {
+            SecondaryWeaponKind[] ws = { SecondaryWeaponKind.NetGun, SecondaryWeaponKind.TranqRifle, SecondaryWeaponKind.ShockHarpoon };
+            for (int i = 0; i < ws.Length; i++)
+            {
+                if (IsWeaponCrafted(ws[i])) continue;
+                int c = GameDefs.GetWeaponCraftCost(ws[i]);
+                if (c > 0 && Gold >= c) return true;
+            }
+            return false;
+        }
+
         public int CookstaRankStars()
         {
             if (CookstaLikes >= 600) return 5;

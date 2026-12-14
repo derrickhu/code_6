@@ -176,9 +176,9 @@ namespace BlueDiver.Game
                 p.IsBezier = true;
                 p.Age = -i * 0.045f; // 错峰起飞形成金币喷泉尾流
                 p.Life = 0.58f;
-                p.StartPos = fromPos + new Vector2(UnityEngine.Random.Range(-36f, 36f), UnityEngine.Random.Range(-18f, 28f));
+                p.StartPos = fromPos + new Vector2(UnityEngine.Random.Range(-28f, 28f), UnityEngine.Random.Range(-14f, 18f));
                 p.EndPos = toPos;
-                p.CtrlPos = Vector2.Lerp(p.StartPos, p.EndPos, 0.45f) + new Vector2(UnityEngine.Random.Range(-140f, 140f), UnityEngine.Random.Range(110f, 240f));
+                p.CtrlPos = new Vector2(Mathf.Min(p.StartPos.x, p.EndPos.x) - UnityEngine.Random.Range(40f, 110f), Mathf.Lerp(p.StartPos.y, p.EndPos.y, 0.35f));
                 p.StartScale = 0.85f;
                 p.EndScale = 0.55f;
                 p.BaseRot = 0f;

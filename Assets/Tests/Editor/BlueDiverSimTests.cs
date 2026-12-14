@@ -378,6 +378,73 @@ namespace BlueDiver.Tests
         }
 
         [Test]
+        public void Day1Ftue_TrueHoldTeaPour_TargetLockOn_And_SafeReturnGate_WorkCleanly()
+        {
+            // 1. 首日潜海锁定最近鱼 + 移动追踪 + 满3条开启安全返航
+            var p = new PlayerProgress();
+            var dive = new DiveSim(p, seed: 123);
+            Assert.IsTrue(dive.IsFirstDayTutorial);
+            Assert.IsFalse(dive.HasMovedEver);
+            Assert.IsFalse(dive.IsSafeReturnAvailable, "首潜 7.5m 未满 3 条鱼且不在水面/逃生舱时，应处于深水状态");
+            Assert.IsNotNull(dive.LockedTargetFish, "首潜入水附近应存在可锁定的浅海鱼");
+
+            dive.Step(0.05f, 0.8f, 0f, false);
+            Assert.IsTrue(dive.HasMovedEver);
+
+            // 捕获 3 条浅海鱼 → 立即解锁安全返航
+            int guard = 0;
+            while (dive.Bag.Count < 3 && guard < 600)
+            {
+                guard++;
+                var t = dive.FindNearestAimTarget(12f);
+                if (t == null) break;
+                float dx = t.X - dive.DiverX;
+                float dy = t.Depth - dive.DiverDepth;
+                dive.Step(0.05f, dx, dy, false);
+                if (dx * dx + dy * dy < 16f) dive.FireHarpoon(dx, dy);
+            }
+            Assert.GreaterOrEqual(dive.Bag.Count, 3, "首潜应能顺利捕获 3 条浅海鱼");
+            Assert.IsTrue(dive.IsSafeReturnAvailable, "首潜满 3 条鱼后应自动开启安全返航");
+
+            // 2. 首夜寿司屋：第1客点菜、第2客点绿茶 + 真实按住倒茶松手停倒
+            var stock = p.GetOrCreateStock("clownfish");
+            stock.Count = 6;
+            stock.TotalCaught = 6;
+            p.TutorialStep = 3;
+            var sushi = new SushiSim(p, seed: 456);
+            Assert.IsTrue(sushi.IsFirstNightTutorial);
+            sushi.StartNightRush();
+
+            int teaSeat = -1;
+            bool sawCookingProg = false;
+            for (int step = 0; step < 300 && teaSeat < 0; step++)
+            {
+                sushi.Step(0.05f);
+                for (int s = 0; s < SushiSim.SeatCount; s++)
+                {
+                    if (sushi.GetSeatCookingProgress(s) >= 0f) sawCookingProg = true;
+                    if (sushi.Seats[s].State == SeatState.WaitingTea) { teaSeat = s; break; }
+                }
+            }
+            Assert.IsTrue(sawCookingProg, "应能查询等待中菜品的切鱼进度以提供即时反馈");
+            Assert.GreaterOrEqual(teaSeat, 0, "首夜第二位食客应点绿茶以便教学按住倒茶");
+
+            // waitForHold=true：未按住前茶水保持 0%，按住后稳步升至金区 [0.72, 0.90]，松手拿完美小费！
+            Assert.IsTrue(sushi.BeginTeaPour(teaSeat, waitForHold: true));
+            Assert.IsFalse(sushi.TeaHolding);
+            for (int i = 0; i < 10; i++) sushi.Step(0.05f);
+            Assert.AreEqual(0f, sushi.TeaFill, 0.001f, "松手等待按压期间茶水不得自动溢出");
+
+            sushi.SetTeaHolding(true);
+            for (int i = 0; i < 28 && sushi.TeaFill < 0.80f; i++) sushi.Step(0.05f);
+            Assert.GreaterOrEqual(sushi.TeaFill, 0.72f);
+            Assert.LessOrEqual(sushi.TeaFill, 0.90f);
+            int tip = sushi.ReleaseTeaPour();
+            Assert.GreaterOrEqual(tip, 45, "在金色区间松手必须获得完美泡茶小费");
+            Assert.AreEqual(1, sushi.PerfectTeas);
+        }
+
+        [Test]
         public void StaticHygiene_NoTrademarkStrings_NoEmojiOrBracketAdTags_InRuntimeCode()
         {
             string scriptsDir = Path.Combine(UnityEngine.Application.dataPath, "Scripts");

@@ -33,6 +33,7 @@ namespace BlueDiver.Game
         RectTransform _diverRt;
         Image _diverImg;
         RectTransform _wakeRt;
+        RectTransform _frontWaveRt;
         readonly Sprite[] _diverSwimFrames = new Sprite[4];
         readonly List<RectTransform> _waterGlints = new List<RectTransform>();
         readonly List<Vector2> _waterGlintOrigins = new List<Vector2>();
@@ -41,6 +42,28 @@ namespace BlueDiver.Game
         Text _avatarDayTxt;
         Text _goldTxt;
         Text _likesTxt;
+
+        GameObject _phoneWingObj;
+        GameObject _gearWingObj;
+        GameObject _supplyWingObj;
+        GameObject _earlySushiWingObj;
+        GameObject _phoneRedDot;
+        GameObject _gearRedDot;
+        GameObject _commissionRedDot;
+
+        // 首日~次日步进式新手教学横幅与脉冲指引气泡（通关引导后自动隐退，保证老手主城零遮挡！）
+        GameObject _tutorialBannerObj;
+        Text _tutorialBannerTxt;
+        RectTransform _guidePointerRt;
+        Text _guidePointerTxt;
+        Vector2 _guidePointerBasePos;
+
+        // 潜海归来渔获装箱结算卡
+        GameObject _haulModal;
+        Image _haulFishImg;
+        Text _haulTitleTxt;
+        Text _haulBodyTxt;
+        Text _haulCtaTxt;
 
         Image _commissionStripBg;
         Image _commissionStripIcon;
@@ -54,7 +77,6 @@ namespace BlueDiver.Game
         Image _ctaBgImg;
         Image _ctaIconImg;
         Text _ctaLabel;
-        GameObject _earlySushiWingObj;
 
         GameObject _modalBackdrop;
         Image _modalBannerImg;
@@ -130,19 +152,26 @@ namespace BlueDiver.Game
                 _lanternGlows.Add(lg);
             }
 
-            // 4. 阿海在渔船右侧碧蓝海水中浮水踢水（严格位于水面通道 y=0.25..0.36，配细椭圆吉卜力水面涟漪）
-            var wake = UiKit.CreateImage("DiverWake", root, UiKit.SoftAuraSprite, new Color(0.88f, 0.99f, 1f, 0.38f));
+            // 4. 阿海在渔船右侧碧蓝海水中浮水踢水（严格位于水面通道 y=0.28..0.40 + 前景水波轻没下半身，与下方引导条留白清晰）
+            var wake = UiKit.CreateImage("DiverWake", root, UiKit.SoftAuraSprite, new Color(0.88f, 0.99f, 1f, 0.42f));
             wake.raycastTarget = false;
             _wakeRt = wake.rectTransform;
-            _wakeRt.SetAnchors(0.415f, 0.250f, 0.625f, 0.270f);
+            _wakeRt.SetAnchors(0.385f, 0.274f, 0.655f, 0.306f);
 
             for (int i = 0; i < 4; i++)
                 _diverSwimFrames[i] = UiKit.LoadArtSprite("Anim/diver_swim_frame" + i) ?? UiKit.LoadArtSprite("Sprites/diver_swim");
 
             _diverImg = UiKit.CreateImage("DiverHero", root, _diverSwimFrames[0]);
+            _diverImg.preserveAspect = true;
             _diverRt = _diverImg.rectTransform;
-            _diverRt.SetAnchors(0.39f, 0.255f, 0.65f, 0.365f);
+            _diverRt.SetAnchors(0.365f, 0.280f, 0.675f, 0.404f);
             _diverImg.raycastTarget = false;
+
+            // 前景半透明碧蓝波纹带：柔和压住脚蹼下沿，让阿海真正泡在蓝洞海湾水里！
+            var frontWave = UiKit.CreateImage("DiverFrontWave", root, UiKit.SoftAuraSprite, new Color(0.18f, 0.72f, 0.88f, 0.46f));
+            frontWave.raycastTarget = false;
+            _frontWaveRt = frontWave.rectTransform;
+            _frontWaveRt.SetAnchors(0.375f, 0.266f, 0.665f, 0.300f);
 
             // 独立 HUD 容器：打开弹窗时整体隐退
             var hudRt = UiKit.CreateRect("HudLayer", root);
@@ -164,19 +193,47 @@ namespace BlueDiver.Game
             var phoneWing = UiKit.CreateFramelessWingIcon("WingPhone", hudRt, "UI/Icons/icon_phone_idiver", "蓝洞手机",
                 () => OpenPhoneModal(PhoneTab.Weapons), true);
             phoneWing.GetComponent<RectTransform>().SetAnchors(0.025f, 0.675f, 0.172f, 0.782f);
+            _phoneWingObj = phoneWing.gameObject;
+            _phoneRedDot = CreateRedDotBadge(phoneWing.transform);
 
             var gearWing = UiKit.CreateFramelessWingIcon("WingGear", hudRt, "UI/Icons/icon_dock_gear", "装备工坊",
                 () => OpenPhoneModal(PhoneTab.Gear), false);
             gearWing.GetComponent<RectTransform>().SetAnchors(0.025f, 0.542f, 0.172f, 0.648f);
+            _gearWingObj = gearWing.gameObject;
+            _gearRedDot = CreateRedDotBadge(gearWing.transform);
 
             var supplyWing = UiKit.CreateFramelessWingIcon("WingSupply", hudRt, "UI/Icons/icon_dock_supply", "每日补给",
                 OpenSupplyModal, true);
             supplyWing.GetComponent<RectTransform>().SetAnchors(0.828f, 0.675f, 0.975f, 0.782f);
+            _supplyWingObj = supplyWing.gameObject;
 
             var earlySushiWing = UiKit.CreateFramelessWingIcon("WingSushi", hudRt, "UI/Icons/icon_dock_sushi", "提早开店",
                 () => _app.StartSushiNight(), true);
             earlySushiWing.GetComponent<RectTransform>().SetAnchors(0.828f, 0.542f, 0.975f, 0.648f);
             _earlySushiWingObj = earlySushiWing.gameObject;
+
+            // === 新手核心循环步进提示横幅 + 脉冲指引箭标（完成前3步引导后自动隐藏！）===
+            var tutBar = UiKit.CreateSkinPanel("TutorialGuideBanner", hudRt, "UI/ui_pill_nautical", Color.white, true);
+            tutBar.raycastTarget = false;
+            tutBar.rectTransform.SetAnchors(0.055f, 0.808f, 0.945f, 0.870f);
+            _tutorialBannerTxt = UiKit.CreateText("TutTxt", tutBar.transform,
+                "玩法：白天潜海捕鱼 → 晚上开寿司店赚钱 → 升级装备下潜深海！",
+                UiKit.FontMin, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
+            _tutorialBannerTxt.rectTransform.SetAnchors(0.04f, 0.06f, 0.96f, 0.94f);
+            _tutorialBannerObj = tutBar.gameObject;
+            _tutorialBannerObj.SetActive(false);
+
+            var ptrBg = UiKit.CreateSkinPanel("GuidePointer", hudRt, "UI/Studio/Pills/pill_gold", Color.white, true);
+            ptrBg.raycastTarget = false;
+            _guidePointerRt = ptrBg.rectTransform;
+            _guidePointerRt.anchorMin = new Vector2(0.5f, 0.244f);
+            _guidePointerRt.anchorMax = new Vector2(0.5f, 0.244f);
+            _guidePointerRt.sizeDelta = new Vector2(640f, 68f);
+            _guidePointerBasePos = Vector2.zero;
+            _guidePointerTxt = UiKit.CreateText("PtrTxt", ptrBg.transform, "点下方【纵身潜海】开始第一次捕鱼！▼",
+                26, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline);
+            _guidePointerTxt.rectTransform.SetAnchors(0.04f, 0.08f, 0.96f, 0.92f);
+            _guidePointerRt.gameObject.SetActive(false);
 
             // === 可点跳过的渔船轻剧情对白气泡（仅首日首见弹出，点一下立刻收起）===
             BuildDialogueBar(hudRt);
@@ -188,6 +245,7 @@ namespace BlueDiver.Game
             stripBtn.targetGraphic = _commissionStripBg;
             _commissionStripBg.gameObject.AddComponent<PressBounceFx>();
             stripBtn.onClick.AddListener(OnCommissionStripClicked);
+            _commissionRedDot = CreateRedDotBadge(_commissionStripBg.transform, 0.94f, 0.72f, 1.00f, 1.18f);
 
             _commissionStripIcon = UiKit.CreateImage("StripIc", _commissionStripBg.transform, UiKit.LoadArtSprite("UI/Icons/icon_crate_fish"));
             _commissionStripIcon.raycastTarget = false;
@@ -212,6 +270,60 @@ namespace BlueDiver.Game
             _ctaLabel.rectTransform.SetAnchors(0.24f, 0.12f, 0.88f, 0.92f);
 
             BuildModalShell(root);
+            BuildHaulSummaryModal(root);
+        }
+
+        static GameObject CreateRedDotBadge(Transform parent, float x0 = 0.70f, float y0 = 0.76f, float x1 = 0.96f, float y1 = 0.98f)
+        {
+            var dot = UiKit.CreateImage("RedDot", parent, UiKit.CircleSprite, new Color(0.96f, 0.22f, 0.18f, 1f));
+            dot.raycastTarget = false;
+            dot.rectTransform.SetAnchors(x0, y0, x1, y1);
+            var inner = UiKit.CreateImage("Hi", dot.transform, UiKit.CircleSprite, new Color(1f, 0.88f, 0.80f, 0.75f));
+            inner.raycastTarget = false;
+            inner.rectTransform.SetAnchors(0.24f, 0.52f, 0.52f, 0.80f);
+            dot.gameObject.SetActive(false);
+            return dot.gameObject;
+        }
+
+        void BuildHaulSummaryModal(Transform root)
+        {
+            var bg = UiKit.CreatePanel("HaulSummaryModal", root, new Color(0.03f, 0.08f, 0.15f, 0.78f), false);
+            UiKit.Stretch(bg.rectTransform);
+            _haulModal = bg.gameObject;
+
+            var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
+            card.rectTransform.SetAnchors(0.06f, 0.21f, 0.94f, 0.79f);
+            UiKit.CreateRibbonHeader(card.transform, "本 趟 渔 获 装 箱 结 算", "UI/ui_banner_warm");
+
+            var showcase = UiKit.CreateSkinPanel("FishWell", card.transform, "UI/ui_card_gold", Color.white, true);
+            showcase.rectTransform.SetAnchors(0.06f, 0.54f, 0.94f, 0.88f);
+            _haulFishImg = UiKit.CreateImage("HiFish", showcase.transform, UiKit.LoadArtSprite("Sprites/fish_clown"));
+            _haulFishImg.raycastTarget = false;
+            _haulFishImg.rectTransform.SetAnchors(0.04f, 0.10f, 0.34f, 0.90f);
+            _haulTitleTxt = UiKit.CreateText("HiTitle", showcase.transform, "头号鲜鱼：小丑鱼 ★★★", 30, UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
+            _haulTitleTxt.rectTransform.SetAnchors(0.36f, 0.50f, 0.96f, 0.90f);
+            UiKit.CreateText("HiSub", showcase.transform, "已全部送入冰仓，今晚可切片做高价寿司！", UiKit.FontMin, UiKit.InkCaramel, TextAnchor.MiddleLeft, false, false)
+                .rectTransform.SetAnchors(0.36f, 0.10f, 0.96f, 0.50f);
+
+            var bodyWell = UiKit.CreateSkinPanel("BodyWell", card.transform, "UI/ui_card_cream", Color.white, true);
+            bodyWell.rectTransform.SetAnchors(0.06f, 0.24f, 0.94f, 0.51f);
+            _haulBodyTxt = UiKit.CreateText("Body", bodyWell.transform, "", 28, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
+            UiKit.Stretch(_haulBodyTxt.rectTransform, 18f, 12f, 18f, 12f);
+
+            var okBtn = UiKit.CreateSkinButton("HaulCta", card.transform, "UI/ui_btn_amber", "立即去开寿司店卖鱼！", Color.white, 34, () =>
+            {
+                _haulModal.SetActive(false);
+                if (_hudLayer != null) _hudLayer.SetActive(true);
+                _app.ClearPendingHaulSummary();
+                if (_app.Progress.Phase == DayPhase.Evening && _app.Progress.TutorialStep == 2)
+                    _app.StartSushiNight();
+                else
+                    Refresh();
+            }, "UI/Icons/icon_dock_sushi", true, true, UiKit.WarmOutline);
+            okBtn.GetComponent<RectTransform>().SetAnchors(0.08f, 0.06f, 0.92f, 0.20f);
+            _haulCtaTxt = okBtn.GetComponentInChildren<Text>();
+
+            _haulModal.SetActive(false);
         }
 
         void BuildAvatarHub(Transform root)
@@ -382,6 +494,16 @@ namespace BlueDiver.Game
                     float ws = 0.88f + 0.18f * Mathf.Sin(t * 4.0f);
                     _wakeRt.localScale = new Vector3(ws, ws * 0.85f, 1f);
                 }
+                if (_frontWaveRt != null)
+                {
+                    _frontWaveRt.anchoredPosition = new Vector2(dx * 0.65f + Mathf.Sin(t * 2.8f) * 14f, dy * 0.25f);
+                }
+            }
+
+            if (_guidePointerRt != null && _guidePointerRt.gameObject.activeSelf)
+            {
+                float bounce = Mathf.Abs(Mathf.Sin(t * 4.5f)) * 16f;
+                _guidePointerRt.anchoredPosition = _guidePointerBasePos + new Vector2(0f, bounce);
             }
 
             if (_ctaRt != null)
@@ -431,22 +553,57 @@ namespace BlueDiver.Game
                 _commissionStripTxt.text = $"{GameDefs.GetPartyName(p.Day)} · 鱼仓 {p.TotalFishInFridge()}份 · 调味 {p.SeasoningStock}瓶";
             }
 
-            // 首日首次进港轻剧情气泡（点一次即收起，QA 场景下 DialogueSeenMask 已置位不遮挡画面）
-            if (p.Day == 1 && p.Phase == DayPhase.Morning && (p.DialogueSeenMask & 1) == 0)
+            // 红点通知系统（可升级装备 / 可锻造副武 / 可领委托赏金）
+            if (_gearRedDot != null) _gearRedDot.SetActive(p.CanAffordAnyGearUpgrade());
+            if (_phoneRedDot != null) _phoneRedDot.SetActive(p.CanAffordAnyWeaponCraft());
+            if (_commissionRedDot != null) _commissionRedDot.SetActive(p.CanClaimCommission());
+
+            // 步进式核心循环新手引导（第 1 天上午→潜海→第 1 天夜晚开店→第 2 天升级装备，完成后自动隐退保持零干扰）
+            bool showFtue = !p.TutorialCompleted;
+            bool lockWingsForFirstDive = showFtue && p.TutorialStep <= 1 && p.Day == 1;
+            bool lockWingsForFirstNight = showFtue && p.TutorialStep == 2 && p.Phase == DayPhase.Evening;
+            if (_phoneWingObj != null) _phoneWingObj.SetActive(!lockWingsForFirstDive && !lockWingsForFirstNight);
+            if (_gearWingObj != null) _gearWingObj.SetActive(!lockWingsForFirstDive && !lockWingsForFirstNight);
+            if (_supplyWingObj != null) _supplyWingObj.SetActive(!lockWingsForFirstDive && !lockWingsForFirstNight);
+
+            // 未完成教学时收起旧电台长对白，改用高清晰无遮挡顶部步进指引条+脉冲箭标
+            _dialogueBarObj.SetActive(false);
+            if (showFtue && _tutorialBannerObj != null && _guidePointerRt != null)
             {
-                _dialogueSpeakerTxt.text = "老船长电台（点击收起）";
-                _dialogueBodyTxt.text = "阿海！蓝洞鱼群与海底调味料已刷新，按住鱼叉自由瞄准，晚上赤木等你开张！";
-                _dialogueBarObj.SetActive(true);
-            }
-            else if (p.Day == 1 && p.Phase == DayPhase.Evening && (p.DialogueSeenMask & 2) == 0)
-            {
-                _dialogueSpeakerTxt.text = "赤木大厨电台（点击收起）";
-                _dialogueBodyTxt.text = "食客快进门了！点下方【今晚开张】，排好今日刺身菜单，咱们一起冲刺好评！";
-                _dialogueBarObj.SetActive(true);
+                _tutorialBannerObj.SetActive(true);
+                _guidePointerRt.gameObject.SetActive(true);
+                if (p.TutorialStep <= 1)
+                {
+                    _tutorialBannerTxt.text = "玩法：①白天潜海抓鱼 → ②晚上开寿司店卖鱼 → ③升级深潜抓大鲨";
+                    _guidePointerRt.anchorMin = new Vector2(0.50f, 0.242f);
+                    _guidePointerRt.anchorMax = new Vector2(0.50f, 0.242f);
+                    _guidePointerRt.sizeDelta = new Vector2(640f, 68f);
+                    _guidePointerBasePos = Vector2.zero;
+                    _guidePointerTxt.text = "点下方【纵身潜海】开始第一次捕鱼！▼";
+                }
+                else if (p.TutorialStep == 2 || p.Phase == DayPhase.Evening)
+                {
+                    _tutorialBannerTxt.text = "第 2 步：鲜鱼已入冰仓！现在开寿司店，把刚抓的鱼卖给食客赚金！";
+                    _guidePointerRt.anchorMin = new Vector2(0.50f, 0.242f);
+                    _guidePointerRt.anchorMax = new Vector2(0.50f, 0.242f);
+                    _guidePointerRt.sizeDelta = new Vector2(640f, 68f);
+                    _guidePointerBasePos = Vector2.zero;
+                    _guidePointerTxt.text = "鲜鱼已入仓！点下方【今晚开张】卖寿司！▼";
+                }
+                else
+                {
+                    _tutorialBannerTxt.text = "第 3 步：赚到第一桶金！点左侧【装备工坊】升级，解锁 85m 金枪鱼！";
+                    _guidePointerRt.anchorMin = new Vector2(0.52f, 0.596f);
+                    _guidePointerRt.anchorMax = new Vector2(0.52f, 0.596f);
+                    _guidePointerRt.sizeDelta = new Vector2(560f, 68f);
+                    _guidePointerBasePos = Vector2.zero;
+                    _guidePointerTxt.text = "◀ 点左侧【装备工坊】升级潜水装备！";
+                }
             }
             else
             {
-                _dialogueBarObj.SetActive(false);
+                if (_tutorialBannerObj != null) _tutorialBannerObj.SetActive(false);
+                if (_guidePointerRt != null) _guidePointerRt.gameObject.SetActive(false);
             }
 
             if (p.Phase == DayPhase.Morning)
@@ -455,7 +612,8 @@ namespace BlueDiver.Game
                 _ctaBgImg.sprite = UiKit.LoadArtSprite("UI/ui_btn_ocean");
                 _ctaIconImg.sprite = UiKit.LoadArtSprite("UI/Icons/icon_harpoon_gold");
                 _ctaLabel.text = "纵 身 潜 海";
-                _earlySushiWingObj.SetActive(true);
+                // 仅冰箱真有鱼且已完成首日引导时才允许“提早开店”，避免空鱼仓误点跳海！
+                _earlySushiWingObj.SetActive(!lockWingsForFirstDive && p.TotalFishInFridge() > 0 && p.TutorialStep >= 4);
             }
             else if (p.Phase == DayPhase.Afternoon)
             {
@@ -463,7 +621,7 @@ namespace BlueDiver.Game
                 _ctaBgImg.sprite = UiKit.LoadArtSprite("UI/ui_btn_ocean");
                 _ctaIconImg.sprite = UiKit.LoadArtSprite("UI/Icons/icon_harpoon_gold");
                 _ctaLabel.text = "午 后 再 潜";
-                _earlySushiWingObj.SetActive(true);
+                _earlySushiWingObj.SetActive(p.TotalFishInFridge() > 0);
             }
             else
             {
@@ -473,6 +631,32 @@ namespace BlueDiver.Game
                 _ctaLabel.text = "今 晚 开 张";
                 _earlySushiWingObj.SetActive(false);
             }
+
+            // 若刚完成潜海返航，立刻弹出渔获装箱结算卡，让玩家直观看到“捕鱼 → 刺身份数 → 今晚估价”！
+            var haul = _app.LastDiveHaul;
+            if (haul != null && haul.PendingDisplay && _haulModal != null && !_modalBackdrop.activeSelf)
+            {
+                ShowHaulSummaryModal(haul);
+            }
+        }
+
+        void ShowHaulSummaryModal(DiveHaulSummary haul)
+        {
+            var def = GameDefs.FindFish(haul.HighlightFishId);
+            _haulFishImg.sprite = UiKit.LoadArtSprite("Sprites/" + def.SpriteName);
+            string stars = haul.HighlightStars > 0 ? (" " + new string('★', Math.Min(3, haul.HighlightStars))) : "";
+            _haulTitleTxt.text = $"头号战利品：{haul.HighlightFishName}{stars}";
+            string extra = "";
+            if (haul.Seasonings > 0) extra += $"  ·  调味料 +{haul.Seasonings}瓶";
+            if (haul.PearlGold > 0) extra += $"  ·  珍珠 +{haul.PearlGold}金";
+            string note = haul.WasEmergencyRetreat ? "\n（紧急上浮：仅带回最贵 1 条鲜鱼）" : "";
+            _haulBodyTxt.text =
+                $"本趟捕捞：{haul.CaughtCount} 条鲜鱼  →  切出 {haul.TotalPortions} 份刺身{extra}\n" +
+                $"<color=#C96A08>今晚开店预计营收：约 {haul.EstimatedGold:N0} 金币！</color>{note}";
+            if (_haulCtaTxt != null)
+                _haulCtaTxt.text = _app.Progress.Phase == DayPhase.Evening ? "去开寿司店卖鱼赚钱！" : "收进鱼仓，继续出海！";
+            if (_hudLayer != null) _hudLayer.SetActive(false);
+            _haulModal.SetActive(true);
         }
 
         void OnCommissionStripClicked()
@@ -501,6 +685,7 @@ namespace BlueDiver.Game
 
         void ClearModal(string title, string bannerPath, bool showPhoneTabs = false)
         {
+            if (_haulModal != null) _haulModal.SetActive(false);
             for (int i = 0; i < _modalItems.Count; i++)
                 if (_modalItems[i] != null) Destroy(_modalItems[i]);
             _modalItems.Clear();
@@ -517,6 +702,7 @@ namespace BlueDiver.Game
         void CloseModal()
         {
             _modalBackdrop.SetActive(false);
+            if (_haulModal != null) _haulModal.SetActive(false);
             if (_hudLayer != null) _hudLayer.SetActive(true);
             PlatformService.SetNativeAuthOverlayVisible(true);
         }
@@ -565,7 +751,7 @@ namespace BlueDiver.Game
                 UiKit.FontMin, UiKit.InkCaramel, TextAnchor.MiddleLeft, false, false).rectTransform.SetAnchors(0.20f, 0.12f, 0.96f, 0.50f);
 
             SecondaryWeaponKind[] weapons = { SecondaryWeaponKind.NetGun, SecondaryWeaponKind.TranqRifle, SecondaryWeaponKind.ShockHarpoon };
-            string[] wIcons = { "Sprites/prop_weapon_crate", "Sprites/harpoon_spearhead", "UI/Icons/icon_harpoon_gold" };
+            string[] wIcons = { "UI/Icons/icon_gun_net", "UI/Icons/icon_gun_tranq", "UI/Icons/icon_harpoon_gold" };
 
             for (int i = 0; i < weapons.Length; i++)
             {
@@ -660,7 +846,7 @@ namespace BlueDiver.Game
                     p.SetGearLevel(k, lv + 1);
                     if (!p.TutorialCompleted)
                     {
-                        p.TutorialStep = 4;
+                        p.TutorialStep = 5;
                         p.TutorialCompleted = true;
                     }
                     AudioManager.Instance?.Play("sfx_upgrade_levelup", 0.92f);

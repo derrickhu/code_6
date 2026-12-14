@@ -114,6 +114,16 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
+                Id = "01b_boat_hub_day1_ftue",
+                Label = "首日新档主城引导（聚焦核心三步玩法+脉冲箭头直指纵身潜海）",
+                IsGameplayStage = true,
+                StageViewportBox = new NormalizedRect { x = 0.04f, y = 0.44f, w = 0.92f, h = 0.36f },
+                SettleFrames = 6,
+                ExtraWaitSec = 0.15f,
+                EnterRoutine = EnterBoatHubDay1Ftue,
+            },
+            new AuditScenario
+            {
                 Id = "02_idiver_phone",
                 Label = "蓝洞手机·武器锻造工坊（永久副武器+调味料+四合一标签）",
                 SettleFrames = 6,
@@ -160,12 +170,21 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "07_diving_ocean",
-                Label = "白天深海蓝洞潜猎实机（英雄潜水员+青金准星+毛玻璃战斗圆轮+海草礁石）",
+                Label = "白天深海蓝洞潜猎实机（英雄潜水员+锁鱼准星+毛玻璃战斗圆轮+海草礁石）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
                 SettleFrames = 10,
                 ExtraWaitSec = 0.25f,
                 EnterRoutine = EnterDivingOcean,
+            },
+            new AuditScenario
+            {
+                Id = "07b_diving_day1_ftue",
+                Label = "首日潜海交互教学（左手滑屏幽灵摇杆+捕鱼0/3目标+智能锁鱼）",
+                IsGameplayStage = true,
+                SettleFrames = 8,
+                ExtraWaitSec = 0.18f,
+                EnterRoutine = EnterDivingDay1Ftue,
             },
             new AuditScenario
             {
@@ -212,8 +231,41 @@ namespace BlueDiver.TestHarness
         {
             App.HideLoadingForAudit();
             SeedShowcaseProgress();
+            App.ClearPendingHaulSummary();
             App.ShowBoatHub();
             App.BoatHub.CloseModalForQa();
+            yield return null;
+        }
+
+        IEnumerator EnterBoatHubDay1Ftue()
+        {
+            App.HideLoadingForAudit();
+            App.ClearPendingHaulSummary();
+            var p = App.Progress;
+            p.Day = 1;
+            p.Phase = DayPhase.Morning;
+            p.Gold = 120;
+            p.CookstaLikes = 18;
+            p.CommissionIndex = 0;
+            p.CommissionProgress = 0;
+            p.TutorialCompleted = false;
+            p.TutorialStep = 0;
+            p.Stocks.Clear();
+            App.ShowBoatHub();
+            App.BoatHub.CloseModalForQa();
+            yield return null;
+        }
+
+        IEnumerator EnterDivingDay1Ftue()
+        {
+            App.HideLoadingForAudit();
+            var p = App.Progress;
+            p.Day = 1;
+            p.Phase = DayPhase.Morning;
+            p.TutorialCompleted = false;
+            p.TutorialStep = 0;
+            p.Stocks.Clear();
+            App.StartDiveSession();
             yield return null;
         }
 

@@ -16,6 +16,20 @@ namespace BlueDiver.Game
         SushiBar = 3,
     }
 
+    public sealed class DiveHaulSummary
+    {
+        public int CaughtCount;
+        public int TotalPortions;
+        public int EstimatedGold;
+        public int Seasonings;
+        public int PearlGold;
+        public string HighlightFishId;
+        public string HighlightFishName;
+        public int HighlightStars;
+        public bool WasEmergencyRetreat;
+        public bool PendingDisplay;
+    }
+
     /// <summary>
     /// 《蓝洞食堂》（code_6）顶级深海潜猎×海鲜寿司屋纯 IAA 总控：
     /// 工作室 v2.0 统一合规启动封面 → 渔船甲板旗舰主城 ⇄ 白天蓝洞深海潜猎 ⇄ 夜晚海鲜寿司屋冲刺经营。
@@ -26,6 +40,7 @@ namespace BlueDiver.Game
 
         public PlayerProgress Progress { get; private set; }
         public AppScreen CurrentScreen { get; private set; } = AppScreen.Loading;
+        public DiveHaulSummary LastDiveHaul { get; private set; }
         public BoatHubView BoatHub => _boatHub;
         public DivingView DivingView => _divingView;
         public SushiBarView SushiView => _sushiView;
@@ -304,6 +319,7 @@ namespace BlueDiver.Game
 
         public void StartDiveSession()
         {
+            if (Progress.TutorialStep == 0) Progress.TutorialStep = 1;
             CurrentScreen = AppScreen.Diving;
             _boatHub.SetVisible(false);
             _sushiView.SetVisible(false);
@@ -322,8 +338,10 @@ namespace BlueDiver.Game
         {
             var caught = sim.CollectAllSafeFish();
             int totalPortions = 0;
+            int estGold = 0;
             bool caughtTuna = false;
             bool caughtBoss = false;
+            CaughtItem highlight = null;
             for (int i = 0; i < caught.Count; i++)
             {
                 var item = caught[i];
@@ -332,7 +350,9 @@ namespace BlueDiver.Game
                 st.Count += portions;
                 st.TotalCaught++;
                 totalPortions += portions;
+                estGold += item.EstPrice * portions;
                 if (item.Stars > st.BestStars) st.BestStars = item.Stars;
+                if (highlight == null || item.EstPrice > highlight.EstPrice) highlight = item;
                 if (item.FishId == "tuna") caughtTuna = true;
                 if (item.FishId == "boss_shark") caughtBoss = true;
             }
@@ -346,25 +366,52 @@ namespace BlueDiver.Game
             if (caughtTuna) Progress.AdvanceCommission(3, 1);
             if (caughtBoss) Progress.AdvanceCommission(4, 1);
 
-            if (Progress.TutorialStep == 0 && caught.Count >= 1)
-                Progress.TutorialStep = 1;
+            bool firstDayFastTrackToNight = Progress.Day == 1 && !Progress.TutorialCompleted && Progress.TutorialStep <= 1 && caught.Count >= 1;
+            if (firstDayFastTrackToNight)
+            {
+                Progress.TutorialStep = 2;
+                Progress.Phase = DayPhase.Evening;
+            }
+            else
+            {
+                if (Progress.Phase == DayPhase.Morning) Progress.Phase = DayPhase.Afternoon;
+                else Progress.Phase = DayPhase.Evening;
+            }
 
-            if (Progress.Phase == DayPhase.Morning) Progress.Phase = DayPhase.Afternoon;
-            else Progress.Phase = DayPhase.Evening;
+            var hiDef = highlight != null ? GameDefs.FindFish(highlight.FishId) : GameDefs.FishCatalog[0];
+            LastDiveHaul = new DiveHaulSummary
+            {
+                CaughtCount = caught.Count,
+                TotalPortions = totalPortions,
+                EstimatedGold = estGold,
+                Seasonings = sim.SeasoningsCollected,
+                PearlGold = sim.BonusPearlGold,
+                HighlightFishId = hiDef.Id,
+                HighlightFishName = hiDef.Name,
+                HighlightStars = highlight != null ? highlight.Stars : 0,
+                WasEmergencyRetreat = sim.Outcome == DiveOutcome.RescuedKeepOne,
+                PendingDisplay = caught.Count > 0 || sim.BonusPearlGold > 0 || sim.SeasoningsCollected > 0,
+            };
 
             Save();
             ShowBoatHub();
             string spiceTxt = sim.SeasoningsCollected > 0 ? $" + {sim.SeasoningsCollected}箱调味料" : "";
-            UiKit.SpawnFloatingToast($"安全返航！入库 {caught.Count} 条鲜鱼（{totalPortions}份刺身{spiceTxt}）！", new Vector2(0f, 180f), new Color(1f, 0.94f, 0.48f), 34);
+            UiKit.SpawnFloatingToast($"返航入库！{caught.Count} 条鲜鱼（{totalPortions}份刺身{spiceTxt}）！", new Vector2(0f, 180f), new Color(1f, 0.94f, 0.48f), 34);
+        }
+
+        public void ClearPendingHaulSummary()
+        {
+            if (LastDiveHaul != null) LastDiveHaul.PendingDisplay = false;
         }
 
         public void StartSushiNight()
         {
+            ClearPendingHaulSummary();
             CurrentScreen = AppScreen.SushiBar;
             _boatHub.SetVisible(false);
             _divingView.SetVisible(false);
             _sushiView.SetVisible(true);
-            if (Progress.TutorialStep == 1) Progress.TutorialStep = 2;
+            if (Progress.TutorialStep == 2) Progress.TutorialStep = 3;
             _sushiView.BeginNight(Progress);
             AudioManager.Instance?.PlayBgm("bgm_sushi_night");
             PlatformService.TrackEvent("sushi_night_start", new System.Collections.Generic.Dictionary<string, object>
@@ -378,7 +425,7 @@ namespace BlueDiver.Game
         {
             Progress.Day++;
             Progress.Phase = DayPhase.Morning;
-            if (Progress.TutorialStep < 3) Progress.TutorialStep = 3;
+            if (!Progress.TutorialCompleted && Progress.TutorialStep <= 3) Progress.TutorialStep = 4;
             Save();
             ShowBoatHub();
             UiKit.SpawnFloatingToast($"第 {Progress.Day} 天开启！蓝洞鱼群与武器箱已刷新", new Vector2(0f, 180f), new Color(0.72f, 0.98f, 1f), 34);

@@ -154,6 +154,11 @@ namespace BlueDiver.Sim
         public bool Overweight => CargoKg > MaxCargoKg;
         public bool NearFullCargo => CargoKg >= MaxCargoKg * 0.90f;
         public bool NearSurface => DiverDepth <= 3.1f && (DiveElapsed > 2.5f || Bag.Count > 0);
+        public bool IsFirstDayTutorial { get; private set; }
+        public bool IsSafeReturnAvailable => NearSurface || NearEscapePod != null || (IsFirstDayTutorial && Bag.Count >= 3);
+        public bool HasMovedEver { get; private set; }
+        public bool HasFiredHarpoonEver { get; private set; }
+        public FishEntity LockedTargetFish { get; private set; }
         public OceanProp NearEscapePod { get; private set; }
 
         public float InvulnTimer { get; private set; }
@@ -214,6 +219,7 @@ namespace BlueDiver.Sim
             _baseKnifeDmg = GameDefs.GetKnifeDamage(progress.HarpoonLevel);
             DiverX = 0f;
             DiverDepth = 7.5f;
+            IsFirstDayTutorial = progress.Day == 1 && !progress.TutorialCompleted && progress.TutorialStep <= 1;
             // 若已在 iDiver 手机武器工坊锻造装备了副武器，入水直接满弹携行！
             if (progress.EquippedLoadoutWeapon != SecondaryWeaponKind.None && progress.IsWeaponCrafted(progress.EquippedLoadoutWeapon))
             {
@@ -221,6 +227,9 @@ namespace BlueDiver.Sim
                 WeaponAmmo = GameDefs.GetSecondaryWeaponMaxAmmo(EquippedWeapon);
             }
             SpawnWorld(progress.Day);
+            LockedTargetFish = FindNearestAimTarget(6.6f);
+            if (LockedTargetFish != null)
+                SetAimDirection(LockedTargetFish.X - DiverX, LockedTargetFish.Depth - DiverDepth);
         }
 
         void SpawnWorld(int day)
@@ -263,7 +272,11 @@ namespace BlueDiver.Sim
             Updrafts.Add(new UpdraftZone { Id = _nextEntityId++, X = -0.8f, DepthTop = 66f, DepthBottom = 86f, HalfW = 1.25f });
             Updrafts.Add(new UpdraftZone { Id = _nextEntityId++, X = 0.6f, DepthTop = 108f, DepthBottom = 130f, HalfW = 1.30f });
 
-            // 3. 蓝洞三层鱼群生态
+            // 3. 蓝洞三层鱼群生态（首日新档在出生点附近额外刷出一小群温顺小丑鱼，入水 1 秒即见猎物）
+            if (IsFirstDayTutorial)
+            {
+                SpawnFish("clownfish", 2, 6.2f, 10.0f);
+            }
             SpawnFish("clownfish", 3, 5.2f, 12.5f);
             SpawnFish("snapper", 2, 6.2f, 13.8f);
             SpawnFish("clownfish", 4, 14f, 34f);
@@ -290,15 +303,15 @@ namespace BlueDiver.Sim
                 });
             }
 
-            // 5. 发光沉船词条金箱（肉鸽 3 选 1）
-            float[] chestDepths = { 14.5f, 68f, 112f };
+            // 5. 发光沉船词条金箱（肉鸽 3 选 1；首个移至 28m 左侧礁台，避开出生区右下角按键遮挡与首潜前 3 条鱼教学）
+            float[] chestDepths = { 28.0f, 68f, 112f };
             for (int i = 0; i < chestDepths.Length; i++)
             {
                 Props.Add(new OceanProp
                 {
                     InstanceId = _nextEntityId++,
                     Kind = OceanPropKind.PerkChest,
-                    X = (i == 0 ? 2.4f : (i == 1 ? -1.4f : 1.9f)),
+                    X = (i == 0 ? -2.6f : (i == 1 ? -1.4f : 1.9f)),
                     Depth = chestDepths[i],
                 });
             }
@@ -528,6 +541,7 @@ namespace BlueDiver.Sim
             }
 
             HarpoonCooldown = 0.24f;
+            HasFiredHarpoonEver = true;
             return true;
         }
 
@@ -667,6 +681,7 @@ namespace BlueDiver.Sim
             // 1. 游动、冲刺、洋流浮力与实体珊瑚礁石滑动碰撞
             float moveMag = (float)Math.Sqrt(moveX * moveX + moveY * moveY);
             if (moveMag > 1f) { moveX /= moveMag; moveY /= moveMag; }
+            if (moveMag > 0.15f) HasMovedEver = true;
 
             IsDashing = dashHeld && moveMag > 0.15f && DashStamina > 0.06f && !IsAiming;
             if (IsDashing)
@@ -768,6 +783,11 @@ namespace BlueDiver.Sim
 
             // 6. 互动海底道具（氧贝 / 词条金箱 / 战术武器箱 / 紧急逃生舱接近检测）
             UpdateProps();
+
+            // 7. 实时刷新智能锁鱼目标（供潜海画面渲染脉冲锁定准星环，并与非手动瞄准射线完全对齐！）
+            LockedTargetFish = FindNearestAimTarget(6.6f);
+            if (!IsAiming && !MainBolt.Active && StrugglingFishId < 0 && LockedTargetFish != null)
+                SetAimDirection(LockedTargetFish.X - DiverX, LockedTargetFish.Depth - DiverDepth);
         }
 
         void UpdateBolt(HarpoonBolt b, float dt)

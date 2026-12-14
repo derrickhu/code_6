@@ -88,8 +88,12 @@ namespace BlueDiver.Sim
         public bool ChefHaltedNoWasabi => RushStarted && !RushFinished && Wasabi <= 0.5f;
         public bool IsGrindingWasabi { get; private set; }
         public bool TeaPouring { get; private set; }
+        public bool TeaHolding { get; private set; }
         public int TeaSeatIndex { get; private set; } = -1;
         public float TeaFill { get; private set; } // 0..1, perfect zone [0.72, 0.90]
+        public bool IsFirstNightTutorial { get; private set; }
+        float _ftueGraceElapsed;
+        int _ftueGuestsSpawned;
 
         // 实体跑堂位置、朝向、奔跑耐力与动作状态机
         public float ServerX { get; private set; } = 0.80f;
@@ -138,6 +142,7 @@ namespace BlueDiver.Sim
             _rng = new Random(seed);
             AutoHelpers = Math.Max(0, progress.PermanentServers);
             PartyFishId = GameDefs.GetPartyFeaturedFishId(progress.Day);
+            IsFirstNightTutorial = progress.Day == 1 && !progress.TutorialCompleted && progress.TutorialStep <= 3;
             for (int i = 0; i < SeatCount; i++)
                 Seats[i] = new BarSeat { SeatIndex = i, CooldownBeforeNext = 0.7f + i * 1.15f };
             BuildAutoMenu();
@@ -250,8 +255,10 @@ namespace BlueDiver.Sim
             // 自动启用白天打捞的海底调味料（最多3瓶，每瓶提升今晚菜品售价+12%）
             SeasoningsUsedTonight = Math.Min(3, Math.Max(0, _progress.SeasoningStock));
             _progress.SeasoningStock = Math.Max(0, _progress.SeasoningStock - SeasoningsUsedTonight);
+            _ftueGraceElapsed = 0f;
+            _ftueGuestsSpawned = 0;
             for (int i = 0; i < SeatCount; i++)
-                Seats[i].CooldownBeforeNext = 0.55f + i * 1.35f;
+                Seats[i].CooldownBeforeNext = IsFirstNightTutorial ? (0.40f + i * 2.40f) : (0.55f + i * 1.35f);
         }
 
         public void SetManualMove(float dirX, bool sprint)
@@ -279,11 +286,12 @@ namespace BlueDiver.Sim
             }
         }
 
-        public bool BeginTeaPour(int seatIndex)
+        public bool BeginTeaPour(int seatIndex, bool waitForHold = false)
         {
             if (!RushStarted || RushFinished || seatIndex < 0 || seatIndex >= SeatCount) return false;
             if (Seats[seatIndex].State != SeatState.WaitingTea) return false;
             TeaPouring = true;
+            TeaHolding = !waitForHold;
             TeaSeatIndex = seatIndex;
             TeaFill = 0f;
             ServerTargetX = SeatNormX(seatIndex);
@@ -292,12 +300,32 @@ namespace BlueDiver.Sim
             return true;
         }
 
+        public void SetTeaHolding(bool holding)
+        {
+            if (!TeaPouring) return;
+            TeaHolding = holding;
+        }
+
+        public float GetSeatCookingProgress(int seatIndex)
+        {
+            if (seatIndex < 0 || seatIndex >= SeatCount) return -1f;
+            var st = Seats[seatIndex];
+            if (st.State != SeatState.WaitingDish) return -1f;
+            for (int i = 0; i < KitchenQueue.Count; i++)
+            {
+                if (KitchenQueue[i].FishId == st.OrderedFishId && !KitchenQueue[i].Ready)
+                    return KitchenQueue[i].Progress;
+            }
+            return -1f;
+        }
+
         public int ReleaseTeaPour()
         {
             if (!TeaPouring) return 0;
             int sIdx = TeaSeatIndex;
             float fill = TeaFill;
             TeaPouring = false;
+            TeaHolding = false;
             TeaSeatIndex = -1;
             TeaFill = 0f;
             CurrentTask = ServerTaskKind.Idle;
@@ -482,11 +510,20 @@ namespace BlueDiver.Sim
             if (!RushStarted || RushFinished) return;
             dt = Math.Min(0.05f, Math.Max(0f, dt));
 
-            TimeRemaining = Math.Max(0f, TimeRemaining - dt);
-            if (TimeRemaining <= 0f)
+            // 首夜第一道寿司上桌前给予最长 8 秒宽容教学窗口，新玩家绝不手忙脚乱
+            bool inFtueGrace = IsFirstNightTutorial && DishesServed == 0 && _ftueGraceElapsed < 8.0f;
+            if (inFtueGrace)
             {
-                FinishRush();
-                return;
+                _ftueGraceElapsed += dt;
+            }
+            else
+            {
+                TimeRemaining = Math.Max(0f, TimeRemaining - dt);
+                if (TimeRemaining <= 0f)
+                {
+                    FinishRush();
+                    return;
+                }
             }
 
             if (TiredLockTimer > 0f) TiredLockTimer = Math.Max(0f, TiredLockTimer - dt);
@@ -501,10 +538,10 @@ namespace BlueDiver.Sim
                 if (Wasabi > 30f) _wasabiAlertSent = false;
             }
 
-            // 3. 倒茶进水条
-            if (TeaPouring)
+            // 3. 倒茶进水条（支持真实按住倒茶、松手停倒）
+            if (TeaPouring && TeaHolding)
             {
-                TeaFill += dt * 0.62f;
+                TeaFill += dt * 0.58f;
                 if (TeaFill >= 1.0f) ReleaseTeaPour();
             }
 
@@ -549,7 +586,8 @@ namespace BlueDiver.Sim
                         break;
                     case SeatState.WaitingTea:
                     case SeatState.WaitingDish:
-                        seat.Patience = Math.Max(0f, seat.Patience - dt / seat.MaxPatience);
+                        float patienceRate = inFtueGrace ? 0.25f : 1.0f;
+                        seat.Patience = Math.Max(0f, seat.Patience - (dt * patienceRate) / seat.MaxPatience);
                         if (seat.Patience <= 0f)
                         {
                             AngryLeaves++;
@@ -722,6 +760,19 @@ namespace BlueDiver.Sim
             seat.MaxPatience = vip ? 18f : 22f;
             seat.Patience = 1f;
 
+            if (IsFirstNightTutorial && _ftueGuestsSpawned < 2)
+            {
+                // 首夜第 1 位食客必点鲜鱼寿司（先学会跑堂端菜），第 2 位必点绿茶（马上体验按住倒茶）
+                int idx = _ftueGuestsSpawned++;
+                if (idx == 0) AssignDishOrderToSeat(seat);
+                else
+                {
+                    seat.State = SeatState.WaitingTea;
+                    seat.OrderedFishId = "";
+                }
+                return;
+            }
+
             if (_rng.NextDouble() < 0.36)
             {
                 seat.State = SeatState.WaitingTea;
@@ -845,6 +896,7 @@ namespace BlueDiver.Sim
         {
             RushFinished = true;
             TeaPouring = false;
+            TeaHolding = false;
             IsGrindingWasabi = false;
             CurrentTask = ServerTaskKind.Idle;
             _progress.Gold += NightGoldEarned;
