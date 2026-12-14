@@ -1,15 +1,15 @@
 # 全维度游戏上线完整性体检报告 — `code_6`
 
-- **体检时间**：2026-12-11T00:11:33 | **引擎**：`unity`
+- **体检时间**：2026-12-14T23:56:41 | **引擎**：`unity`
 - **总门禁结论**：**✅ GREEN（满足微信体验版自动发版条件）**
-- **总计**：`32/32` 通过 · **P0 阻断 `0`** · P1 建议 `0`
+- **总计**：`32/33` 通过 · **P0 阻断 `0`** · P1 建议 `1`
 
 ## 1. 八大维度逐项实测总表
 
 | 维度 | 检查项 | 级别 | 状态 | 实测证据 |
 | :--- | :--- | :---: | :---: | :--- |
 | D1 基础底座与合规 | `B1_BASE_KIT` 通用基础能力底座统一包（11项） | **P0** | ✅ PASS | audit_base_kit.py 11/11 全绿（0 P0 违规） |
-| D1 基础底座与合规 | `B7_BUNDLE_ID` Unity 包名四处对齐与版本号 | **P0** | ✅ PASS | bundleId=com.xingyungua.bluediver (company=XingYunGua, product="\u84DD\u6D1E\u98DF\u5802", bundleVersion=1.3.4) |
+| D1 基础底座与合规 | `B7_BUNDLE_ID` Unity 包名四处对齐与版本号 | **P0** | ✅ PASS | bundleId=com.xingyungua.bluediver (company=XingYunGua, product="\u84DD\u6D1E\u98DF\u5802", bundleVersion=1.5.1) |
 | D1 基础底座与合规 | `B6_NO_UNLICENSED_IAP` 无版号严禁内购计费（IAP 红线） | **P0** | ✅ PASS | 未检出违规内购计费调用（纯 IAA 合规） |
 | D1 基础底座与合规 | `B7_NO_FAKE_ISBN` 严禁伪造版号/占位审批文号 | **P0** | ✅ PASS | 源码未检出伪造版号/占位文号 |
 | D1 基础底座与合规 | `B5_DYNAMIC_VERSION` 真实动态版本号（禁硬编码 v1.0） | **P1** | ✅ PASS | 未检出写死 UI 展示版本号 |
@@ -27,19 +27,24 @@
 | D3 美术、字体与动效 | `V4_ART_ANIM_ASSETS` 角色/怪物/场景美术与动作帧资产完整度 | **P1** | ✅ PASS | 美术贴图共 131 张，其中角色/怪物/动作序列相关贴图 14 张 |
 | D3 美术、字体与动效 | `V5_SKILL_VFX_PARITY` 全技能手绘特效制作一致性（禁程序几何敷衍） | **P1** | ✅ PASS | 已就绪 9 张独立手绘 VFX 贴图，核心技能演出未检出 CircleSoft/WhiteRect 替代品 |
 | D3 美术、字体与动效 | `V6_WX_SOCIAL_ART` 微信随包启动封面与 5:4 分享图 | **P0** | ✅ PASS | 启动封面=loading_cover.jpg(177KB)，分享图=share_card.jpg(93KB) |
-| D4 4层UI审美与双分辨率实机 | `U2_UI_P0_GATE` L1+L2 实机 0 P0 与 0 Console 报错 | **P0** | ✅ PASS | P0=0, consoleErr=0（账本龄 0.1h，harness=2.3.0） |
+| D4 4层UI审美与双分辨率实机 | `U2_UI_P0_GATE` L1+L2 实机 0 P0 与 0 Console 报错 | **P0** | ✅ PASS | P0=0, consoleErr=0（账本龄 95.8h，harness=2.3.0） |
 | D4 4层UI审美与双分辨率实机 | `U3_UI_AESTHETIC` L2 审美/对比度/微碰撞（0 P1 & 审美分>=90） | **P1** | ✅ PASS | P1=0, P2=0（avgAesthetic=100.0 / min=100.0） |
+| D4 4层UI审美与双分辨率实机 | `U1_FRESHNESS` 实机体检账本时效性（<=72h） | **P1** | ⚠️ WARN | issue_ledger.json 距今已 95.8 小时，建议发版前重跑确认未引入回归 |
 | D5 核心玩法、FTUE 与手感 | `G2_MOTION_VITALITY` 实机战斗舞台 0.35s 动画活力实测 | **P1** | ✅ PASS | 已对 6 屏战斗态执行 0.35s 双帧像素活力核验（0 静态木桩僵直） |
 | D4 4层UI审美与双分辨率实机 | `U5_UX_CRITIC` L4 玩家视角 6 维体验评审（/30） | **P1** | ✅ PASS | 6 维总分 17.8 -> 27.9/30（+10.1，最低单项 4.6/5，来源 ux_review.json） |
 | D5 核心玩法、FTUE 与手感 | `G3_JUICE_HOOKS` 核心操作与打击手感反馈体系（Juice） | **P1** | ✅ PASS | 已实现 4/4 类手感机制：按钮按压弹动、震屏/顿帧、受击闪白/飘字、连击升调/反馈 |
 | D6 工程健康、单测与性能 | `E1_MISSING_SCRIPT` 场景/预制体零 Missing Script | **P0** | ✅ PASS | 全量 .prefab/.unity/.scene 扫描 m_Script: {fileID: 0} == 0 |
 | D6 工程健康、单测与性能 | `E3_UPDATE_GC` 帧循环零高频 GC 反模式（Update/FixedUpdate） | **P1** | ✅ PASS | 帧循环未检出 GameObject.Find / FindObjectOfType / LINQ 高频 GC 隐患 |
-| D6 工程健康、单测与性能 | `E2_UNIT_TESTS` 自动化单元测试全通过 | **P0** | ✅ PASS | 8/8 Passed, 0 Failed (code6_editmode_v134.xml) |
+| D6 工程健康、单测与性能 | `E2_UNIT_TESTS` 自动化单元测试全通过 | **P0** | ✅ PASS | 8/8 Passed, 0 Failed (code6_editmode_v135.xml) |
 | D6 工程健康、单测与性能 | `E4_FRAME_BUDGET` 实机帧耗时预算（<=20ms） | **P1** | ✅ PASS | 全部 22 屏实机最高均帧耗时 16.8ms <= 20ms |
 | D7 埋点、活服与商业化 | `L3_ADS_SHARE` 激励广告防重入/multiton 与启动即开转发 | **P0** | ✅ PASS | 激励广告互斥与完播校验(BlueDiverApp.cs), 微信多广告位multiton(PlatformService.cs), 启动转发菜单(PlatformService.cs), 转发/朋友圈回调(PlatformService.cs) |
 | D7 埋点、活服与商业化 | `L1_L2_TELEMETRY_LIVEOPS` 核心埋点漏斗与活服配置兜底 | **P1** | ✅ PASS | 埋点漏斗=已接入，活服/远程管理=已接入 |
 | D7 埋点、活服与商业化 | `L0_GAME_CONTEXT` 研运发共享上下文 docs/00-game-context.md | **P2** | ✅ PASS | 已维护 docs/00-game-context.md |
-| D8 微信出包、CDN 与自动发版 | `R1_R3_WX_READY` 微信导出包体、首包 CDN HTTP 200 与上传通道 | **P0** | ✅ PASS | AppID=wx4afec790790030e8 | 主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.44 MB | 已忽略 5.71 MB | ✅ HTTP 200 → 30f028809e2b0811.webgl.data.unityweb.bin.txt | ✅ 端口 17446 已登录 |
+| D8 微信出包、CDN 与自动发版 | `R1_R3_WX_READY` 微信导出包体、首包 CDN HTTP 200 与上传通道 | **P0** | ✅ PASS | AppID=wxd46805667e880a5e | 主包 1.18 MB (64 文件) | 分包 wasmcode 3.27 MB | 合计 4.45 MB | 已忽略 5.71 MB | ✅ HTTP 200 → e823da4a9c51e4ba.webgl.data.unityweb.bin.txt | ✅ 端口 14982 已登录 |
+
+## 2. 待清剿根因行动清单
+
+- **[P1][`U1_FRESHNESS`] 实机体检账本时效性（<=72h）**：issue_ledger.json 距今已 95.8 小时，建议发版前重跑确认未引入回归
 
 ## 3. 全量音频资产声学实测明细（BGM & SFX）
 

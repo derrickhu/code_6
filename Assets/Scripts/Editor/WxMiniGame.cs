@@ -9,7 +9,7 @@ using UnityEngine;
 namespace BlueDiver.EditorTools
 {
     /// <summary>
-    /// 《蓝洞食堂》微信小游戏导出（AppID: wx4afec790790030e8）与 Mac 实机视觉验收构建工具。
+    /// 《蓝洞食堂》微信小游戏导出（AppID: wxd46805667e880a5e）与 Mac 实机视觉验收构建工具。
     /// </summary>
     public static class WxMiniGame
     {

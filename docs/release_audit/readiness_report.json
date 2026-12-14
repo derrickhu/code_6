@@ -1,21 +1,21 @@
 {
-  "generatedAt": "2026-12-11T00:11:33",
+  "generatedAt": "2026-12-14T23:56:41",
   "project": "code_6",
   "engine": "unity",
   "gateStatus": "GREEN",
   "p0Failures": 0,
-  "p1Warnings": 0,
+  "p1Warnings": 1,
   "passedChecks": 32,
-  "totalChecks": 32,
+  "totalChecks": 33,
   "wechat": {
     "ready": true,
     "wxDir": "/Users/huyi/dk_proj/code_6/wechat-minigame/minigame",
-    "checkOutput": "=== 微信小游戏自动上传预检 (bluediver) ===\n  AppID        : wx4afec790790030e8 (miniGame)\n  导出目录     : /Users/huyi/dk_proj/code_6/wechat-minigame/minigame\n  目标版本     : 1.3.5 | 备注: ea6b15d feat(bluediver): v1.3.3 1:1 faithful dee (2026-12-11 00:11)\n  代码包体     : 主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.44 MB | 已忽略 5.71 MB\n  首包 CDN     : ✅ HTTP 200 → 30f028809e2b0811.webgl.data.unityweb.bin.txt\n  DevTools HTTP: ✅ 端口 17446 已登录\n\n✅ 本地自动上传通道已就绪，可直接运行 node tools/upload_wx.mjs 上传版本！",
-    "appid": "wx4afec790790030e8",
-    "nextVersion": "1.3.5",
-    "pkgSummary": "主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.44 MB | 已忽略 5.71 MB",
-    "cdnSummary": "✅ HTTP 200 → 30f028809e2b0811.webgl.data.unityweb.bin.txt",
-    "portSummary": "✅ 端口 17446 已登录"
+    "checkOutput": "=== 微信小游戏自动上传预检 (bluediver) ===\n  AppID        : wxd46805667e880a5e (miniGame)\n  导出目录     : /Users/huyi/dk_proj/code_6/wechat-minigame/minigame\n  目标版本     : 1.5.1 | 备注: fe69dba feat(aaa): v1.3.4 AAA Dave-the-Diver vis (2026-12-14 23:56)\n  代码包体     : 主包 1.18 MB (64 文件) | 分包 wasmcode 3.27 MB | 合计 4.45 MB | 已忽略 5.71 MB\n  首包 CDN     : ✅ HTTP 200 → e823da4a9c51e4ba.webgl.data.unityweb.bin.txt\n  DevTools HTTP: ✅ 端口 14982 已登录\n\n✅ 本地自动上传通道已就绪，可直接运行 node tools/upload_wx.mjs 上传版本！",
+    "appid": "wxd46805667e880a5e",
+    "nextVersion": "1.5.1",
+    "pkgSummary": "主包 1.18 MB (64 文件) | 分包 wasmcode 3.27 MB | 合计 4.45 MB | 已忽略 5.71 MB",
+    "cdnSummary": "✅ HTTP 200 → e823da4a9c51e4ba.webgl.data.unityweb.bin.txt",
+    "portSummary": "✅ 端口 14982 已登录"
   },
   "uiSummary": {
     "totalScreens": 22,
@@ -105,7 +105,7 @@
       "title": "Unity 包名四处对齐与版本号",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "bundleId=com.xingyungua.bluediver (company=XingYunGua, product=\"\\u84DD\\u6D1E\\u98DF\\u5802\", bundleVersion=1.3.4)",
+      "evidence": "bundleId=com.xingyungua.bluediver (company=XingYunGua, product=\"\\u84DD\\u6D1E\\u98DF\\u5802\", bundleVersion=1.5.1)",
       "fix_hint": ""
     },
     {
@@ -267,7 +267,7 @@
       "title": "L1+L2 实机 0 P0 与 0 Console 报错",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "P0=0, consoleErr=0（账本龄 0.1h，harness=2.3.0）",
+      "evidence": "P0=0, consoleErr=0（账本龄 95.8h，harness=2.3.0）",
       "fix_hint": ""
     },
     {
@@ -277,6 +277,15 @@
       "severity": "P1",
       "status": "PASS",
       "evidence": "P1=0, P2=0（avgAesthetic=100.0 / min=100.0）",
+      "fix_hint": ""
+    },
+    {
+      "pillar": "D4 4层UI审美与双分辨率实机",
+      "code": "U1_FRESHNESS",
+      "title": "实机体检账本时效性（<=72h）",
+      "severity": "P1",
+      "status": "WARN",
+      "evidence": "issue_ledger.json 距今已 95.8 小时，建议发版前重跑确认未引入回归",
       "fix_hint": ""
     },
     {
@@ -330,7 +339,7 @@
       "title": "自动化单元测试全通过",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "8/8 Passed, 0 Failed (code6_editmode_v134.xml)",
+      "evidence": "8/8 Passed, 0 Failed (code6_editmode_v135.xml)",
       "fix_hint": ""
     },
     {
@@ -375,7 +384,7 @@
       "title": "微信导出包体、首包 CDN HTTP 200 与上传通道",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "AppID=wx4afec790790030e8 | 主包 1.18 MB (64 文件) | 分包 wasmcode 3.26 MB | 合计 4.44 MB | 已忽略 5.71 MB | ✅ HTTP 200 → 30f028809e2b0811.webgl.data.unityweb.bin.txt | ✅ 端口 17446 已登录",
+      "evidence": "AppID=wxd46805667e880a5e | 主包 1.18 MB (64 文件) | 分包 wasmcode 3.27 MB | 合计 4.45 MB | 已忽略 5.71 MB | ✅ HTTP 200 → e823da4a9c51e4ba.webgl.data.unityweb.bin.txt | ✅ 端口 14982 已登录",
       "fix_hint": ""
     }
   ],
