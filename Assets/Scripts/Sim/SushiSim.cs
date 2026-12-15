@@ -279,7 +279,7 @@ namespace BlueDiver.Sim
             _ftueGuestsSpawned = 0;
             _feverAnnounced = false;
             for (int i = 0; i < SeatCount; i++)
-                Seats[i].CooldownBeforeNext = IsFirstNightTutorial ? (0.40f + i * 2.40f) : (0.55f + i * 1.35f);
+                Seats[i].CooldownBeforeNext = IsFirstNightTutorial ? (0.10f + i * 2.10f) : (0.15f + i * 1.15f);
         }
 
         public void SetManualMove(float dirX, bool sprint)
@@ -549,6 +549,11 @@ namespace BlueDiver.Sim
                 if (IsFeverRush && !_feverAnnounced)
                 {
                     _feverAnnounced = true;
+                    // 狂热高潮启动时自动补足芥末 +28% 与满耐力，杜绝最后 15 秒冲刺瞬间赤木停工断流！
+                    Wasabi = Math.Min(100f, Wasabi + 28f);
+                    if (Wasabi > 30f) _wasabiAlertSent = false;
+                    ServerStamina = 1.0f;
+                    TiredLockTimer = 0f;
                     FrameEvents.Add(new SushiEvent
                     {
                         Kind = "fever_start",
@@ -603,7 +608,7 @@ namespace BlueDiver.Sim
             else if (!_wasabiAlertSent)
             {
                 _wasabiAlertSent = true;
-                FrameEvents.Add(new SushiEvent { Kind = "wasabi_low", SeatIndex = -1, Label = "[急] 芥末告罄！赤木停工，快按住磨芥末！" });
+                FrameEvents.Add(new SushiEvent { Kind = "wasabi_low", SeatIndex = -1, Label = "芥末告罄！赤木停工，快按住磨芥末！" });
             }
 
             // 5. 食客状态机
@@ -642,14 +647,14 @@ namespace BlueDiver.Sim
                 }
             }
 
-            // 6. 正式雇佣 / 临时服务员协作（自动擦桌 + 磨芥末 + 帮上菜 + 倒茶）
+            // 6. 正式雇佣 / 临时服务员协作（160金小学徒专注擦桌+磨芥末+急茶保底，留出玩家端菜连击爽感；2人以上全自动上菜！）
             if (AutoHelpers > 0)
             {
                 _autoHelperCooldown -= dt;
-                if (Wasabi < 30f) Wasabi = Math.Min(100f, Wasabi + dt * 55f * AutoHelpers);
+                if (Wasabi < 42f) Wasabi = Math.Min(100f, Wasabi + dt * 58f * AutoHelpers);
                 if (_autoHelperCooldown <= 0f)
                 {
-                    _autoHelperCooldown = Math.Max(1.10f, 2.25f / AutoHelpers);
+                    _autoHelperCooldown = Math.Max(1.05f, 2.15f / AutoHelpers);
                     RunAutoHelperTick();
                 }
             }
@@ -760,21 +765,29 @@ namespace BlueDiver.Sim
         {
             for (int i = 0; i < SeatCount; i++)
                 if (Seats[i].State == SeatState.DirtyPlate) { CleanSeat(Seats[i]); return; }
-            for (int i = 0; i < KitchenQueue.Count; i++)
+
+            // 第 1 位小学徒（AutoHelpers == 1）专职后勤擦桌+磨芥末+紧急救茶，把最爽的端菜收钱留给玩家！
+            // 第 2 位金牌帮手或雇佣临时工（AutoHelpers >= 2）再开启全自动帮端菜与全自动倒茶！
+            if (AutoHelpers >= 2)
             {
-                if (!KitchenQueue[i].Ready) continue;
-                var ord = KitchenQueue[i];
-                var best = FindMostUrgentSeatFor(ord.FishId);
-                if (best != null)
+                for (int i = 0; i < KitchenQueue.Count; i++)
                 {
-                    KitchenQueue.RemoveAt(i);
-                    ServeDishInternal(best, ord.FishId, clearServerTray: false);
-                    return;
+                    if (!KitchenQueue[i].Ready) continue;
+                    var ord = KitchenQueue[i];
+                    var best = FindMostUrgentSeatFor(ord.FishId);
+                    if (best != null)
+                    {
+                        KitchenQueue.RemoveAt(i);
+                        ServeDishInternal(best, ord.FishId, clearServerTray: false);
+                        return;
+                    }
                 }
             }
+
+            float teaRescueThreshold = AutoHelpers >= 2 ? 1.01f : 0.45f;
             for (int i = 0; i < SeatCount; i++)
             {
-                if (Seats[i].State == SeatState.WaitingTea && !TeaPouring)
+                if (Seats[i].State == SeatState.WaitingTea && !TeaPouring && Seats[i].Patience <= teaRescueThreshold)
                 {
                     TeaPouring = true;
                     TeaSeatIndex = i;
@@ -840,13 +853,15 @@ namespace BlueDiver.Sim
 
             if (KitchenQueue.Count < 4)
             {
+                bool isOpeningFirstDish = IsFirstNightTutorial && DishesServed == 0 && KitchenQueue.Count == 0;
+                float dur = isOpeningFirstDish ? 1.45f : (seat.IsVip ? 3.0f : 2.5f);
                 KitchenQueue.Add(new CookingOrder
                 {
                     OrderId = _nextOrderId++,
                     SeatIndex = seat.SeatIndex,
                     FishId = chosen.FishId,
                     Progress = 0f,
-                    Duration = seat.IsVip ? 3.2f : 2.7f,
+                    Duration = dur,
                 });
             }
         }
@@ -894,7 +909,7 @@ namespace BlueDiver.Sim
                 likes += GameDefs.VipWantedBonusLikes;
             }
 
-            Wasabi = Math.Max(0f, Wasabi - 14f);
+            Wasabi = Math.Max(0f, Wasabi - 11f);
             NightGoldEarned += earned;
             NightLikesEarned += likes;
             DishesServed++;

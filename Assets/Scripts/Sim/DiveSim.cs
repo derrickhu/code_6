@@ -161,14 +161,17 @@ namespace BlueDiver.Sim
         public FishEntity LockedTargetFish { get; private set; }
         public OceanProp NearEscapePod { get; private set; }
 
-        // v1.6.0 心流核心：单手自动锁射 + 鲨鱼红线预警极限闪避慢动作反杀 + 三层地貌抵达播报
+        // v1.6.0/v1.6.3 心流核心：单手自动锁射 + 单手急甩极限闪避慢动作反杀 + 连捕连击 + 三层地貌抵达播报
         public bool AutoFireEnabled { get; set; } = true;
         public float AutoFireCharge01 { get; private set; }
         public float DodgeSlowMoTimer { get; private set; }
         public bool CounterCritReady { get; private set; }
+        public int CatchStreak { get; private set; }
+        public float CatchStreakTimer { get; private set; }
         public string VipWantedFishId { get; private set; } = "";
         public bool CaughtVipWantedThisDive { get; private set; }
         float _dodgeCooldown;
+        float _evadeBoostTimer;
         DepthZone _deepestAnnouncedZone = DepthZone.Shallow;
 
         public float InvulnTimer { get; private set; }
@@ -310,11 +313,15 @@ namespace BlueDiver.Sim
             SpawnFish("snapper", 4, 16f, 42f);
             SpawnFish("jellyfish", 3, 20f, 62f);
 
-            SpawnFish("lionfish", 4, 42f, 84f);
-            SpawnFish("tuna", 4, 46f, 98f);
-            SpawnFish("eel", 3, 62f, 118f);
+            // 中层珊瑚沉船与深海遗迹补密鱼群，彻底消除 4~6 秒空水赶路真空！
+            SpawnFish("snapper", 3, 34f, 56f);
+            SpawnFish("lionfish", 6, 40f, 84f);
+            SpawnFish("tuna", 6, 44f, 96f);
+            SpawnFish("eel", 5, 58f, 116f);
 
-            SpawnFish("reefshark", 3, 76f, 134f);
+            SpawnFish("reefshark", 5, 74f, 136f);
+            SpawnFish("tuna", 3, 86f, 126f);
+            SpawnFish("eel", 3, 96f, 138f);
             SpawnFish("boss_shark", 1, 118f, 136f);
 
             // 4. 氧气贝壳
@@ -722,6 +729,12 @@ namespace BlueDiver.Sim
             dt = Math.Min(0.05f, Math.Max(0f, dt));
             if (DodgeSlowMoTimer > 0f) DodgeSlowMoTimer = Math.Max(0f, DodgeSlowMoTimer - dt);
             if (_dodgeCooldown > 0f) _dodgeCooldown = Math.Max(0f, _dodgeCooldown - dt);
+            if (_evadeBoostTimer > 0f) _evadeBoostTimer = Math.Max(0f, _evadeBoostTimer - dt);
+            if (CatchStreakTimer > 0f)
+            {
+                CatchStreakTimer = Math.Max(0f, CatchStreakTimer - dt);
+                if (CatchStreakTimer <= 0f) CatchStreak = 0;
+            }
 
             // 极限闪避子弹时间 (0.45x) / 瞄准缓时 (0.78x)
             float simDt = DodgeSlowMoTimer > 0f ? dt * 0.45f : (IsAiming ? dt * 0.78f : dt);
@@ -744,8 +757,10 @@ namespace BlueDiver.Sim
                 DashStamina = Math.Min(1f, DashStamina + simDt * (HasTurboFin ? 0.55f : 0.28f));
 
             float baseSpeed = 4.5f * (HasTurboFin ? 1.30f : 1f);
+            if (CatchStreak >= 3 && CatchStreakTimer > 0f) baseSpeed *= 1.12f;
             if (Overweight) baseSpeed *= 0.64f;
             if (IsDashing) baseSpeed *= 1.58f;
+            else if (_evadeBoostTimer > 0f) baseSpeed *= 1.45f;
             if (IsAiming) baseSpeed *= 0.45f;
             if (StrugglingFishId >= 0) baseSpeed *= 0.35f;
 
@@ -843,8 +858,8 @@ namespace BlueDiver.Sim
             if (!IsAiming && !MainBolt.Active && StrugglingFishId < 0 && LockedTargetFish != null)
                 SetAimDirection(LockedTargetFish.X - DiverX, LockedTargetFish.Depth - DiverDepth);
 
-            // 8. 鲨鱼/掠食者极限闪避判定：冲刺擦身避开预警或扑咬中的猛兽 → 触发 0.65s 子弹时间 + 下击 2× 暴击！
-            if (IsDashing && DodgeSlowMoTimer <= 0f && _dodgeCooldown <= 0f)
+            // 8. 鲨鱼/掠食者极限闪避判定：冲刺 OR 单手摇杆横向急甩脱离红线扑咬轨 → 触发 0.65s 子弹时间 + 2× 反杀暴击！
+            if (DodgeSlowMoTimer <= 0f && _dodgeCooldown <= 0f && (IsDashing || moveMag >= 0.72f))
             {
                 for (int i = 0; i < Fishes.Count; i++)
                 {
@@ -854,10 +869,23 @@ namespace BlueDiver.Sim
                     float dx = f.X - DiverX;
                     float dy = f.Depth - DiverDepth;
                     float dist = (float)Math.Sqrt(dx * dx + dy * dy);
-                    if (dist <= f.Def.VisualRadius + 2.65f && dist > f.Def.VisualRadius + 0.55f)
+                    if (dist <= f.Def.VisualRadius + 2.75f && dist > f.Def.VisualRadius + 0.50f)
                     {
+                        float cdx = f.ChargeDirX;
+                        float cdy = f.ChargeDirY;
+                        if (Math.Abs(cdx) < 0.01f && Math.Abs(cdy) < 0.01f)
+                        {
+                            float dLen = Math.Max(0.1f, dist);
+                            cdx = -dx / dLen;
+                            cdy = -dy / dLen;
+                        }
+                        float crossPerp = Math.Abs(moveX * cdy - moveY * cdx);
+                        bool sharpSingleHandEvade = !IsDashing && moveMag >= 0.72f && crossPerp >= 0.55f;
+                        if (!IsDashing && !sharpSingleHandEvade) continue;
+
                         DodgeSlowMoTimer = 0.65f;
                         _dodgeCooldown = 3.2f;
+                        if (sharpSingleHandEvade) _evadeBoostTimer = 0.22f;
                         CounterCritReady = true;
                         InvulnTimer = Math.Max(InvulnTimer, 0.55f);
                         FrameEvents.Add(new DiveEvent
@@ -1154,18 +1182,22 @@ namespace BlueDiver.Sim
                 MeatPortions = Math.Max(1, meatPortions),
             });
             CargoKg += f.Def.WeightKg;
+            CatchStreak = CatchStreakTimer > 0f ? CatchStreak + 1 : 1;
+            CatchStreakTimer = 8.5f;
+            if (CatchStreak >= 3) BonusPearlGold += Math.Min(35, CatchStreak * 5);
             if (HasSonarGold) BonusPearlGold += Math.Max(15, f.Def.BasePrice / 3);
             if (!string.IsNullOrEmpty(VipWantedFishId) && f.Def.Id == VipWantedFishId)
                 CaughtVipWantedThisDive = true;
 
             string starText = stars == 3 ? "★★★" : (stars == 2 ? "★★" : "★");
             string portionSuffix = meatPortions > 1 ? $" x{meatPortions}份" : "";
+            string streakSuffix = CatchStreak >= 2 ? $" · {CatchStreak}连捕!" : "";
             FrameEvents.Add(new DiveEvent
             {
                 Kind = "catch",
                 X = f.X,
                 Depth = f.Depth,
-                Label = $"{f.Def.Name} {starText}{portionSuffix}",
+                Label = $"{f.Def.Name} {starText}{portionSuffix}{streakSuffix}",
                 Value = estPrice,
             });
 
@@ -1216,7 +1248,7 @@ namespace BlueDiver.Sim
                 if (f.Def.IsBoss && !_bossAnnounced && dist < 16f)
                 {
                     _bossAnnounced = true;
-                    FrameEvents.Add(new DiveEvent { Kind = "boss_alert", X = f.X, Depth = f.Depth, Label = "[警报] 巨齿白鲨·铁颚 逼近！", Value = f.MaxHp });
+                    FrameEvents.Add(new DiveEvent { Kind = "boss_alert", X = f.X, Depth = f.Depth, Label = "巨齿白鲨·铁颚 逼近！", Value = f.MaxHp });
                 }
 
                 if (f.Def.Aggressive)
@@ -1255,7 +1287,12 @@ namespace BlueDiver.Sim
                     {
                         float aggroRange = f.Def.IsBoss ? 9.5f : 5.6f;
                         if (dist < aggroRange)
+                        {
                             f.TelegraphTimer = f.Def.IsBoss ? 0.72f : 0.62f;
+                            float len = Math.Max(0.1f, dist);
+                            f.ChargeDirX = dx / len;
+                            f.ChargeDirY = dy / len;
+                        }
                         else
                             CruiseFish(f, dt);
                     }

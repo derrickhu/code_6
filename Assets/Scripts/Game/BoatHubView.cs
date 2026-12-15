@@ -962,7 +962,7 @@ namespace BlueDiver.Game
             UiKit.CreateText("SName", srvRow.transform, $"{GameDefs.GetPermanentServerTitle(p.PermanentServers)}（{p.PermanentServers}/2）",
                 30, UiKit.InkDark, TextAnchor.MiddleLeft, true, false).rectTransform.SetAnchors(0.23f, 0.52f, 0.68f, 0.92f);
             string srvDesc = p.PermanentServers == 0
-                ? "自动擦脏盘、磨芥末与帮上菜，开店轻松翻倍"
+                ? "自动擦脏盘、磨芥末与紧急救茶，专注端菜连击！"
                 : "夜晚全自动端菜、完美倒绿茶、磨芥末与擦桌";
             UiKit.CreateText("SDesc", srvRow.transform, srvDesc,
                 UiKit.FontMin, UiKit.InkSub, TextAnchor.MiddleLeft, false, false).rectTransform.SetAnchors(0.23f, 0.10f, 0.68f, 0.52f);

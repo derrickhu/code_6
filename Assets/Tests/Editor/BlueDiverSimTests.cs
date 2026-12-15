@@ -494,6 +494,80 @@ namespace BlueDiver.Tests
         }
 
         [Test]
+        public void FlowV163_SingleHandEvadeDodge_CatchStreak_FeverWasabiSurge_And_ApprenticeRoles_WorkCleanly()
+        {
+            // 1. 中深层补密鱼群 + 单手横向急甩触发极限闪避子弹时间（无需按冲刺键！）
+            var p = new PlayerProgress { Day = 3, SuitLevel = 3, HarpoonLevel = 3, O2Level = 3 };
+            var dive = new DiveSim(p, seed: 163);
+            Assert.GreaterOrEqual(dive.Fishes.Count, 40, "补密后三层海域总鱼群应 >= 40 消除空水期");
+
+            // 下潜至中层 46m（黄金狮鱼真实栖息层，避开上升洋流柱），验证单手垂直红线急甩触发极限闪避（无需按冲刺键！）
+            dive.AutoFireEnabled = false;
+            for (int k = 0; k < 350 && dive.DiverDepth < 46f; k++)
+            {
+                if (dive.Outcome == DiveOutcome.WaitingChestPick) dive.PickOneChestPerk(0);
+                dive.Step(0.05f, 0.35f, 1f, false);
+            }
+            Assert.GreaterOrEqual(dive.DiverDepth, 45f);
+
+            FishEntity predator = null;
+            for (int i = 0; i < dive.Fishes.Count; i++)
+                if (dive.Fishes[i].Def.Id == "lionfish" && dive.Fishes[i].Alive) { predator = dive.Fishes[i]; break; }
+            Assert.IsNotNull(predator);
+            predator.X = Math.Max(-DiveSim.WorldHalfWidth + 1f, dive.DiverX - 2.0f);
+            predator.Depth = dive.DiverDepth;
+            predator.TelegraphTimer = 0.20f;
+            predator.ChargeDirX = 1f;
+            predator.ChargeDirY = 0f;
+            dive.Step(0.05f, 0f, 1.0f, dashHeld: false);
+            Assert.Greater(dive.DodgeSlowMoTimer, 0.5f, "单手垂直红线急甩必须无需按冲刺键即可触发极限闪避子弹时间");
+            Assert.IsTrue(dive.CounterCritReady, "极限闪避后必须激活下击 2x 反杀暴击");
+
+            // 2. 潜海连捕 Streak（连续捕获 3 条鱼 → Streak=3 且触发珍珠红利）
+            var dive2 = new DiveSim(new PlayerProgress { HarpoonLevel = 3 }, seed: 164);
+            int caught = 0;
+            int pearlBefore = dive2.BonusPearlGold;
+            for (int i = 0; i < dive2.Fishes.Count && caught < 3; i++)
+            {
+                var f = dive2.Fishes[i];
+                if (!f.Alive || f.Def.Id != "clownfish") continue;
+                f.X = dive2.DiverX + 1.5f;
+                f.Depth = dive2.DiverDepth;
+                f.Hp = 1;
+                dive2.FireHarpoon(1f, 0f);
+                for (int s = 0; s < 15 && f.Alive; s++) dive2.Step(0.05f, 0f, 0f, false);
+                if (!f.Alive) caught++;
+                for (int s = 0; s < 10; s++) dive2.Step(0.05f, 0f, 0f, false);
+            }
+            Assert.AreEqual(3, caught);
+            Assert.GreaterOrEqual(dive2.CatchStreak, 3, "连续捕鱼应累加连捕连击");
+            Assert.Greater(dive2.BonusPearlGold, pearlBefore, "3 连捕应额外触发深海珍珠金币奖励");
+
+            // 3. 夜场：首夜 1.5s 快速首单 + 160金小学徒不抢端菜 + 狂热开启自动补芥末
+            var pNight = new PlayerProgress { Day = 2, PermanentServers = 1 };
+            var st = pNight.GetOrCreateStock("tuna");
+            st.Count = 12;
+            st.TotalCaught = 12;
+            var sushi = new SushiSim(pNight, seed: 163);
+            sushi.StartNightRush();
+            // 空跑 15 秒只靠 1 位小学徒：不抢端菜（DishesServed == 0）
+            for (int s = 0; s < 300; s++) sushi.Step(0.05f);
+            Assert.AreEqual(0, sushi.DishesServed, "首位 160 金小学徒专责后勤擦桌与磨芥末，不应隐形抢夺玩家端菜爽感");
+
+            // 狂热启动（TimeRemaining <= 15s）自动补足芥末且满耐力，零罢工
+            bool sawFever = false;
+            float wasabiAtFever = 0f;
+            for (int s = 0; s < 1000 && !sushi.RushFinished && !sawFever; s++)
+            {
+                sushi.Step(0.05f);
+                for (int e = 0; e < sushi.FrameEvents.Count; e++)
+                    if (sushi.FrameEvents[e].Kind == "fever_start") { sawFever = true; wasabiAtFever = sushi.Wasabi; }
+            }
+            Assert.IsTrue(sawFever);
+            Assert.GreaterOrEqual(wasabiAtFever, 28f, "狂热启动必须自动补足芥末保证最后 15 秒高潮不卡停");
+        }
+
+        [Test]
         public void StaticHygiene_NoTrademarkStrings_NoEmojiOrBracketAdTags_InRuntimeCode()
         {
             string scriptsDir = Path.Combine(UnityEngine.Application.dataPath, "Scripts");

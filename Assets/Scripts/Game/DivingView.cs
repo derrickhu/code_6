@@ -443,7 +443,7 @@ namespace BlueDiver.Game
                         _app.OnDiveComplete(_sim);
                     }
                 }
-                else if (_sim.NearSurface)
+                else if (_sim.NearSurface || (_sim.IsFirstDayTutorial && _sim.Bag.Count >= 3))
                 {
                     AudioManager.Instance?.Play("sfx_dive_splash", 0.9f);
                     _sim.SurfaceSafely();
@@ -1048,7 +1048,8 @@ namespace BlueDiver.Game
                         break;
                     case "catch":
                         bool isThreeStar = ev.Label.Contains("★★★");
-                        AudioManager.Instance?.Play(isThreeStar ? "sfx_crit_burst" : "sfx_fish_catch", 0.94f);
+                        if (isThreeStar) AudioManager.Instance?.Play("sfx_crit_burst", 0.94f, 1f + Math.Min(4, Math.Max(0, _sim.CatchStreak - 1)) * 0.04f);
+                        else AudioManager.Instance?.PlayCombo("sfx_fish_catch", Math.Max(0, _sim.CatchStreak - 1), 0.94f);
                         PlatformService.VibrateMedium();
                         TriggerShake(0.14f, isThreeStar ? 12f : 9f);
                         VfxOverlay.Instance?.SpawnCatchSplash(uiPos, isThreeStar);
@@ -1467,7 +1468,7 @@ namespace BlueDiver.Game
                 }
                 else
                 {
-                    _diveGuideTxt.text = "第 3/3 步：已捕 3 条鲜鱼！点左上【安全返航】回船开寿司店！";
+                    _diveGuideTxt.text = "第 3/3 步：已捕 3 条鲜鱼！点下方绿色按钮回船开寿司店！";
                     if (_joyGhostRt != null) _joyGhostRt.gameObject.SetActive(false);
                     if (_harpoonPulseRing != null) _harpoonPulseRing.gameObject.SetActive(false);
                     if (_surfacePulseRing != null)
@@ -1485,10 +1486,14 @@ namespace BlueDiver.Game
                 if (_surfacePulseRing != null) _surfacePulseRing.gameObject.SetActive(false);
             }
 
-            bool showEscape = _sim.StrugglingFishId < 0 && (_sim.NearEscapePod != null || _sim.NearSurface);
+            bool readyTutReturn = _sim.IsFirstDayTutorial && _sim.Bag.Count >= 3;
+            bool showEscape = _sim.StrugglingFishId < 0 && (_sim.NearEscapePod != null || _sim.NearSurface || readyTutReturn);
             _escapePodBtnObj.SetActive(showEscape);
             if (showEscape && _escapePodBtnTxt != null)
-                _escapePodBtnTxt.text = _sim.NearEscapePod != null ? "乘坐逃生舱安全返航" : "已达水面 · 登船返航";
+            {
+                _escapePodBtnTxt.text = _sim.NearEscapePod != null ? "乘坐逃生舱安全返航"
+                    : (readyTutReturn ? "满载 3 条鲜鱼 · 立即返航开店！" : "已达水面 · 登船返航");
+            }
 
             var boss = _sim.FindActiveBoss();
             bool showBoss = boss != null && Mathf.Abs(boss.Depth - _sim.DiverDepth) < 22f;
