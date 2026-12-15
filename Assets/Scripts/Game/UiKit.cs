@@ -300,9 +300,9 @@ namespace BlueDiver.Game
         {
             var ban = CreateSkinPanel("RibbonHeader", modalCard, bannerPath, Color.white, true);
             ban.raycastTarget = false;
-            ban.rectTransform.SetAnchors(0.04f, 0.925f, 0.96f, 1.035f);
-            var t = CreateText("Title", ban.transform, title, 38, new Color(1f, 0.98f, 0.90f), TextAnchor.MiddleCenter, true, true, WarmOutline);
-            t.rectTransform.SetAnchors(0.18f, 0.22f, 0.82f, 0.92f);
+            ban.rectTransform.SetAnchors(0.09f, 0.925f, 0.91f, 1.035f);
+            var t = CreateText("Title", ban.transform, title, 36, new Color(1f, 0.98f, 0.90f), TextAnchor.MiddleCenter, true, true, WarmOutline);
+            t.rectTransform.SetAnchors(0.14f, 0.22f, 0.86f, 0.92f);
             return t;
         }
 
@@ -310,7 +310,7 @@ namespace BlueDiver.Game
         public static Button CreateCloseOctagon(Transform modalCard, Action onClose)
         {
             var img = CreateImage("CloseBtn", modalCard, LoadArtSprite("UI/ui_btn_close"));
-            img.rectTransform.SetAnchors(0.88f, 0.915f, 1.01f, 1.02f);
+            img.rectTransform.SetAnchors(0.90f, 0.915f, 1.02f, 1.02f);
             var btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
             img.gameObject.AddComponent<PressBounceFx>();

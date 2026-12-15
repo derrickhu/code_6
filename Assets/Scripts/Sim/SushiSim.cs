@@ -114,6 +114,10 @@ namespace BlueDiver.Sim
         public string CarryingFishId { get; private set; } = "";
         public int CarryingForSeat { get; private set; } = -1;
         public int AutoHelpers { get; private set; }
+        public float HelperX { get; private set; } = 0.88f;
+        public float HelperTargetX { get; private set; } = 0.88f;
+        public bool HelperFacingRight { get; private set; } = false;
+        public bool IsHelperMoving { get; private set; }
         public bool TempHelperHiredViaAd { get; private set; }
         public int ServeCombo { get; private set; }
 
@@ -648,10 +652,23 @@ namespace BlueDiver.Sim
             }
 
             // 6. 正式雇佣 / 临时服务员协作（160金小学徒专注擦桌+磨芥末+急茶保底，留出玩家端菜连击爽感；2人以上全自动上菜！）
+            IsHelperMoving = false;
             if (AutoHelpers > 0)
             {
+                float hDiff = HelperTargetX - HelperX;
+                if (Math.Abs(hDiff) > 0.015f)
+                {
+                    float hStep = Math.Min(Math.Abs(hDiff), dt * 1.65f);
+                    HelperX += Math.Sign(hDiff) * hStep;
+                    HelperFacingRight = hDiff > 0f;
+                    IsHelperMoving = true;
+                }
                 _autoHelperCooldown -= dt;
-                if (Wasabi < 42f) Wasabi = Math.Min(100f, Wasabi + dt * 58f * AutoHelpers);
+                if (Wasabi < 42f)
+                {
+                    HelperTargetX = WasabiStationX;
+                    Wasabi = Math.Min(100f, Wasabi + dt * 58f * AutoHelpers);
+                }
                 if (_autoHelperCooldown <= 0f)
                 {
                     _autoHelperCooldown = Math.Max(1.05f, 2.15f / AutoHelpers);
@@ -764,7 +781,15 @@ namespace BlueDiver.Sim
         void RunAutoHelperTick()
         {
             for (int i = 0; i < SeatCount; i++)
-                if (Seats[i].State == SeatState.DirtyPlate) { CleanSeat(Seats[i]); return; }
+            {
+                if (Seats[i].State == SeatState.DirtyPlate)
+                {
+                    HelperTargetX = SeatNormX(i);
+                    CleanSeat(Seats[i]);
+                    FrameEvents.Add(new SushiEvent { Kind = "helper_act", SeatIndex = i, Label = "学徒擦桌" });
+                    return;
+                }
+            }
 
             // 第 1 位小学徒（AutoHelpers == 1）专职后勤擦桌+磨芥末+紧急救茶，把最爽的端菜收钱留给玩家！
             // 第 2 位金牌帮手或雇佣临时工（AutoHelpers >= 2）再开启全自动帮端菜与全自动倒茶！
@@ -777,8 +802,10 @@ namespace BlueDiver.Sim
                     var best = FindMostUrgentSeatFor(ord.FishId);
                     if (best != null)
                     {
+                        HelperTargetX = SeatNormX(best.SeatIndex);
                         KitchenQueue.RemoveAt(i);
                         ServeDishInternal(best, ord.FishId, clearServerTray: false);
+                        FrameEvents.Add(new SushiEvent { Kind = "helper_act", SeatIndex = best.SeatIndex, Label = "帮手上菜" });
                         return;
                     }
                 }
@@ -789,10 +816,12 @@ namespace BlueDiver.Sim
             {
                 if (Seats[i].State == SeatState.WaitingTea && !TeaPouring && Seats[i].Patience <= teaRescueThreshold)
                 {
+                    HelperTargetX = SeatNormX(i);
                     TeaPouring = true;
                     TeaSeatIndex = i;
                     TeaFill = 0.82f;
                     ReleaseTeaPour();
+                    FrameEvents.Add(new SushiEvent { Kind = "helper_act", SeatIndex = i, Label = "学徒奉茶" });
                     return;
                 }
             }

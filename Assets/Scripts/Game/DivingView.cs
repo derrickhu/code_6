@@ -380,19 +380,20 @@ namespace BlueDiver.Game
             _diveGuideObj = dGuide.gameObject;
             _diveGuideObj.SetActive(false);
 
-            // 首潜左手滑动演示幽灵摇杆（首次移动后立即自动消失）
-            var jGhost = UiKit.CreateImage("JoyGhost", root, UiKit.RingSprite, new Color(1f, 0.96f, 0.68f, 0.76f));
+            // 首潜手绘柔和光波 + 潜水手套指引导航（彻底告别生硬程序黄圈，且避让浅海鱼群！）
+            var jGhost = UiKit.CreateImage("JoyGhost", root, UiKit.LoadArtSprite("Vfx/fx_bubble_glow") ?? UiKit.SoftAuraSprite, new Color(0.84f, 0.98f, 1f, 0.62f));
             jGhost.raycastTarget = false;
             _joyGhostRt = jGhost.rectTransform;
-            _joyGhostRt.anchorMin = new Vector2(0.24f, 0.36f);
-            _joyGhostRt.anchorMax = new Vector2(0.24f, 0.36f);
-            _joyGhostRt.sizeDelta = new Vector2(168f, 168f);
-            var jgKnob = UiKit.CreateImage("Knob", _joyGhostRt, UiKit.CircleSprite, new Color(1f, 0.88f, 0.32f, 0.92f));
-            jgKnob.raycastTarget = false;
-            _joyGhostKnob = jgKnob.rectTransform;
-            _joyGhostKnob.sizeDelta = new Vector2(66f, 66f);
-            UiKit.CreateText("JHint", _joyGhostRt, "滑屏游动", 26, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.OceanOutline)
-                .rectTransform.SetAnchors(-0.20f, -0.42f, 1.20f, -0.02f);
+            _joyGhostRt.anchorMin = new Vector2(0.21f, 0.285f);
+            _joyGhostRt.anchorMax = new Vector2(0.21f, 0.285f);
+            _joyGhostRt.sizeDelta = new Vector2(142f, 142f);
+            var jgHand = UiKit.CreateImage("Hand", _joyGhostRt, UiKit.LoadArtSprite("UI/Icons/icon_touch_hand") ?? UiKit.CircleSprite, Color.white);
+            jgHand.preserveAspect = true;
+            jgHand.raycastTarget = false;
+            _joyGhostKnob = jgHand.rectTransform;
+            _joyGhostKnob.sizeDelta = new Vector2(92f, 92f);
+            UiKit.CreateText("JHint", _joyGhostRt, "单指滑屏游动", 26, Color.white, TextAnchor.MiddleCenter, true, true, UiKit.OceanOutline)
+                .rectTransform.SetAnchors(-0.35f, -0.44f, 1.35f, -0.02f);
             _joyGhostRt.gameObject.SetActive(false);
 
             // 左上捕鱼发现卡片（与顶栏留出优雅呼吸间距）
@@ -1244,9 +1245,14 @@ namespace BlueDiver.Game
             _diverImg.color = (_sim.InvulnTimer > 0f && ((int)(Time.time * 14f) % 2 == 0))
                 ? new Color(1f, 0.62f, 0.62f, 0.72f) : Color.white;
 
-            // 脚蹼踢水气泡尾流 + 极限闪避子弹时间青金边缘晕与 BGM 慢放调速
+            // 脚蹼踢水气泡尾流 + 深海暗流压迫声场 + 极限闪避子弹时间青金边缘晕与 BGM 动态调速
             bool slowMo = _sim.DodgeSlowMoTimer > 0f;
-            AudioManager.Instance?.SetBgmTempoPitch(slowMo ? 0.86f : 1.0f);
+            var activeBossNow = _sim.FindActiveBoss();
+            bool nearBoss = activeBossNow != null && Mathf.Abs(activeBossNow.Depth - _sim.DiverDepth) < 22f;
+            float abyssMix = Mathf.InverseLerp(62f, 92f, _sim.DiverDepth);
+            if (nearBoss) abyssMix = Mathf.Max(abyssMix, 0.95f);
+            AudioManager.Instance?.SetAbyssAmbience(abyssMix);
+            AudioManager.Instance?.SetBgmTempoPitch(slowMo ? 0.84f : Mathf.Lerp(1.0f, 0.91f, abyssMix));
             if (_dodgeVignette != null)
             {
                 _dodgeVignette.gameObject.SetActive(slowMo);
@@ -1559,8 +1565,15 @@ namespace BlueDiver.Game
         {
             Vector2 p = uiPos + new Vector2(0f, yOffset);
             Vector2 diverPos = WorldToScreenOffset(_sim.DiverX, _sim.DiverDepth);
-            if (Mathf.Abs(p.x - diverPos.x) < 220f && p.y > diverPos.y - 130f && p.y < diverPos.y + 165f)
-                p.y = diverPos.y + 172f;
+            if (Mathf.Abs(p.x - diverPos.x) < 230f && p.y > diverPos.y - 135f && p.y < diverPos.y + 175f)
+                p.y = diverPos.y + 185f;
+            if (_sim.LockedTargetFish != null && _sim.LockedTargetFish.Alive)
+            {
+                Vector2 lkPos = WorldToScreenOffset(_sim.LockedTargetFish.X, _sim.LockedTargetFish.Depth);
+                if (Mathf.Abs(p.x - lkPos.x) < 230f && p.y > lkPos.y - 125f && p.y < lkPos.y + 150f)
+                    p.y = Mathf.Max(p.y, lkPos.y + 165f);
+            }
+            p.y = Mathf.Clamp(p.y, -380f, 360f);
             return p;
         }
 

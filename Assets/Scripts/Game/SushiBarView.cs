@@ -50,6 +50,9 @@ namespace BlueDiver.Game
         RectTransform _serverShadowRt;
         RectTransform _serverRt;
         Image _serverImg;
+        RectTransform _helperShadowRt;
+        RectTransform _helperRt;
+        Image _helperImg;
         readonly Sprite[] _serverRunFrames = new Sprite[3];
         float _serverAnimPhase;
         Image _carryDishImg;
@@ -370,6 +373,24 @@ namespace BlueDiver.Game
             _wasabiWarnTxt = UiKit.CreateText("WWarn", rushHud, "赤木停工！快磨芥末！", 28, new Color(1f, 0.36f, 0.26f), TextAnchor.MiddleRight, true, true);
             _wasabiWarnTxt.rectTransform.SetAnchors(0.38f, 0.136f, 0.885f, 0.186f);
             _wasabiWarnTxt.gameObject.SetActive(false);
+
+            // 热心小学徒实体可视帮手（雇佣后在吧台过道穿梭擦桌与磨芥末，让玩家亲眼看到 160 金帮手干活！）
+            var hShadow = UiKit.CreateImage("HelperShadow", rushHud, UiKit.SoftAuraSprite, new Color(0.08f, 0.04f, 0.02f, 0.36f));
+            hShadow.raycastTarget = false;
+            _helperShadowRt = hShadow.rectTransform;
+            _helperShadowRt.anchorMin = new Vector2(0f, 0.160f);
+            _helperShadowRt.anchorMax = new Vector2(0f, 0.180f);
+            _helperShadowRt.sizeDelta = new Vector2(132f, 0f);
+
+            _helperImg = UiKit.CreateImage("HelperApprentice", rushHud, UiKit.LoadArtSprite("Sprites/helper_apprentice"));
+            _helperImg.preserveAspect = true;
+            _helperImg.raycastTarget = false;
+            _helperRt = _helperImg.rectTransform;
+            _helperRt.anchorMin = new Vector2(0f, 0.166f);
+            _helperRt.anchorMax = new Vector2(0f, 0.312f);
+            _helperRt.sizeDelta = new Vector2(246f, 0f);
+            _helperShadowRt.gameObject.SetActive(false);
+            _helperRt.gameObject.SetActive(false);
 
             // 阿海脚下独立木地板柔和接触影（只随水平位移，不随奔跑起跳！）
             var srvShadow = UiKit.CreateImage("ServerShadow", rushHud, UiKit.SoftAuraSprite, new Color(0.08f, 0.04f, 0.02f, 0.44f));
@@ -932,6 +953,10 @@ namespace BlueDiver.Game
                         VfxOverlay.Instance?.SpawnFlyingCoins(new Vector2(seatX, -235f), new Vector2(-340f, 820f), 8);
                         UiKit.SpawnFloatingToast(ev.Label, new Vector2(seatX, 185f), new Color(1f, 0.94f, 0.36f), 36);
                         break;
+                    case "helper_act":
+                        VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_starburst", new Vector2(seatX, -180f), 96f,
+                            new Color(0.70f, 1f, 0.88f, 0.92f), 0.32f, 0.4f, 1.15f, 0f, 90f);
+                        break;
                 }
             }
         }
@@ -1143,13 +1168,13 @@ namespace BlueDiver.Game
                 }
                 if (showPatron)
                 {
-                    // 四席多样化全身体座姿食客，带自然呼吸、享餐点头与催单微晃生命力！
+                    // 四席 4 位完全独立全身体座姿食客（彻底告别左右镜像双胞胎感！）：旅游少女 / 老渔夫 / 美食评委 / 冲浪姑娘
                     string sp = st.IsVip ? "Sprites/patron_critic"
                               : (i == 0 ? "Sprites/patron_tourist"
                               : (i == 1 ? "Sprites/patron_fisher"
-                              : (i == 2 ? "Sprites/patron_critic" : "Sprites/patron_tourist")));
+                              : (i == 2 ? "Sprites/patron_critic" : "Sprites/patron_surfer")));
                     sv.PatronImg.sprite = UiKit.LoadArtSprite(sp);
-                    float flipX = (!st.IsVip && i == 3) ? -1f : 1f;
+                    float flipX = 1f;
                     float scaleY;
                     float tiltZ = 0f;
                     if (st.State == SeatState.Eating)
@@ -1191,6 +1216,20 @@ namespace BlueDiver.Game
                         sv.BubbleTag.text = ShortFishMenuName(f.Id, f.Name);
                     }
                 }
+            }
+
+            // 同步场内热心小学徒实体奔跑动画（雇佣后可见！）
+            bool showHelper = _sim.RushStarted && _sim.AutoHelpers > 0 && _helperRt != null;
+            if (_helperRt != null) _helperRt.gameObject.SetActive(showHelper);
+            if (_helperShadowRt != null) _helperShadowRt.gameObject.SetActive(showHelper);
+            if (showHelper)
+            {
+                float hx = _sim.HelperX * 980f;
+                float hBob = _sim.IsHelperMoving ? Mathf.Abs(Mathf.Sin(Time.time * 13f)) * 9f : Mathf.Sin(Time.time * 3.2f) * 2.5f;
+                _helperShadowRt.anchoredPosition = new Vector2(hx, 0f);
+                _helperRt.anchoredPosition = new Vector2(hx, hBob);
+                float hFlip = _sim.HelperFacingRight ? 1f : -1f;
+                _helperRt.localScale = new Vector3(hFlip, 1f + (_sim.IsHelperMoving ? 0.02f : 0f), 1f);
             }
 
             // 阿海在木地板过道等比例洁净奔跑（脚下投影独立紧贴木地板）

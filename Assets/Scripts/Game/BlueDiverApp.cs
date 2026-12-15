@@ -310,6 +310,7 @@ namespace BlueDiver.Game
         public void ClearTransientFx()
         {
             AudioManager.Instance?.SetBgmTempoPitch(1.0f);
+            AudioManager.Instance?.SetAbyssAmbience(0f);
             AudioManager.Instance?.UpdateTeaPourLoop(false, 0f);
             VfxOverlay.Instance?.ClearAll();
             if (PortraitViewport.FloatLayer != null)

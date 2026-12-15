@@ -83,6 +83,7 @@ namespace BlueDiver.Game
         Text _ctaLabel;
 
         GameObject _modalBackdrop;
+        RectTransform _modalCardRt;
         Image _modalBannerImg;
         Text _modalTitle;
         GameObject _phoneTabBarObj;
@@ -451,7 +452,8 @@ namespace BlueDiver.Game
             _modalBackdrop = bg.gameObject;
 
             var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
-            card.rectTransform.SetAnchors(0.055f, 0.100f, 0.945f, 0.870f);
+            _modalCardRt = card.rectTransform;
+            _modalCardRt.SetAnchors(0.055f, 0.100f, 0.945f, 0.870f);
             UiKit.AttachModalPop(card.gameObject);
 
             _modalTitle = UiKit.CreateRibbonHeader(card.transform, "深海手机", "UI/ui_banner_ocean");
@@ -657,6 +659,9 @@ namespace BlueDiver.Game
             if (_gearWingObj != null) _gearWingObj.SetActive(!lockWingsForFirstDive && !lockWingsForFirstNight);
             if (_supplyWingObj != null) _supplyWingObj.SetActive(!lockWingsForFirstDive && !lockWingsForFirstNight);
 
+            // 首潜前隐藏重复静态委托条，让海湾底部留出清爽吉卜力呼吸感（避免三层大条叠罗汉）
+            if (_commissionStripBg != null) _commissionStripBg.gameObject.SetActive(!lockWingsForFirstDive);
+
             // 未完成教学时收起旧电台长对白，改用高清晰无遮挡顶部步进指引条+脉冲箭标
             _dialogueBarObj.SetActive(false);
             if (showFtue && _tutorialBannerObj != null && _guidePointerRt != null)
@@ -666,8 +671,8 @@ namespace BlueDiver.Game
                 if (p.TutorialStep <= 1)
                 {
                     _tutorialBannerTxt.text = "玩法：①白天潜海抓鱼 → ②晚上开寿司店卖鱼 → ③升级深潜抓大鲨";
-                    _guidePointerRt.anchorMin = new Vector2(0.50f, 0.242f);
-                    _guidePointerRt.anchorMax = new Vector2(0.50f, 0.242f);
+                    _guidePointerRt.anchorMin = new Vector2(0.50f, 0.198f);
+                    _guidePointerRt.anchorMax = new Vector2(0.50f, 0.198f);
                     _guidePointerRt.sizeDelta = new Vector2(640f, 68f);
                     _guidePointerBasePos = Vector2.zero;
                     _guidePointerTxt.text = "点下方【纵身潜海】开始第一次捕鱼！▼";
@@ -778,12 +783,13 @@ namespace BlueDiver.Game
             else _app.StartDiveSession();
         }
 
-        void ClearModal(string title, string bannerPath, bool showPhoneTabs = false)
+        void ClearModal(string title, string bannerPath, bool showPhoneTabs = false, float cardMinY = 0.100f, float cardMaxY = 0.870f)
         {
             if (_haulModal != null) _haulModal.SetActive(false);
             for (int i = 0; i < _modalItems.Count; i++)
                 if (_modalItems[i] != null) Destroy(_modalItems[i]);
             _modalItems.Clear();
+            if (_modalCardRt != null) _modalCardRt.SetAnchors(0.055f, cardMinY, 0.945f, cardMaxY);
             _modalTitle.text = title;
             if (_modalBannerImg != null) _modalBannerImg.sprite = UiKit.LoadArtSprite(bannerPath);
             if (_phoneTabBarObj != null) _phoneTabBarObj.SetActive(showPhoneTabs);
@@ -811,7 +817,9 @@ namespace BlueDiver.Game
                          : tab == PhoneTab.Marinca ? $"深海手机 · 鱼塘图鉴（{_app.Progress.DiscoveredSpeciesCount()}/{GameDefs.FishCatalog.Length}）"
                          : "深海手机 · 热搜动态";
             string banner = tab == PhoneTab.Cooksta ? "UI/ui_banner_warm" : "UI/ui_banner_ocean";
-            ClearModal(title, banner, showPhoneTabs: true);
+            float minY = tab == PhoneTab.Weapons ? 0.195f : (tab == PhoneTab.Gear ? 0.155f : 0.100f);
+            float maxY = tab == PhoneTab.Weapons ? 0.815f : (tab == PhoneTab.Gear ? 0.855f : 0.875f);
+            ClearModal(title, banner, showPhoneTabs: true, cardMinY: minY, cardMaxY: maxY);
 
             for (int i = 0; i < 4; i++)
             {
@@ -846,7 +854,7 @@ namespace BlueDiver.Game
                 UiKit.FontMin, UiKit.InkCaramel, TextAnchor.MiddleLeft, false, false).rectTransform.SetAnchors(0.20f, 0.12f, 0.96f, 0.50f);
 
             SecondaryWeaponKind[] weapons = { SecondaryWeaponKind.NetGun, SecondaryWeaponKind.TranqRifle, SecondaryWeaponKind.ShockHarpoon };
-            string[] wIcons = { "UI/Icons/icon_gun_net", "UI/Icons/icon_gun_tranq", "UI/Icons/icon_harpoon_gold" };
+            string[] wIcons = { "UI/Icons/icon_gun_net", "UI/Icons/icon_gun_tranq", "UI/Icons/icon_gun_shock" };
 
             for (int i = 0; i < weapons.Length; i++)
             {
@@ -962,8 +970,8 @@ namespace BlueDiver.Game
             UiKit.CreateText("SName", srvRow.transform, $"{GameDefs.GetPermanentServerTitle(p.PermanentServers)}（{p.PermanentServers}/2）",
                 30, UiKit.InkDark, TextAnchor.MiddleLeft, true, false).rectTransform.SetAnchors(0.23f, 0.52f, 0.68f, 0.92f);
             string srvDesc = p.PermanentServers == 0
-                ? "自动擦脏盘、磨芥末与紧急救茶，专注端菜连击！"
-                : "夜晚全自动端菜、完美倒绿茶、磨芥末与擦桌";
+                ? "擦桌/磨芥末/救茶 · 专注端菜"
+                : "全自动端菜、倒绿茶、磨芥末与擦桌";
             UiKit.CreateText("SDesc", srvRow.transform, srvDesc,
                 UiKit.FontMin, UiKit.InkSub, TextAnchor.MiddleLeft, false, false).rectTransform.SetAnchors(0.23f, 0.10f, 0.68f, 0.52f);
             var srvBtn = UiKit.CreatePriceButton("Hire", srvRow.transform, "雇佣", srvCost, canHire, () =>
@@ -998,8 +1006,8 @@ namespace BlueDiver.Game
             UiKit.CreateText("FT", farmCard.transform, $"海湾养鱼场（已育 {breeders.Count} 种三星鱼）",
                 28, UiKit.InkDark, TextAnchor.MiddleLeft, true, false).rectTransform.SetAnchors(0.22f, 0.56f, 0.68f, 0.92f);
             string farmSub = pendingFarm > 0
-                ? $"离线与今日繁殖就绪：待收 {pendingFarm} 份三星鲜鱼！"
-                : (breeders.Count == 0 ? "捕获任意 ★★★ 鲜鱼自动留种，离线持续产鱼！" : "三星鱼群繁殖中，每 15 分钟与次日晨产鲜鱼！");
+                ? $"繁殖就绪 · 待收 {pendingFarm} 份三星鲜鱼！"
+                : (breeders.Count == 0 ? "捕获任意 ★★★ 鲜鱼自动留种，离线产鱼！" : "三星鱼群繁殖中，每 15 分钟与次日晨产鱼！");
             UiKit.CreateText("FS", farmCard.transform, farmSub, UiKit.FontMin,
                 pendingFarm > 0 ? UiKit.InkCaramel : UiKit.InkSub, TextAnchor.UpperLeft, false, false)
                 .rectTransform.SetAnchors(0.22f, 0.08f, 0.68f, 0.54f);
@@ -1117,14 +1125,14 @@ namespace BlueDiver.Game
         void OpenResourceGuideModal(bool isGold)
         {
             var p = _app.Progress;
-            ClearModal(isGold ? "海岛金币来源" : "美食热搜口碑", "UI/ui_banner_warm", false);
+            ClearModal(isGold ? "海岛金币来源" : "美食热搜口碑", "UI/ui_banner_warm", false, 0.200f, 0.810f);
 
             var head = MakeRowCard(172f, "UI/ui_card_gold");
             var ic = UiKit.CreateImage("Ic", head.transform, UiKit.LoadArtSprite(isGold ? "UI/Icons/icon_coin" : "UI/Icons/icon_heart_star"));
             ic.rectTransform.SetAnchors(0.04f, 0.14f, 0.24f, 0.86f);
             UiKit.CreateText("Name", head.transform, isGold ? $"当前持有：{p.Gold:N0} 金币" : $"热搜点赞：{p.CookstaLikes}（{p.CookstaRankName()}）",
                 30, UiKit.InkDark, TextAnchor.MiddleLeft, true, false).rectTransform.SetAnchors(0.26f, 0.50f, 0.96f, 0.90f);
-            UiKit.CreateText("Use", head.transform, isGold ? "用途：锻造永久副武器、升级装备、菜品升星与雇佣帮手" : "用途：提升食堂星级、解锁更多高消费评委",
+            UiKit.CreateText("Use", head.transform, isGold ? "用途：锻造永久副武器、升级装备、菜品升星与雇佣帮手" : "用途：提升店铺星级、解锁更多高消费评委",
                 UiKit.FontMin, UiKit.InkSub, TextAnchor.MiddleLeft, false, false).rectTransform.SetAnchors(0.26f, 0.12f, 0.96f, 0.50f);
 
             AddGuideSourceRow("UI/Icons/icon_dock_sushi", "夜晚开店营业", "售卖高星鲜鱼料理赚取丰厚营收", "去开店", () => { CloseModal(); _app.StartSushiNight(); });
@@ -1148,7 +1156,7 @@ namespace BlueDiver.Game
         void OpenSupplyModal()
         {
             var p = _app.Progress;
-            ClearModal($"海 上 补 给（今日 {p.AdsWatchedToday} 次）", "UI/ui_banner_warm", false);
+            ClearModal($"海 上 补 给（今日 {p.AdsWatchedToday} 次）", "UI/ui_banner_warm", false, 0.195f, 0.815f);
 
             var drift = MakeRowCard(172f, "UI/ui_card_gold");
             var ic = UiKit.CreateImage("ChestIc", drift.transform, UiKit.LoadArtSprite("UI/Icons/icon_dock_supply"));
@@ -1213,10 +1221,10 @@ namespace BlueDiver.Game
         /// <summary>纯净四区个人中心（严格遵守 avatar-profile-hub-standard：零云同步钮、零 Debug/GM 外露）。</summary>
         void OpenProfileModal()
         {
-            ClearModal("个 人 中 心", "UI/ui_banner_ocean", false);
+            ClearModal("个 人 中 心", "UI/ui_banner_ocean", false, 0.215f, 0.800f);
             var p = _app.Progress;
 
-            var card = MakeRowCard(296f, "UI/ui_dive_housing");
+            var card = MakeRowCard(284f, "UI/ui_dive_housing");
             var avFace = UiKit.CreateImage("Av", card.transform, UiKit.LoadArtSprite("UI/Icons/icon_avatar_ahai"));
             avFace.rectTransform.SetAnchors(0.04f, 0.44f, 0.24f, 0.90f);
             var avRing = UiKit.CreateImage("Ring", card.transform, UiKit.LoadArtSprite("UI/ui_avatar_ring"));
@@ -1236,11 +1244,11 @@ namespace BlueDiver.Game
 
             AddProfileStatCell(card.transform, 0, "出海天数", $"第 {p.Day} 天");
             AddProfileStatCell(card.transform, 1, "已获图鉴", $"{p.DiscoveredSpeciesCount()}/{GameDefs.FishCatalog.Length}");
-            AddProfileStatCell(card.transform, 2, "食堂星级", $"{p.CookstaRankStars()}★");
+            AddProfileStatCell(card.transform, 2, "店铺星级", $"{p.CookstaRankStars()}★");
 
-            var audioCard = MakeRowCard(176f, "UI/ui_card_cream");
-            UiKit.CreateText("AH", audioCard.transform, "声音与触感", 28, UiKit.InkDark, TextAnchor.MiddleLeft, true, false)
-                .rectTransform.SetAnchors(0.04f, 0.62f, 0.96f, 0.92f);
+            var audioCard = MakeRowCard(254f, "UI/ui_card_cream");
+            UiKit.CreateText("AH", audioCard.transform, "声音、触感与操作偏好", 28, UiKit.InkDark, TextAnchor.MiddleLeft, true, false)
+                .rectTransform.SetAnchors(0.04f, 0.72f, 0.96f, 0.94f);
 
             var bgmBtn = UiKit.CreateSkinButton("Bgm", audioCard.transform, p.BgmMuted ? "UI/Studio/Ad/ui_btn_soft_cream" : "UI/ui_btn_jade",
                 p.BgmMuted ? "音乐：关" : "音乐：开", p.BgmMuted ? UiKit.InkSub : Color.white, 26, () =>
@@ -1250,7 +1258,7 @@ namespace BlueDiver.Game
                     _app.Save();
                     OpenProfileModal();
                 }, null, true, !p.BgmMuted);
-            bgmBtn.GetComponent<RectTransform>().SetAnchors(0.04f, 0.12f, 0.34f, 0.58f);
+            bgmBtn.GetComponent<RectTransform>().SetAnchors(0.04f, 0.40f, 0.485f, 0.68f);
 
             var sfxBtn = UiKit.CreateSkinButton("Sfx", audioCard.transform, p.SfxMuted ? "UI/Studio/Ad/ui_btn_soft_cream" : "UI/ui_btn_ocean",
                 p.SfxMuted ? "音效：关" : "音效：开", p.SfxMuted ? UiKit.InkSub : Color.white, 26, () =>
@@ -1260,7 +1268,7 @@ namespace BlueDiver.Game
                     _app.Save();
                     OpenProfileModal();
                 }, null, true, !p.SfxMuted);
-            sfxBtn.GetComponent<RectTransform>().SetAnchors(0.36f, 0.12f, 0.66f, 0.58f);
+            sfxBtn.GetComponent<RectTransform>().SetAnchors(0.515f, 0.40f, 0.96f, 0.68f);
 
             bool hap = PlatformService.HapticEnabled;
             var hapBtn = UiKit.CreateSkinButton("Hap", audioCard.transform, hap ? "UI/ui_btn_amber" : "UI/Studio/Ad/ui_btn_soft_cream",
@@ -1269,7 +1277,17 @@ namespace BlueDiver.Game
                     PlatformService.SetHapticEnabled(!hap);
                     OpenProfileModal();
                 }, null, true, hap);
-            hapBtn.GetComponent<RectTransform>().SetAnchors(0.68f, 0.12f, 0.96f, 0.58f);
+            hapBtn.GetComponent<RectTransform>().SetAnchors(0.04f, 0.08f, 0.485f, 0.36f);
+
+            bool autoFire = p.AutoAimFireEnabled;
+            var autoBtn = UiKit.CreateSkinButton("AutoFire", audioCard.transform, autoFire ? "UI/ui_btn_jade" : "UI/Studio/Ad/ui_btn_soft_cream",
+                autoFire ? "单手锁射：开" : "单手锁射：关", autoFire ? Color.white : UiKit.InkSub, 26, () =>
+                {
+                    p.AutoAimFireEnabled = !p.AutoAimFireEnabled;
+                    _app.Save();
+                    OpenProfileModal();
+                }, null, true, autoFire);
+            autoBtn.GetComponent<RectTransform>().SetAnchors(0.515f, 0.08f, 0.96f, 0.36f);
 
             var socialRow = MakeRowCard(136f, "UI/ui_card_cream");
             var shareBtn = UiKit.CreateSkinButton("Share", socialRow.transform, "UI/ui_btn_jade", "分享给好友", Color.white, 28,

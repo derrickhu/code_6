@@ -29,6 +29,9 @@ namespace BlueDiver.Game
         int _sfxCursor;
         AudioSource _teaLoopSrc;
         bool _teaLoopActive;
+        AudioSource _ambLoopSrc;
+        float _abyssIntensity;
+        float _abyssTarget;
 
         readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         readonly Dictionary<string, float> _lastPlayTime = new Dictionary<string, float>();
@@ -87,9 +90,14 @@ namespace BlueDiver.Game
             _teaLoopSrc.loop = true;
             _teaLoopSrc.playOnAwake = false;
 
+            // 独立深海暗流/白鲨领地环境声道（下潜 62m+ 或遭遇 Boss 平滑淡入，营造潜艇深渊压迫感！）
+            _ambLoopSrc = gameObject.AddComponent<AudioSource>();
+            _ambLoopSrc.loop = true;
+            _ambLoopSrc.playOnAwake = false;
+
             string[] names =
             {
-                "bgm_ocean_day", "bgm_sushi_night",
+                "bgm_ocean_day", "bgm_sushi_night", "amb_abyss_deep",
                 "sfx_click", "sfx_dive_splash", "sfx_harpoon_fire",
                 "sfx_fish_hit", "sfx_fish_catch", "sfx_shark_roar",
                 "sfx_chest_open", "sfx_sushi_chop", "sfx_tea_pour",
@@ -142,13 +150,39 @@ namespace BlueDiver.Game
             if (_bgmCrossfade < 1f)
                 _bgmCrossfade = Mathf.Min(1f, _bgmCrossfade + dt / 0.45f);
 
-            float master = _bgmMuted ? 0f : _bgmBaseVol * _bgmVolume * _duckFactor;
+            _abyssIntensity = Mathf.Lerp(_abyssIntensity, _abyssTarget, dt * 2.2f);
+            float abyssBgmDip = Mathf.Lerp(1.0f, 0.72f, _abyssIntensity);
+            float master = _bgmMuted ? 0f : _bgmBaseVol * _bgmVolume * _duckFactor * abyssBgmDip;
             AudioSource active = _useBgmA ? _bgmA : _bgmB;
             AudioSource prev = _useBgmA ? _bgmB : _bgmA;
             active.volume = master * _bgmCrossfade;
             active.pitch = Mathf.Lerp(active.pitch, _bgmTargetPitch, dt * 5f);
             prev.volume = master * (1f - _bgmCrossfade);
             if (_bgmCrossfade >= 1f && prev.isPlaying) prev.Stop();
+
+            if (_ambLoopSrc != null)
+            {
+                float ambVol = (_bgmMuted || _abyssIntensity <= 0.01f) ? 0f : _abyssIntensity * 0.56f * _bgmVolume * _duckFactor;
+                if (ambVol > 0.005f)
+                {
+                    if (!_ambLoopSrc.isPlaying && _clips.TryGetValue("amb_abyss_deep", out var ambClip) && ambClip != null)
+                    {
+                        _ambLoopSrc.clip = ambClip;
+                        _ambLoopSrc.Play();
+                    }
+                    _ambLoopSrc.volume = ambVol;
+                }
+                else
+                {
+                    _ambLoopSrc.volume = 0f;
+                    if (_ambLoopSrc.isPlaying && _abyssTarget <= 0.01f) _ambLoopSrc.Stop();
+                }
+            }
+        }
+
+        public void SetAbyssAmbience(float intensity01)
+        {
+            _abyssTarget = Mathf.Clamp01(intensity01);
         }
 
         public void SetBgmTempoPitch(float targetPitch)
@@ -210,6 +244,7 @@ namespace BlueDiver.Game
             PlayerPrefs.SetInt(KeyBgmMuted, muted ? 1 : 0);
             PlayerPrefs.Save();
             if (_bgmA != null && muted) { _bgmA.volume = 0f; _bgmB.volume = 0f; }
+            if (_ambLoopSrc != null && muted) _ambLoopSrc.volume = 0f;
         }
 
         public void SetSfxMuted(bool muted)
@@ -274,6 +309,7 @@ namespace BlueDiver.Game
         {
             if (_bgmA != null && _bgmA.isPlaying) _bgmA.Pause();
             if (_bgmB != null && _bgmB.isPlaying) _bgmB.Pause();
+            if (_ambLoopSrc != null && _ambLoopSrc.isPlaying) _ambLoopSrc.Pause();
             UpdateTeaPourLoop(false, 0f);
         }
 
@@ -282,6 +318,8 @@ namespace BlueDiver.Game
             var active = _useBgmA ? _bgmA : _bgmB;
             if (active != null && !_bgmMuted && active.clip != null && !active.isPlaying)
                 active.UnPause();
+            if (_ambLoopSrc != null && !_bgmMuted && _ambLoopSrc.clip != null && _abyssTarget > 0.02f && !_ambLoopSrc.isPlaying)
+                _ambLoopSrc.UnPause();
         }
     }
 }

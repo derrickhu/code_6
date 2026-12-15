@@ -481,9 +481,9 @@ namespace BlueDiver.Sim
         {
             switch (kind)
             {
-                case SecondaryWeaponKind.NetGun: return "AoE 撒网一次活捉 3 条鱼（必出三星×2份刺身）";
-                case SecondaryWeaponKind.TranqRifle: return "远距催眠大鱼，游近三星无损活捉双倍肉份";
-                case SecondaryWeaponKind.ShockHarpoon: return "连锁高压电弧贯穿鲨鱼与 Boss，伤害翻倍";
+                case SecondaryWeaponKind.NetGun: return "广域撒网活捉多鱼，必出双份三星刺身";
+                case SecondaryWeaponKind.TranqRifle: return "远距催眠大鱼，游近三星活捉双倍肉份";
+                case SecondaryWeaponKind.ShockHarpoon: return "高压电弧贯穿鲨鱼与霸主，伤害翻倍";
                 default: return "";
             }
         }
