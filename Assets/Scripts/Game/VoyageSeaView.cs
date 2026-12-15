@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using BlueDiver.Platform;
 using BlueDiver.Sim;
@@ -38,6 +39,10 @@ namespace BlueDiver.Game
         RectTransform _boatPivot;
         RectTransform _boatVisual;
         Image _boatSpriteImg;
+        RectTransform _boatHudRoot;
+        Image _boatHpFill;
+        Text _boatHpText;
+        float _boatHpFlashTimer;
         RectTransform _searchlightCone;
         RectTransform _lighthouseBeamRt;
         RectTransform _sonarRingRt;
@@ -118,7 +123,7 @@ namespace BlueDiver.Game
         Button _cargoToggleBtn;
         Text _cargoToggleText;
 
-        // 实木船舱俄罗斯方块抽屉（仅大红/秘箱/满舱或玩家手点弹出）
+        // 极简丝滑实木船舱抽屉（零说明书、零按钮堆砌、一键/直拖自动回海！）
         GameObject _cargoDrawer;
         RectTransform _gridBoardRt;
         Text _cargoTitleText;
@@ -128,13 +133,15 @@ namespace BlueDiver.Game
         Text _stagingNameText;
         Text _stagingInfoText;
         RectTransform _stagingShapePreview;
-        GameObject _selectedBarObj;
-        Text _selectedBarText;
-        Text _cargoCoachText;
+        Button _jettisonChipBtn;
+        Text _jettisonChipLabel;
+        Button _packHeroBtn;
+        Text _packHeroLabel;
         Button _basketAdBtn;
-        Button _autoFitBtn;
+        Button _abandonPendingBtn;
         Button _rotatePendingBtn;
         Button _discardPendingBtn;
+        Coroutine _autoCloseCo;
         int _pendingRotation;
         int _selectedPlacedId = -1;
 
@@ -192,6 +199,7 @@ namespace BlueDiver.Game
             public Image Body;
             public GameObject HpBarRoot;
             public Image HpFill;
+            public Text HpText;
             public GameObject BossTagObj;
             public Text StunTag;
         }
@@ -397,6 +405,21 @@ namespace BlueDiver.Game
             _extractRingRt.sizeDelta = new Vector2(190f, 190f);
             _extractRingFill.gameObject.SetActive(false);
 
+            // 玩家摸金船头顶实体高清雕塑血条（跟随船身且永远保持水平不倒转，饱满厚实一眼看清！）
+            _boatHudRoot = UiKit.CreateRect("BoatOverheadHud", _worldRoot);
+            _boatHudRoot.sizeDelta = new Vector2(152f, 36f);
+            var boatHpFrame = UiKit.CreateSkinPanel("BoatHpFrame", _boatHudRoot, "UI/ui_hp_frame_dark", Color.white, true);
+            boatHpFrame.pixelsPerUnitMultiplier = 3.2f;
+            boatHpFrame.raycastTarget = false;
+            UiKit.Stretch(boatHpFrame.rectTransform);
+            _boatHpFill = UiKit.CreateSkinPanel("BoatHpFill", boatHpFrame.transform, "UI/ui_hp_fill_hero", Color.white, true);
+            _boatHpFill.pixelsPerUnitMultiplier = 2.4f;
+            _boatHpFill.raycastTarget = false;
+            _boatHpFill.rectTransform.SetAnchors(0.05f, 0.16f, 0.95f, 0.84f);
+            _boatHpText = UiKit.CreateText("BoatHpTxt", boatHpFrame.transform, "3/3", 24, UiKit.BrightIvory,
+                TextAnchor.MiddleCenter, true, true, UiKit.OceanOutline);
+            UiKit.Stretch(_boatHpText.rectTransform, 6f, 0f, 6f, 0f);
+
             // 全屏大气暗角 + 血潮飙红压迫感
             var fog = UiKit.CreateImage("FogMask", _seaViewport, vignetteSp, new Color(0.01f, 0.04f, 0.08f, 0.50f));
             fog.raycastTarget = false;
@@ -518,42 +541,45 @@ namespace BlueDiver.Game
                 _hullPips.Add(pip);
             }
 
-            _hullCountText = UiKit.CreateText("HullTxt", leftBox.transform, "耐久 3/3", 24, new Color(0.78f, 1f, 0.86f),
+            _hullCountText = UiKit.CreateText("HullTxt", leftBox.transform, "3/3", 25, UiKit.BrightIvory,
                 TextAnchor.MiddleRight, true, true);
             _hullCountText.rectTransform.SetAnchors(0.60f, 0.50f, 0.915f, 0.86f);
 
-            var track = UiKit.CreateSkinPanel("DreadTrack", leftBox.transform, "UI/ui_bar_track", Color.white, true);
+            var track = UiKit.CreateSkinPanel("DreadTrack", leftBox.transform, "UI/ui_hp_frame_dark", Color.white, true);
+            track.pixelsPerUnitMultiplier = 3.2f;
             track.raycastTarget = false;
-            track.rectTransform.SetAnchors(0.085f, 0.15f, 0.915f, 0.47f);
-            _dreadBarFill = UiKit.CreateSkinPanel("Fill", track.transform, "UI/ui_bar_fill_green", new Color(0.24f, 0.88f, 0.68f, 1f), true);
+            track.rectTransform.SetAnchors(0.075f, 0.12f, 0.925f, 0.48f);
+            _dreadBarFill = UiKit.CreateSkinPanel("Fill", track.transform, "UI/ui_hp_fill_hero", Color.white, true);
+            _dreadBarFill.pixelsPerUnitMultiplier = 2.4f;
             _dreadBarFill.raycastTarget = false;
-            _dreadBarFill.rectTransform.SetAnchors(0.01f, 0.08f, 0.10f, 0.92f);
-            _dreadText = UiKit.CreateText("DreadTxt", track.transform, "平潮浅海 · 暗潮 0%", 24, Color.white,
+            _dreadBarFill.rectTransform.SetAnchors(0.04f, 0.16f, 0.14f, 0.84f);
+            _dreadText = UiKit.CreateText("DreadTxt", track.transform, "暗潮 0%", 24, UiKit.BrightIvory,
                 TextAnchor.MiddleCenter, true, true);
             UiKit.Stretch(_dreadText.rectTransform);
 
-            // 右上（胶囊安全区下方）：本局实时总战利品估值 + 船舱与击杀数
+            // 右上（胶囊安全区下方）：本局实时总战利品估值 + 船舱与击杀数（纯亮金+亮象牙，彻底清零灰字！）
             var valBox = UiKit.CreateSkinPanel("ValStatus", _safeTopHud, "UI/ui_hud_dark_plate", Color.white, true);
             valBox.raycastTarget = false;
             valBox.rectTransform.SetAnchors(0.548f, 0.00f, 0.975f, 1.00f);
 
-            _haulValText = UiKit.CreateText("Val", valBox.transform, "战利 ¥0", 29, new Color(1f, 0.90f, 0.42f),
+            _haulValText = UiKit.CreateText("Val", valBox.transform, "¥0", 30, UiKit.BrightGold,
                 TextAnchor.MiddleCenter, true, true);
             _haulValText.rectTransform.SetAnchors(0.08f, 0.49f, 0.92f, 0.87f);
 
-            _holdUsageText = UiKit.CreateText("Use", valBox.transform, "舱 0/14 · 击杀 0", 24, new Color(0.78f, 0.95f, 1f),
-                TextAnchor.MiddleCenter, false, true);
-            _holdUsageText.rectTransform.SetAnchors(0.08f, 0.14f, 0.92f, 0.48f);
+            _holdUsageText = UiKit.CreateText("Use", valBox.transform, "舱 0/14 · 斩 0", 25, UiKit.BrightIvory,
+                TextAnchor.MiddleCenter, true, true);
+            _holdUsageText.rectTransform.SetAnchors(0.08f, 0.13f, 0.92f, 0.48f);
 
-            // 统一单条动态指令/猩红警报栏（与小雷达严密分区，绝不双条叠压！）
+            // 精简动态告警/起吊条（平静航行自动隐藏，零长句说教！）
             _missionPlateSp = UiKit.LoadArtSprite("UI/ui_hud_dark_plate");
             _missionCrimsonSp = UiKit.LoadArtSprite("UI/ui_banner_crimson");
             _missionStripBg = UiKit.CreateSkinPanel("MissionStrip", transform, "UI/ui_hud_dark_plate", Color.white, true);
             _missionStripBg.raycastTarget = false;
             _missionStripObj = _missionStripBg.gameObject;
-            _missionStripText = UiKit.CreateText("Txt", _missionStripBg.transform, "拖舵开船自动开炮打怪，靠近沉船自动拉链起吊！", 24,
-                new Color(1f, 0.96f, 0.72f), TextAnchor.MiddleLeft, true, true);
-            UiKit.Stretch(_missionStripText.rectTransform, 44f, 10f, 36f, 10f);
+            _missionStripText = UiKit.CreateText("Txt", _missionStripBg.transform, "", 25,
+                UiKit.BrightGold, TextAnchor.MiddleCenter, true, true);
+            UiKit.Stretch(_missionStripText.rectTransform, 44f, 8f, 44f, 8f);
+            _missionStripObj.SetActive(false);
         }
 
         void BuildMiniRadar()
@@ -597,7 +623,7 @@ namespace BlueDiver.Game
             lblPill.rectTransform.offsetMin = Vector2.zero;
             lblPill.rectTransform.offsetMax = Vector2.zero;
 
-            var lbl = UiKit.CreateText("RadarLbl", lblPill.transform, "点雷达返航", 24, new Color(0.76f, 1f, 0.86f),
+            var lbl = UiKit.CreateText("RadarLbl", lblPill.transform, "返航", 25, UiKit.BrightJade,
                 TextAnchor.MiddleCenter, true, true);
             UiKit.Stretch(lbl.rectTransform, 6f, 2f, 6f, 2f);
 
@@ -680,19 +706,21 @@ namespace BlueDiver.Game
         void BuildCargoHoldDrawer()
         {
             var drawer = UiKit.CreateSkinPanel("CargoHoldDrawer", transform, "UI/ui_hud_dark_plate", Color.white, true);
-            drawer.rectTransform.SetAnchors(0.015f, 0.032f, 0.985f, 0.682f);
+            drawer.rectTransform.SetAnchors(0.015f, 0.028f, 0.985f, 0.692f);
             _cargoDrawer = drawer.gameObject;
 
-            _cargoTitleText = UiKit.CreateText("Title", drawer.transform, "摸金船舱 · 拖拽拼格 / 点空格直塞", 26,
-                new Color(1f, 0.90f, 0.50f), TextAnchor.MiddleLeft, true, true);
-            _cargoTitleText.rectTransform.SetAnchors(0.055f, 0.905f, 0.68f, 0.958f);
+            // 极简顶栏：仅船舱容量 + 总价值（零说教短语、零灰字！）
+            _cargoTitleText = UiKit.CreateText("Title", drawer.transform, "船舱 0/14", 29,
+                UiKit.BrightGold, TextAnchor.MiddleLeft, true, true);
+            _cargoTitleText.rectTransform.SetAnchors(0.06f, 0.908f, 0.56f, 0.962f);
 
-            _cargoValHeaderText = UiKit.CreateText("Val", drawer.transform, "估值 ¥0", 28,
-                new Color(0.54f, 1f, 0.72f), TextAnchor.MiddleRight, true, true);
-            _cargoValHeaderText.rectTransform.SetAnchors(0.68f, 0.905f, 0.945f, 0.958f);
+            _cargoValHeaderText = UiKit.CreateText("Val", drawer.transform, "¥0", 31,
+                UiKit.BrightJade, TextAnchor.MiddleRight, true, true);
+            _cargoValHeaderText.rectTransform.SetAnchors(0.56f, 0.908f, 0.94f, 0.962f);
 
-            var stg = UiKit.CreateSkinPanel("StagingCard", drawer.transform, "UI/ui_hud_dark_plate", new Color(1f, 0.93f, 0.82f, 1f), true);
-            stg.rectTransform.SetAnchors(0.050f, 0.758f, 0.950f, 0.902f);
+            // 新获宝物展示卡：大图 + 名称估值 + 仅两枚精雕圆形纯图标按钮（旋转 / 弃置）
+            var stg = UiKit.CreateSkinPanel("StagingCard", drawer.transform, "UI/ui_hud_dark_plate", new Color(1f, 0.94f, 0.84f, 1f), true);
+            stg.rectTransform.SetAnchors(0.050f, 0.742f, 0.950f, 0.898f);
             _stagingCardObj = stg.gameObject;
 
             var stgDrag = stg.gameObject.AddComponent<LootDragHandle>();
@@ -700,74 +728,70 @@ namespace BlueDiver.Game
 
             _stagingIcon = UiKit.CreateImage("Icon", stg.transform, null);
             _stagingIcon.raycastTarget = false;
-            _stagingIcon.rectTransform.SetAnchors(0.03f, 0.10f, 0.165f, 0.90f);
+            _stagingIcon.rectTransform.SetAnchors(0.03f, 0.08f, 0.185f, 0.92f);
 
-            _stagingNameText = UiKit.CreateText("Name", stg.transform, "", 27, new Color(1f, 0.94f, 0.62f),
+            _stagingNameText = UiKit.CreateText("Name", stg.transform, "", 30, UiKit.BrightGold,
                 TextAnchor.MiddleLeft, true, true);
-            _stagingNameText.rectTransform.SetAnchors(0.175f, 0.50f, 0.54f, 0.92f);
+            _stagingNameText.rectTransform.SetAnchors(0.195f, 0.50f, 0.585f, 0.92f);
 
-            _stagingInfoText = UiKit.CreateText("Info", stg.transform, "", 24, new Color(0.86f, 0.96f, 1f),
-                TextAnchor.MiddleLeft, false, true);
-            _stagingInfoText.rectTransform.SetAnchors(0.175f, 0.10f, 0.54f, 0.50f);
+            _stagingInfoText = UiKit.CreateText("Info", stg.transform, "", 25, UiKit.BrightIvory,
+                TextAnchor.MiddleLeft, true, true);
+            _stagingInfoText.rectTransform.SetAnchors(0.195f, 0.10f, 0.585f, 0.50f);
 
             _stagingShapePreview = UiKit.CreateRect("ShapeMini", stg.transform);
-            _stagingShapePreview.SetAnchors(0.54f, 0.14f, 0.655f, 0.86f);
+            _stagingShapePreview.SetAnchors(0.585f, 0.14f, 0.715f, 0.86f);
 
-            _rotatePendingBtn = UiKit.CreateSkinButton("RotBtn", stg.transform, "UI/ui_btn_ocean", "旋转",
-                Color.white, 24, () =>
-                {
-                    _pendingRotation = (_pendingRotation + 1) % 4;
-                    AudioManager.Instance?.PlaySfx("sfx_grid_rotate", 0.88f);
-                    RefreshCargoDrawer();
-                });
-            _rotatePendingBtn.GetComponent<RectTransform>().SetAnchors(0.665f, 0.51f, 0.815f, 0.90f);
+            // 纯图标 3D 圆形旋转钮（点击旋转 90° 并实时刷新绿框落位！）
+            _rotatePendingBtn = UiKit.CreateCircleIconButton("RotBtn", stg.transform, "UI/icon_btn_rotate", () =>
+            {
+                _pendingRotation = (_pendingRotation + 1) % 4;
+                AudioManager.Instance?.PlaySfx("sfx_grid_rotate", 0.90f);
+                RefreshCargoDrawer();
+            });
+            _rotatePendingBtn.GetComponent<RectTransform>().SetAnchors(0.728f, 0.14f, 0.844f, 0.86f);
 
-            _discardPendingBtn = UiKit.CreateSkinButton("DiscBtn", stg.transform, "UI/ui_btn_coral", "扔海里",
-                Color.white, 24, () =>
+            // 纯图标 3D 圆形弃置钮（一键弃宝立刻回海！）
+            _discardPendingBtn = UiKit.CreateCircleIconButton("DiscBtn", stg.transform, "UI/icon_btn_toss", () =>
+            {
+                _sim?.DiscardPendingLoot();
+                AudioManager.Instance?.PlaySfx("sfx_dive_splash", 0.78f);
+                CloseCargoImmediately();
+            });
+            _discardPendingBtn.GetComponent<RectTransform>().SetAnchors(0.854f, 0.14f, 0.970f, 0.86f);
+
+            // 宽敞实木拼格船舱棋盘
+            _gridBoardRt = UiKit.CreateRect("GridBoard", drawer.transform);
+            _gridBoardRt.anchorMin = new Vector2(0.5f, 0.455f);
+            _gridBoardRt.anchorMax = new Vector2(0.5f, 0.455f);
+            _gridBoardRt.sizeDelta = new Vector2(640f, 500f);
+
+            // 仅选中舱内旧宝物时才浮现的一键「扔海里腾格」单钮（平时完全隐藏零杂乱！）
+            _jettisonChipBtn = UiKit.CreateSkinButton("JettisonChip", drawer.transform, "UI/ui_btn_coral",
+                "扔掉腾格", UiKit.BrightIvory, 26, OnClickJettisonSelected);
+            _jettisonChipBtn.GetComponent<RectTransform>().SetAnchors(0.22f, 0.154f, 0.78f, 0.214f);
+            _jettisonChipLabel = _jettisonChipBtn.GetComponentInChildren<Text>();
+            _jettisonChipBtn.gameObject.SetActive(false);
+
+            // 底部唯一主行动 CTA（可装入时 = 雕塑翡翠大钮「收入船舱」一键装入并自动回海；查看船舱时 = 「继续航行」）
+            _packHeroBtn = UiKit.CreateHeroSculptedButton("PackHeroBtn", drawer.transform, "UI/ui_hero_launch_btn",
+                "收入船舱", UiKit.BrightIvory, 36, OnClickPackHero, UiKit.EmeraldOutline, breathe: true);
+            _packHeroBtn.GetComponent<RectTransform>().SetAnchors(0.16f, 0.024f, 0.84f, 0.148f);
+            _packHeroLabel = _packHeroBtn.GetComponentInChildren<Text>();
+
+            // 仅满舱放不下时切换为清晰双钮：左【扩舱 +4格】(IAA) + 右【放弃返海】
+            _basketAdBtn = UiKit.CreateAdButton("BasketAdBtn", drawer.transform, "扩舱 +4格", true, 30, OnClickBasketAd);
+            _basketAdBtn.GetComponent<RectTransform>().SetAnchors(0.055f, 0.040f, 0.605f, 0.132f);
+            _basketAdBtn.gameObject.SetActive(false);
+
+            _abandonPendingBtn = UiKit.CreateSkinButton("AbandonPendingBtn", drawer.transform, "UI/ui_btn_coral",
+                "放弃返海", UiKit.BrightIvory, 28, () =>
                 {
                     _sim?.DiscardPendingLoot();
-                    AudioManager.Instance?.PlaySfx("sfx_dive_splash", 0.72f);
-                    RefreshCargoDrawer();
+                    AudioManager.Instance?.PlaySfx("sfx_dive_splash", 0.78f);
+                    CloseCargoImmediately();
                 });
-            _discardPendingBtn.GetComponent<RectTransform>().SetAnchors(0.825f, 0.51f, 0.97f, 0.90f);
-
-            _autoFitBtn = UiKit.CreateSkinButton("AutoFitBtn", stg.transform, "UI/ui_btn_jade", "一键装入船舱",
-                Color.white, 25, OnClickAutoFitPending);
-            _autoFitBtn.GetComponent<RectTransform>().SetAnchors(0.665f, 0.09f, 0.97f, 0.48f);
-
-            var selBar = UiKit.CreateSkinPanel("SelectedBar", drawer.transform, "UI/ui_hud_dark_plate", new Color(0.84f, 0.96f, 1f, 1f), true);
-            selBar.rectTransform.SetAnchors(0.050f, 0.684f, 0.950f, 0.752f);
-            _selectedBarObj = selBar.gameObject;
-
-            _selectedBarText = UiKit.CreateText("Txt", selBar.transform, "", 24, new Color(1f, 0.96f, 0.72f),
-                TextAnchor.MiddleLeft, true, true);
-            _selectedBarText.rectTransform.SetAnchors(0.06f, 0.12f, 0.56f, 0.88f);
-
-            var selRotBtn = UiKit.CreateSkinButton("SelRot", selBar.transform, "UI/ui_btn_ocean", "旋转 90°",
-                Color.white, 24, OnClickRotateSelected);
-            selRotBtn.GetComponent<RectTransform>().SetAnchors(0.57f, 0.14f, 0.755f, 0.86f);
-
-            var selDropBtn = UiKit.CreateSkinButton("SelDrop", selBar.transform, "UI/ui_btn_coral", "扔海里腾格",
-                Color.white, 24, OnClickJettisonSelected);
-            selDropBtn.GetComponent<RectTransform>().SetAnchors(0.765f, 0.14f, 0.945f, 0.86f);
-            _selectedBarObj.SetActive(false);
-
-            _cargoCoachText = UiKit.CreateText("CoachTxt", drawer.transform, "", 24, new Color(0.76f, 0.96f, 1f),
-                TextAnchor.MiddleCenter, true, true);
-            _cargoCoachText.rectTransform.SetAnchors(0.055f, 0.684f, 0.945f, 0.752f);
-
-            _gridBoardRt = UiKit.CreateRect("GridBoard", drawer.transform);
-            _gridBoardRt.anchorMin = new Vector2(0.5f, 0.402f);
-            _gridBoardRt.anchorMax = new Vector2(0.5f, 0.402f);
-            _gridBoardRt.sizeDelta = new Vector2(620f, 500f);
-
-            // 仅满舱痛点出现时才显示「应急吊篮(+4格)」IAA #1
-            _basketAdBtn = UiKit.CreateAdButton("BasketAdBtn", drawer.transform, "应急吊篮(+4格)", true, 26, OnClickBasketAd);
-            _basketAdBtn.GetComponent<RectTransform>().SetAnchors(0.055f, 0.042f, 0.49f, 0.120f);
-
-            var doneBtn = UiKit.CreateSkinButton("DoneCargoBtn", drawer.transform, "UI/ui_btn_jade", "收舱 · 继续激战",
-                Color.white, 28, OnClickCloseCargo);
-            doneBtn.GetComponent<RectTransform>().SetAnchors(0.51f, 0.042f, 0.945f, 0.120f);
+            _abandonPendingBtn.GetComponent<RectTransform>().SetAnchors(0.625f, 0.040f, 0.945f, 0.132f);
+            _abandonPendingBtn.gameObject.SetActive(false);
 
             _dragGhostRt = UiKit.CreateRect("DragGhost", drawer.transform);
             _dragGhostRt.sizeDelta = new Vector2(180f, 180f);
@@ -777,10 +801,10 @@ namespace BlueDiver.Game
             _dragGhostIcon = UiKit.CreateImage("GhostIc", _dragGhostRt, null);
             _dragGhostIcon.raycastTarget = false;
             UiKit.Stretch(_dragGhostIcon.rectTransform, 10f, 10f, 10f, 10f);
-            _dragJettisonHint = UiKit.CreateText("Jettison", _dragGhostRt, "松手扔入大海腾格", 25,
-                new Color(1f, 0.36f, 0.28f), TextAnchor.MiddleCenter, true, true);
+            _dragJettisonHint = UiKit.CreateText("Jettison", _dragGhostRt, "松手扔海里", 26,
+                new Color(1f, 0.42f, 0.34f), TextAnchor.MiddleCenter, true, true);
             _dragJettisonHint.rectTransform.anchoredPosition = new Vector2(0f, -104f);
-            _dragJettisonHint.rectTransform.sizeDelta = new Vector2(260f, 44f);
+            _dragJettisonHint.rectTransform.sizeDelta = new Vector2(240f, 44f);
             _dragGhostRt.gameObject.SetActive(false);
 
             _cargoDrawer.SetActive(false);
@@ -1135,15 +1159,23 @@ namespace BlueDiver.Game
                     body.preserveAspect = true;
                     body.rectTransform.sizeDelta = isBoss ? new Vector2(186f, 178f) : (isShark ? new Vector2(92f, 168f) : new Vector2(72f, 124f));
 
-                    // 世界空间实体血条（严格高于海怪旋转外接圆，360° 游动绝不压画！）
-                    var hpTrack = UiKit.CreateSkinPanel("HpTrack", root, "UI/ui_bar_track", Color.white, true);
+                    // 世界空间雕塑高对比血条（严格高于海怪旋转外接圆，360° 游动绝不压画！）
+                    var hpTrack = UiKit.CreateSkinPanel("HpTrack", root, "UI/ui_hp_frame_dark", Color.white, true);
+                    hpTrack.pixelsPerUnitMultiplier = isBoss ? 3.0f : 3.8f;
                     hpTrack.raycastTarget = false;
-                    hpTrack.rectTransform.sizeDelta = isBoss ? new Vector2(174f, 22f) : (isShark ? new Vector2(110f, 16f) : new Vector2(82f, 14f));
-                    hpTrack.rectTransform.anchoredPosition = new Vector2(0f, isBoss ? 124f : (isShark ? 108f : 84f));
-                    var hpFill = UiKit.CreateSkinPanel("Fill", hpTrack.transform, "UI/ui_bar_fill_magenta",
-                        isBoss ? new Color(1f, 0.22f, 0.22f, 1f) : new Color(1f, 0.44f, 0.24f, 1f), true);
+                    hpTrack.rectTransform.sizeDelta = isBoss ? new Vector2(198f, 36f) : (isShark ? new Vector2(132f, 28f) : new Vector2(106f, 24f));
+                    hpTrack.rectTransform.anchoredPosition = new Vector2(0f, isBoss ? 126f : (isShark ? 108f : 86f));
+                    var hpFill = UiKit.CreateSkinPanel("Fill", hpTrack.transform, "UI/ui_hp_fill_enemy", Color.white, true);
+                    hpFill.pixelsPerUnitMultiplier = 2.6f;
                     hpFill.raycastTarget = false;
-                    hpFill.rectTransform.SetAnchors(0.02f, 0.10f, 0.98f, 0.90f);
+                    hpFill.rectTransform.SetAnchors(0.05f, 0.16f, 0.95f, 0.84f);
+                    Text hpNum = null;
+                    if (isBoss)
+                    {
+                        hpNum = UiKit.CreateText("HpNum", hpTrack.transform, $"{m.Hp}/{m.MaxHp}", 24, UiKit.BrightIvory,
+                            TextAnchor.MiddleCenter, true, true, UiKit.OceanOutline);
+                        UiKit.Stretch(hpNum.rectTransform, 6f, 0f, 6f, 0f);
+                    }
                     hpTrack.gameObject.SetActive(isBoss);
 
                     GameObject bossTagObj = null;
@@ -1152,8 +1184,8 @@ namespace BlueDiver.Game
                         var bPill = UiKit.CreateSkinPanel("BossTag", root, "UI/Studio/Pills/pill_crimson", Color.white, true);
                         bPill.raycastTarget = false;
                         bPill.rectTransform.sizeDelta = new Vector2(198f, 40f);
-                        bPill.rectTransform.anchoredPosition = new Vector2(0f, 162f);
-                        var bt = UiKit.CreateText("T", bPill.transform, "深渊巨妖 · 掉大红", 24, new Color(1f, 0.94f, 0.62f),
+                        bPill.rectTransform.anchoredPosition = new Vector2(0f, 168f);
+                        var bt = UiKit.CreateText("T", bPill.transform, "深渊巨妖 · 掉大红", 24, UiKit.BrightGold,
                             TextAnchor.MiddleCenter, true, true);
                         UiKit.Stretch(bt.rectTransform, 6f, 2f, 6f, 2f);
                         bossTagObj = bPill.gameObject;
@@ -1169,7 +1201,7 @@ namespace BlueDiver.Game
                     {
                         Root = root, TelegraphVortex = tele, TelegraphBadge = telePill.gameObject, TelegraphText = teleTxt,
                         MiasmaSwirl = miasma, StunWave = stunWave, Body = body,
-                        HpBarRoot = hpTrack.gameObject, HpFill = hpFill, BossTagObj = bossTagObj, StunTag = stunTxt
+                        HpBarRoot = hpTrack.gameObject, HpFill = hpFill, HpText = hpNum, BossTagObj = bossTagObj, StunTag = stunTxt
                     };
                     _monsterVisuals[m.Id] = vis;
 
@@ -1228,12 +1260,13 @@ namespace BlueDiver.Game
                         else if (m.Kind != SeaMonsterKind.KrakenBoss)
                             vis.Body.rectTransform.localScale = Vector3.one;
 
-                        bool showHp = m.Kind == SeaMonsterKind.KrakenBoss || m.Hp < m.MaxHp;
+                        bool showHp = m.Kind == SeaMonsterKind.KrakenBoss || m.Hp < m.MaxHp || m.Alerted;
                         vis.HpBarRoot.SetActive(showHp);
                         if (showHp)
                         {
                             float ratio = Mathf.Clamp01(m.Hp / (float)Mathf.Max(1, m.MaxHp));
-                            vis.HpFill.rectTransform.anchorMax = new Vector2(Mathf.Max(0.04f, ratio * 0.98f), 0.90f);
+                            vis.HpFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.05f, 0.95f, Mathf.Max(0.05f, ratio)), 0.84f);
+                            if (vis.HpText != null) vis.HpText.text = $"{m.Hp}/{m.MaxHp}";
                         }
 
                         bool stunned = m.StunTimer > 0f;
@@ -1377,9 +1410,10 @@ namespace BlueDiver.Game
             if (hitTaken)
             {
                 TriggerShake(0.34f, 20f);
+                _boatHpFlashTimer = 0.28f;
                 AudioManager.Instance?.PlaySfx("sfx_shark_roar", 0.92f);
                 PlatformService.VibrateMedium();
-                SpawnWorldFloatLabel($"耐久 -1", new Vector2(_sim.BoatX, _sim.BoatY + 95f),
+                SpawnWorldFloatLabel("耐久 -1", new Vector2(_sim.BoatX, _sim.BoatY + 148f),
                     new Color(1f, 0.34f, 0.28f), 32);
             }
 
@@ -1642,6 +1676,33 @@ namespace BlueDiver.Game
             _boatPivot.anchoredPosition = new Vector2(_sim.BoatX, _sim.BoatY);
             _boatPivot.localRotation = Quaternion.Euler(0f, 0f, _sim.BoatHeadingDeg - 90f);
 
+            // 同步玩家摸金船头顶实体血条（水平不旋转、红黄绿三态一眼看清！）
+            if (_boatHudRoot != null)
+            {
+                bool showBoatHp = _sim.Phase == VoyagePhase.Sailing;
+                _boatHudRoot.gameObject.SetActive(showBoatHp);
+                if (showBoatHp)
+                {
+                    _boatHudRoot.anchoredPosition = new Vector2(_sim.BoatX, _sim.BoatY + 114f);
+                    float hpRatio = Mathf.Clamp01(_sim.HullHp / (float)Mathf.Max(1, _sim.MaxHullHp));
+                    _boatHpFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.05f, 0.95f, Mathf.Max(0.06f, hpRatio)), 0.84f);
+                    _boatHpFill.color = hpRatio > 0.60f
+                        ? Color.white
+                        : (hpRatio > 0.34f ? new Color(1f, 0.84f, 0.26f, 1f) : new Color(1f, 0.28f, 0.24f, 1f));
+                    _boatHpText.text = $"{_sim.HullHp}/{_sim.MaxHullHp}";
+                    if (_boatHpFlashTimer > 0f)
+                    {
+                        _boatHpFlashTimer = Mathf.Max(0f, _boatHpFlashTimer - dt);
+                        float sc = 1f + 0.16f * (_boatHpFlashTimer / 0.28f);
+                        _boatHudRoot.localScale = Vector3.one * sc;
+                    }
+                    else
+                    {
+                        _boatHudRoot.localScale = Vector3.one;
+                    }
+                }
+            }
+
             // 无敌闪烁保护反馈
             if (_boatSpriteImg != null)
             {
@@ -1881,79 +1942,72 @@ namespace BlueDiver.Game
                     ? (_sim.HullHp <= 1 ? new Color(1f, 0.44f, 0.36f, 1f) : Color.white)
                     : new Color(0.28f, 0.32f, 0.36f, 0.48f);
             }
-            _hullCountText.text = $"耐久 {_sim.HullHp}/{_sim.MaxHullHp}";
-            _hullCountText.color = _sim.HullHp <= 1 ? new Color(1f, 0.38f, 0.30f) : new Color(0.76f, 1f, 0.86f);
+            _hullCountText.text = $"{_sim.HullHp}/{_sim.MaxHullHp}";
+            _hullCountText.color = _sim.HullHp <= 1 ? new Color(1f, 0.42f, 0.34f) : UiKit.BrightIvory;
 
             float d01 = Mathf.Clamp01(_sim.Dread / 100f);
-            _dreadBarFill.rectTransform.anchorMax = new Vector2(Mathf.Max(0.06f, d01 * 0.99f), 0.92f);
+            _dreadBarFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.04f, 0.96f, Mathf.Max(0.06f, d01)), 0.84f);
             _dreadBarFill.color = d01 >= 0.75f
                 ? new Color(1f, 0.24f, 0.22f)
-                : (d01 >= 0.42f ? new Color(1f, 0.70f, 0.22f) : new Color(0.28f, 0.92f, 0.72f));
-            string stateWord = d01 >= 0.78f ? "血潮狂暴" : (d01 >= 0.42f ? "巨妖猎杀" : "平潮浅海");
-            _dreadText.text = $"{stateWord} · 暗潮 {Mathf.RoundToInt(_sim.Dread)}%";
+                : (d01 >= 0.42f ? new Color(1f, 0.74f, 0.22f) : Color.white);
+            _dreadText.text = d01 >= 0.78f ? "血潮狂暴" : $"暗潮 {Mathf.RoundToInt(_sim.Dread)}%";
 
             int val = _sim.TotalHaulValue;
-            _haulValText.text = $"战利 ¥{val:N0}";
-            _holdUsageText.text = $"舱 {_sim.Hold.GetOccupiedLootCells()}/{_sim.Hold.GetTotalUsableCells()} · 击杀 {_sim.MonstersKilled}";
+            _haulValText.text = $"¥{val:N0}";
+            _holdUsageText.text = $"舱 {_sim.Hold.GetOccupiedLootCells()}/{_sim.Hold.GetTotalUsableCells()} · 斩 {_sim.MonstersKilled}";
 
-            bool showMission = _sim.Phase == VoyagePhase.Sailing;
-            _missionStripObj.SetActive(showMission);
-            if (showMission)
+            // 精简动态告警条：平静航行彻底隐藏，仅事件/红涡/起吊/撤离时亮出极短高信噪比提示！
+            if (_sim.Phase != VoyagePhase.Sailing)
             {
-                bool showBan = _sim.EventBannerTimer > 0f && !string.IsNullOrEmpty(_sim.LastEventBanner);
-                bool bossWarning = false;
-                for (int i = 0; i < _sim.Monsters.Count; i++)
-                    if (_sim.Monsters[i].TelegraphTimer > 0f) { bossWarning = true; break; }
+                _missionStripObj.SetActive(false);
+                return;
+            }
+            bool showBan = _sim.EventBannerTimer > 0f && !string.IsNullOrEmpty(_sim.LastEventBanner);
+            bool bossWarning = false;
+            for (int i = 0; i < _sim.Monsters.Count; i++)
+                if (_sim.Monsters[i].TelegraphTimer > 0f) { bossWarning = true; break; }
 
-                if (showBan)
-                {
-                    _missionStripBg.sprite = _missionCrimsonSp;
-                    _missionStripBg.color = Color.white;
-                    _missionStripText.alignment = TextAnchor.MiddleCenter;
-                    UiKit.Stretch(_missionStripText.rectTransform, 64f, 6f, 64f, 6f);
-                    _missionStripText.text = _sim.LastEventBanner;
-                }
-                else
-                {
-                    _missionStripBg.sprite = _missionPlateSp;
-                    _missionStripText.alignment = TextAnchor.MiddleLeft;
-                    UiKit.Stretch(_missionStripText.rectTransform, 44f, 10f, 36f, 10f);
-                    if (_sim.ExtractCharge > 0.02f)
-                    {
-                        _missionStripBg.color = new Color(0.76f, 1f, 0.86f, 1f);
-                        _missionStripText.text = $"灯塔撤离中 {Mathf.RoundToInt(_sim.ExtractCharge * 100)}% · 稳住船身回港变现！";
-                    }
-                    else if (bossWarning)
-                    {
-                        _missionStripBg.sprite = _missionCrimsonSp;
-                        _missionStripBg.color = Color.white;
-                        _missionStripText.alignment = TextAnchor.MiddleCenter;
-                        UiKit.Stretch(_missionStripText.rectTransform, 64f, 6f, 64f, 6f);
-                        _missionStripText.text = "【红涡预警】巨妖即将破水，准备走位集火或涡轮撤离！";
-                    }
-                    else if (_sim.ActiveHoistWreckId >= 0)
-                    {
-                        var hw = _sim.FindWreck(_sim.ActiveHoistWreckId);
-                        int pct = hw != null ? Mathf.RoundToInt(hw.HoistProgress * 100f) : 0;
-                        _missionStripBg.color = new Color(1f, 0.92f, 0.72f, 1f);
-                        _missionStripText.text = $"锚链起吊中 {pct}%！绕圈走位自动开炮轰退围攻海怪！";
-                    }
-                    else if (_sim.Dread >= 42f)
-                    {
-                        _missionStripBg.color = new Color(1f, 0.72f, 0.68f, 1f);
-                        _missionStripText.text = $"巨妖已现身！集火屠妖爆大红，或点右上雷达冲灯塔带走 ¥{val:N0}！";
-                    }
-                    else if (_sim.TotalHaulValue == 0)
-                    {
-                        _missionStripBg.color = Color.white;
-                        _missionStripText.text = "拖舵走位自动开炮打怪，靠近沉船自动拉链起吊夺宝！";
-                    }
-                    else
-                    {
-                        _missionStripBg.color = Color.white;
-                        _missionStripText.text = $"已携 ¥{val:N0} · 往北打鲨鱼抢大红，或点右上雷达回灯塔变现！";
-                    }
-                }
+            if (showBan)
+            {
+                _missionStripObj.SetActive(true);
+                _missionStripBg.sprite = _missionCrimsonSp;
+                _missionStripBg.color = Color.white;
+                _missionStripText.alignment = TextAnchor.MiddleCenter;
+                UiKit.Stretch(_missionStripText.rectTransform, 64f, 6f, 64f, 6f);
+                _missionStripText.text = _sim.LastEventBanner;
+            }
+            else if (bossWarning)
+            {
+                _missionStripObj.SetActive(true);
+                _missionStripBg.sprite = _missionCrimsonSp;
+                _missionStripBg.color = Color.white;
+                _missionStripText.alignment = TextAnchor.MiddleCenter;
+                UiKit.Stretch(_missionStripText.rectTransform, 64f, 6f, 64f, 6f);
+                _missionStripText.text = "红涡预警 · 巨妖即将破水！";
+            }
+            else if (_sim.ExtractCharge > 0.02f)
+            {
+                _missionStripObj.SetActive(true);
+                _missionStripBg.sprite = _missionPlateSp;
+                _missionStripBg.color = new Color(0.76f, 1f, 0.86f, 1f);
+                _missionStripText.alignment = TextAnchor.MiddleCenter;
+                UiKit.Stretch(_missionStripText.rectTransform, 32f, 8f, 32f, 8f);
+                _missionStripText.text = $"灯塔撤离 {Mathf.RoundToInt(_sim.ExtractCharge * 100)}%";
+            }
+            else if (_sim.ActiveHoistWreckId >= 0)
+            {
+                var hw = _sim.FindWreck(_sim.ActiveHoistWreckId);
+                int pct = hw != null ? Mathf.RoundToInt(hw.HoistProgress * 100f) : 0;
+                _missionStripObj.SetActive(true);
+                _missionStripBg.sprite = _missionPlateSp;
+                _missionStripBg.color = new Color(1f, 0.94f, 0.74f, 1f);
+                _missionStripText.alignment = TextAnchor.MiddleCenter;
+                UiKit.Stretch(_missionStripText.rectTransform, 32f, 8f, 32f, 8f);
+                _missionStripText.text = $"锚链起吊 {pct}%";
+            }
+            else
+            {
+                _missionStripObj.SetActive(false);
             }
         }
 
@@ -2024,8 +2078,8 @@ namespace BlueDiver.Game
                 ClearAutoNav();
                 _joyBaseRt.gameObject.SetActive(false);
                 int atRisk = _sim.TotalHaulValue;
-                _rescueDescText.text = $"战船遭深海怪群重创即将沉没！\n本局 ¥{atRisk:N0} 宝物与赏金即将全部沉海归零！";
-                _rescueBtnLabel.text = $"满血无敌复活·震飞海怪（保住 ¥{atRisk:N0}！）";
+                _rescueDescText.text = $"船体破裂！¥{atRisk:N0} 战利品即将沉海！";
+                _rescueBtnLabel.text = $"满血无敌复活（保住 ¥{atRisk:N0}）";
             }
         }
 
@@ -2122,7 +2176,7 @@ namespace BlueDiver.Game
             _navWaypointWorld = new Vector2(VoyageSim.LighthouseX, VoyageSim.LighthouseY);
             AudioManager.Instance?.PlayClick();
             PlatformService.VibrateLight();
-            UiKit.SpawnFloatingToast("已锁定南方灯塔航线，全速返航变现！", new Vector2(0f, 180f), new Color(0.56f, 1f, 0.78f), 28);
+            _sim.SetBanner("全速返航灯塔！", 1.8f);
         }
 
         void OnClickSonarPulse()
@@ -2134,9 +2188,7 @@ namespace BlueDiver.Game
                 TriggerShake(0.20f, 12f);
                 PlatformService.VibrateMedium();
                 if (killed > 0)
-                    UiKit.SpawnFloatingToast($"重击声呐轰杀 {killed} 只海怪！", new Vector2(0f, 200f), new Color(0.42f, 0.98f, 1f), 34);
-                else if (hitCount > 0)
-                    UiKit.SpawnFloatingToast($"重击声呐震飞并晕眩 {hitCount} 只海怪！", new Vector2(0f, 200f), new Color(0.42f, 0.98f, 1f), 32);
+                    SpawnWorldFloatLabel($"声呐斩 {killed} 怪!", new Vector2(_sim.BoatX, _sim.BoatY + 150f), new Color(0.42f, 0.98f, 1f), 32);
             }
         }
 
@@ -2147,49 +2199,71 @@ namespace BlueDiver.Game
             {
                 AudioManager.Instance?.PlaySfx("sfx_dive_splash", 0.85f, 1.25f);
                 PlatformService.VibrateLight();
-                UiKit.SpawnFloatingToast("涡轮喷火全开！极速冲刺甩尾！", new Vector2(0f, 160f), new Color(1f, 0.88f, 0.42f), 30);
             }
         }
 
         void OnClickOpenCargo()
         {
             if (_sim == null) return;
+            if (_autoCloseCo != null) { StopCoroutine(_autoCloseCo); _autoCloseCo = null; }
             _sim.OpenCargoDrawer();
             _lastSyncedPhase = _sim.Phase;
             SyncOverlayVisibility();
         }
 
-        void OnClickCloseCargo()
+        void CloseCargoImmediately()
         {
-            if (_sim == null) return;
-            if (_sim.PendingLoot != null && !_sim.PendingLoot.IsPlaced)
-            {
-                if (_sim.TryAutoFitPendingLoot())
-                {
-                    AudioManager.Instance?.PlaySfx("sfx_grid_snap", 0.92f);
-                    UiKit.SpawnFloatingToast("已自动装入船舱！", new Vector2(0f, 160f), new Color(0.54f, 1f, 0.74f), 28);
-                }
-                else
-                {
-                    UiKit.SpawnFloatingToast("大红放不下！点选旧杂货扔海里腾格，或点左下【应急吊篮】！",
-                        new Vector2(0f, 220f), new Color(1f, 0.74f, 0.36f), 26);
-                    return;
-                }
-            }
+            if (_autoCloseCo != null) { StopCoroutine(_autoCloseCo); _autoCloseCo = null; }
             _selectedPlacedId = -1;
             _sim.CloseCargoDrawer(true);
             _lastSyncedPhase = _sim.Phase;
             SyncOverlayVisibility();
         }
 
-        // =================== 零重叠精准多联骨牌实木船舱渲染与交互 ===================
+        IEnumerator AutoCloseCargoAfterSnap()
+        {
+            RefreshCargoDrawer();
+            yield return new WaitForSecondsRealtime(0.28f);
+            _autoCloseCo = null;
+            if (_sim != null && _sim.Phase == VoyagePhase.CargoPacking && _sim.PendingLoot == null)
+                CloseCargoImmediately();
+        }
+
+        void OnClickPackHero()
+        {
+            if (_sim == null) return;
+            if (_sim.PendingLoot != null && !_sim.PendingLoot.IsPlaced)
+            {
+                // 优先落入当前推荐绿框位（与玩家看到的绿框 100% 一致！）
+                bool ok = _hasSuggestedFit
+                    ? _sim.TryPlacePendingLoot(_suggestGx, _suggestGy, _suggestRot)
+                    : _sim.TryAutoFitPendingLoot();
+                if (ok)
+                {
+                    AudioManager.Instance?.PlaySfx("sfx_grid_snap", 0.96f);
+                    PlatformService.VibrateMedium();
+                    VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_starburst", new Vector2(0f, -120f), 260f,
+                        new Color(0.54f, 1f, 0.78f, 0.96f), 0.36f, 0.35f, 1.35f, 0f, 90f);
+                    if (_autoCloseCo != null) StopCoroutine(_autoCloseCo);
+                    _autoCloseCo = StartCoroutine(AutoCloseCargoAfterSnap());
+                }
+                else
+                {
+                    RefreshCargoDrawer();
+                }
+                return;
+            }
+            CloseCargoImmediately();
+        }
+
+        // =================== 极简丝滑实木船舱渲染与交互（零按钮堆砌、一触即入舱！） ===================
         void RefreshCargoDrawer()
         {
             if (_sim == null) return;
             var hold = _sim.Hold;
 
-            _cargoValHeaderText.text = $"总战利 ¥{_sim.TotalHaulValue:N0}";
-            _cargoTitleText.text = $"船舱 {hold.GetOccupiedLootCells()}/{hold.GetTotalUsableCells()} 格 · 拖放或点空格直塞";
+            _cargoTitleText.text = $"船舱 {hold.GetOccupiedLootCells()}/{hold.GetTotalUsableCells()}";
+            _cargoValHeaderText.text = $"¥{_sim.TotalHaulValue:N0}";
 
             CargoLootItem selectedItem = FindPlacedItemById(_selectedPlacedId);
             if (selectedItem == null) _selectedPlacedId = -1;
@@ -2204,47 +2278,35 @@ namespace BlueDiver.Game
                 _stagingIcon.sprite = UiKit.LoadArtSprite("Sprites/" + p.Def.SpriteName);
                 _stagingNameText.text = p.Def.Name;
                 _stagingNameText.color = p.Def.Rarity == LootRarity.Mythic
-                    ? new Color(1f, 0.42f, 0.34f)
-                    : new Color(1f, 0.94f, 0.62f);
+                    ? new Color(1f, 0.44f, 0.36f)
+                    : UiKit.BrightGold;
                 string cleanShape = p.Def.ShapeLabel.Replace("·大红", "").Replace("·秘箱", "");
-                _stagingInfoText.text = $"{GameDefs.GetRarityName(p.Def.Rarity)} · {cleanShape} · ¥{p.EstimatedValue:N0}";
+                _stagingInfoText.text = $"¥{p.EstimatedValue:N0} · {cleanShape}";
 
                 _hasSuggestedFit = hold.TryFindFit(p.Def, _pendingRotation, out _suggestGx, out _suggestGy, out _suggestRot);
-                _autoFitBtn.interactable = _hasSuggestedFit;
-                _autoFitBtn.GetComponentInChildren<Text>().text = _hasSuggestedFit ? "一键装入船舱" : "舱满 · 腾格或开吊篮";
                 RebuildStagingPreview();
             }
 
-            _selectedBarObj.SetActive(selectedItem != null);
-            _cargoCoachText.gameObject.SetActive(selectedItem == null);
-            if (selectedItem != null)
+            // 选中舱内旧宝物时仅浮现 1 枚清晰「扔掉腾格」单钮
+            bool showJet = selectedItem != null;
+            _jettisonChipBtn.gameObject.SetActive(showJet);
+            if (showJet) _jettisonChipLabel.text = $"扔掉【{selectedItem.Def.Name}】腾格";
+
+            // 底部行动区严格二元极简：可装入/查看 = 单枚雕塑大钮；满舱塞不下 = 扩舱 +4格 | 放弃返海
+            bool fullBlocked = hasPending && !_hasSuggestedFit;
+            _packHeroBtn.gameObject.SetActive(!fullBlocked);
+            _basketAdBtn.gameObject.SetActive(fullBlocked && !hold.EmergencyBasketActive);
+            _abandonPendingBtn.gameObject.SetActive(fullBlocked);
+            if (fullBlocked && hold.EmergencyBasketActive)
             {
-                _selectedBarText.text = $"已选：{selectedItem.Def.Name} (¥{selectedItem.EstimatedValue:N0})";
-            }
-            else if (hasPending)
-            {
-                if (_hasSuggestedFit)
-                {
-                    _cargoCoachText.text = "绿框为推荐空位：点【一键装入】、点任意空槽或直接拖拽入舱！";
-                    _cargoCoachText.color = new Color(0.62f, 1f, 0.78f);
-                }
-                else
-                {
-                    var cheap = _sim.GetCheapestPlacedItem();
-                    _cargoCoachText.text = cheap != null
-                        ? $"放不下！点选【{cheap.Def.Name} ¥{cheap.EstimatedValue:N0}】扔海里腾格，或开【应急吊篮+4格】！"
-                        : "空间不足！展开左下【应急吊篮 +4格】直接保住这件大红！";
-                    _cargoCoachText.color = new Color(1f, 0.80f, 0.38f);
-                }
+                _abandonPendingBtn.GetComponent<RectTransform>().SetAnchors(0.20f, 0.040f, 0.80f, 0.132f);
             }
             else
             {
-                _cargoCoachText.text = "点击舱内宝物可旋转或扔海里腾格，按住拖拽可自由重排！";
-                _cargoCoachText.color = new Color(0.76f, 0.94f, 1f);
+                _abandonPendingBtn.GetComponent<RectTransform>().SetAnchors(0.625f, 0.040f, 0.945f, 0.132f);
             }
-
-            bool showBasket = !hold.EmergencyBasketActive && (hasPending && !_hasSuggestedFit || hold.GetFreeCellCount() <= 4);
-            _basketAdBtn.gameObject.SetActive(showBasket);
+            if (!fullBlocked && _packHeroLabel != null)
+                _packHeroLabel.text = hasPending ? "收入船舱" : "继续航行";
 
             for (int i = _gridBoardRt.childCount - 1; i >= 0; i--)
                 Destroy(_gridBoardRt.GetChild(i).gameObject);
@@ -2252,17 +2314,17 @@ namespace BlueDiver.Game
             _placedItemViews.Clear();
 
             float maxBoardW = 860f;
-            float maxBoardH = hasPending ? 460f : 620f;
+            float maxBoardH = hasPending ? 485f : 630f;
             _cellGap = 7f;
             float sizeW = (maxBoardW - _cellGap * (hold.Cols - 1)) / hold.Cols;
             float sizeH = (maxBoardH - _cellGap * (hold.Rows - 1)) / hold.Rows;
-            _cellSize = Mathf.Clamp(Mathf.Min(sizeW, sizeH), 66f, 110f);
+            _cellSize = Mathf.Clamp(Mathf.Min(sizeW, sizeH), 68f, 112f);
 
             float boardW = hold.Cols * _cellSize + (hold.Cols - 1) * _cellGap;
             float boardH = hold.Rows * _cellSize + (hold.Rows - 1) * _cellGap;
             _gridBoardRt.sizeDelta = new Vector2(boardW, boardH);
-            _gridBoardRt.anchorMin = new Vector2(0.5f, hasPending ? 0.395f : 0.445f);
-            _gridBoardRt.anchorMax = new Vector2(0.5f, hasPending ? 0.395f : 0.445f);
+            _gridBoardRt.anchorMin = new Vector2(0.5f, hasPending ? 0.460f : 0.515f);
+            _gridBoardRt.anchorMax = new Vector2(0.5f, hasPending ? 0.460f : 0.515f);
             _gridBoardRt.anchoredPosition = Vector2.zero;
 
             var suggestCells = new HashSet<GridCell>();
@@ -2422,10 +2484,10 @@ namespace BlueDiver.Game
                 {
                     AudioManager.Instance?.PlaySfx("sfx_grid_snap", 0.96f);
                     PlatformService.VibrateMedium();
-                    RefreshCargoDrawer();
+                    if (_autoCloseCo != null) StopCoroutine(_autoCloseCo);
+                    _autoCloseCo = StartCoroutine(AutoCloseCargoAfterSnap());
                     return;
                 }
-                UiKit.SpawnFloatingToast("此处格子不够，可先点【旋转】或拖到更大空位！", new Vector2(0f, 180f), new Color(1f, 0.78f, 0.42f), 26);
                 return;
             }
 
@@ -2471,31 +2533,14 @@ namespace BlueDiver.Game
             return false;
         }
 
-        void OnClickRotateSelected()
-        {
-            var sel = FindPlacedItemById(_selectedPlacedId);
-            if (sel == null) return;
-            if (_sim.Hold.TryRotateInPlace(sel))
-            {
-                AudioManager.Instance?.PlaySfx("sfx_grid_rotate", 0.90f);
-                PlatformService.VibrateLight();
-                RefreshCargoDrawer();
-            }
-            else
-            {
-                UiKit.SpawnFloatingToast("周围空间受限，先拖到空处或点空槽移动！", new Vector2(0f, 180f), new Color(1f, 0.78f, 0.42f), 26);
-            }
-        }
-
         void OnClickJettisonSelected()
         {
             var sel = FindPlacedItemById(_selectedPlacedId);
             if (sel == null) return;
-            string name = sel.Def.Name;
             _sim.Hold.RemoveItem(sel.InstanceId);
             _selectedPlacedId = -1;
-            AudioManager.Instance?.PlaySfx("sfx_dive_splash", 0.80f);
-            UiKit.SpawnFloatingToast($"已将【{name}】扔海里腾出船舱！", new Vector2(0f, 200f), new Color(1f, 0.70f, 0.42f), 28);
+            AudioManager.Instance?.PlaySfx("sfx_dive_splash", 0.82f);
+            PlatformService.VibrateLight();
             RefreshCargoDrawer();
         }
 
@@ -2645,54 +2690,43 @@ namespace BlueDiver.Game
                     PlatformService.VibrateMedium();
                     if (_dragFromPending)
                     {
-                        UiKit.SpawnFloatingToast($"咔哒！{_dragItem.Def.Name} 严丝合缝入舱！",
-                            new Vector2(0f, 200f), new Color(0.56f, 1f, 0.76f), 30);
+                        _dragItem = null;
+                        if (_autoCloseCo != null) StopCoroutine(_autoCloseCo);
+                        _autoCloseCo = StartCoroutine(AutoCloseCargoAfterSnap());
+                        return;
                     }
                 }
             }
             else if (!_dragFromPending && _dragJettisonHint.gameObject.activeSelf)
             {
-                string name = _dragItem.Def.Name;
                 _sim.Hold.RemoveItem(_dragItem.InstanceId);
                 if (_selectedPlacedId == _dragItem.InstanceId) _selectedPlacedId = -1;
                 AudioManager.Instance?.PlaySfx("sfx_dive_splash", 0.78f);
-                UiKit.SpawnFloatingToast($"已将【{name}】扔入大海腾出船舱！",
-                    new Vector2(0f, 200f), new Color(1f, 0.66f, 0.44f), 28);
             }
 
             _dragItem = null;
             RefreshCargoDrawer();
         }
 
-        void OnClickAutoFitPending()
-        {
-            if (_sim == null || _sim.PendingLoot == null) return;
-            string name = _sim.PendingLoot.Def.Name;
-            if (_sim.TryAutoFitPendingLoot())
-            {
-                AudioManager.Instance?.PlaySfx("sfx_grid_snap", 0.96f);
-                PlatformService.VibrateMedium();
-                UiKit.SpawnFloatingToast($"咔哒！{name} 已装入船舱！", new Vector2(0f, 200f), new Color(0.56f, 1f, 0.76f), 30);
-                RefreshCargoDrawer();
-            }
-            else
-            {
-                UiKit.SpawnFloatingToast("舱满！点选廉价杂货扔海里腾格，或点左下【应急吊篮+4格】！",
-                    new Vector2(0f, 220f), new Color(1f, 0.74f, 0.36f), 26);
-            }
-        }
-
         void OnClickBasketAd()
         {
             if (_sim == null || _sim.Hold.EmergencyBasketActive) return;
-            _app.RequestRewardedAd("cargo_basket", "水手正在甲板加挂 4 格应急吊篮...", () =>
+            _app.RequestRewardedAd("cargo_basket", "正在展开 4 格应急吊篮...", () =>
             {
                 if (_sim.ApplyAdEmergencyBasket())
                 {
                     AudioManager.Instance?.PlaySfx("sfx_upgrade_levelup", 0.94f);
-                    UiKit.SpawnFloatingToast("应急吊篮已展开（+4 宝物格）！快装入大红！",
-                        new Vector2(0f, 220f), new Color(1f, 0.92f, 0.44f), 32);
-                    RefreshCargoDrawer();
+                    // 扩舱成功后直接顺手将新宝物装入并丝滑返回海战！
+                    if (_sim.PendingLoot != null && _sim.TryAutoFitPendingLoot())
+                    {
+                        AudioManager.Instance?.PlaySfx("sfx_grid_snap", 0.96f);
+                        if (_autoCloseCo != null) StopCoroutine(_autoCloseCo);
+                        _autoCloseCo = StartCoroutine(AutoCloseCargoAfterSnap());
+                    }
+                    else
+                    {
+                        RefreshCargoDrawer();
+                    }
                 }
             });
         }

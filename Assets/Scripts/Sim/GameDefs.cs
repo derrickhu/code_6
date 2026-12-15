@@ -425,24 +425,24 @@ namespace BlueDiver.Sim
         {
             ShipUpgradeType.CargoHold => lv switch
             {
-                1 => "4×4 → 5×4 货舱（+4 宝物格）",
-                2 => "5×4 → 5×5 货舱（+5 宝物格）",
-                3 => "5×5 → 6×5 货舱（+5 宝物格）",
-                4 => "6×5 → 6×6 巨型货舱（+6 格）",
-                _ => "6×6 满级巨型船舱",
+                1 => "4×4 → 5×4（+4 格）",
+                2 => "5×4 → 5×5（+5 格）",
+                3 => "5×5 → 6×5（+5 格）",
+                4 => "6×5 → 6×6（+6 格）",
+                _ => "6×6 满级货舱",
             },
             ShipUpgradeType.Engine => lv == 2
-                ? "航速大涨 + 引擎缩至 1 格（净腾 1 宝物格！）"
-                : (lv < 5 ? $"巡航速度 +{32} · 涡轮喷火甩尾" : "满级深渊双涡轮"),
+                ? "航速大涨 · 引擎缩至 1 格"
+                : (lv < 5 ? "巡航速度 +32 · 疾驰甩怪" : "满级双涡轮引擎"),
             ShipUpgradeType.Winch => lv < 5
-                ? $"{GetCannonBarrelCount(lv)} 联 → {GetCannonBarrelCount(lv + 1)} 联自动鱼叉炮 · 伤害 {GetCannonDamage(lv)}→{GetCannonDamage(lv + 1)} · 起吊更快"
-                : "满级五联深渊屠魔重炮",
+                ? $"{GetCannonBarrelCount(lv)}→{GetCannonBarrelCount(lv + 1)}联鱼叉炮 · 伤害 {GetCannonDamage(lv + 1)}"
+                : "满级五联鱼叉重炮",
             ShipUpgradeType.Hull => lv < 5
                 ? $"船体耐久 {GetMaxHullHp(lv)} → {GetMaxHullHp(lv + 1)} 格"
-                : $"满级 {GetMaxHullHp(5)} 格深海钢甲",
+                : $"满级 {GetMaxHullHp(5)} 格钢甲",
             ShipUpgradeType.Sonar => lv < 5
-                ? $"声呐轰击伤害 {GetSonarDamage(lv)}→{GetSonarDamage(lv + 1)} · 震退晕眩更久"
-                : "满级高压破渊重击声呐",
+                ? $"轰伤 {GetSonarDamage(lv + 1)} · 晕眩 {GetSonarStunDuration(lv + 1):0.0}s"
+                : "满级重击声呐",
             _ => "",
         };
 

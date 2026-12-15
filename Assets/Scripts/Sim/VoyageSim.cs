@@ -625,7 +625,7 @@ namespace BlueDiver.Sim
                     Value = item.EstimatedValue,
                     Label = item.Def.Name,
                 });
-                SetBanner($"起吊成功！【{item.Def.Name} ¥{item.EstimatedValue:N0}】已自动入舱！", 2.2f);
+                SetBanner($"入舱：{item.Def.Name} ¥{item.EstimatedValue:N0}", 1.8f);
                 return;
             }
 
@@ -642,8 +642,8 @@ namespace BlueDiver.Sim
                 Label = item.Def.Name,
             });
             SetBanner(item.Def.Rarity == LootRarity.Mythic
-                ? $"惊天大红！捞出【{item.Def.Name}】估价 ¥{item.EstimatedValue:N0}！速塞船舱！"
-                : $"船舱告急！请腾格装入【{item.Def.Name} ¥{item.EstimatedValue:N0}】！", 2.8f);
+                ? $"大红！【{item.Def.Name}】¥{item.EstimatedValue:N0}"
+                : $"船舱已满 · 请整理入舱", 2.2f);
         }
 
         void StepAutoHarpoonCannon()
@@ -807,7 +807,7 @@ namespace BlueDiver.Sim
                 var mythicDef = RollBossMythicLoot();
                 int mythicVal = (int)Math.Round(mythicDef.BaseValue * Zone.ValueMultiplier * 1.15f);
                 var bossLoot = Hold.CreateUnplacedItem(mythicDef, mythicVal, true);
-                SetBanner($"屠杀深渊巨妖！爆出传世大红【{mythicDef.Name}】+ ¥{m.GoldBounty:N0} 赏金！", 3.2f);
+                SetBanner($"屠妖大红！【{mythicDef.Name}】+¥{m.GoldBounty:N0}", 2.6f);
                 AwardLootItem(bossLoot, m.X, m.Y);
             }
         }
@@ -864,7 +864,7 @@ namespace BlueDiver.Sim
                     if (ExtractCharge >= 1f)
                     {
                         Phase = VoyagePhase.Extracted;
-                        SetBanner("安全驶入灯塔港湾！满载战利品撤离成功！", 2.6f);
+                        SetBanner("灯塔安全撤离！", 2.0f);
                     }
                 }
                 else
@@ -920,7 +920,7 @@ namespace BlueDiver.Sim
                             Y = m.Y,
                             Label = "深渊巨妖破水而出！"
                         });
-                        SetBanner("深渊巨妖破水猎杀！集火轰杀爆大红，或拍涡轮冲灯塔！", 3.0f);
+                        SetBanner("深渊巨妖破水而出！", 2.4f);
                     }
                 }
             }
@@ -959,7 +959,7 @@ namespace BlueDiver.Sim
                 Y = boss.Y,
                 Label = frenzy ? "【血潮狂暴】第二只深渊巨妖正在破水而出！" : "【深渊预警】巨妖嗅到宝气正在沸水浮现！",
             });
-            SetBanner(frenzy ? "【血潮狂暴】深渊巨妖正在破水浮现！" : "【红涡预警】深渊巨妖 2.5 秒后破水而出！", 2.8f);
+            SetBanner(frenzy ? "血潮狂暴 · 巨妖来袭！" : "红涡预警 · 巨妖 2.5s 破水！", 2.6f);
             return boss;
         }
 
@@ -1049,18 +1049,18 @@ namespace BlueDiver.Sim
                         if (TotalHaulValue > 0 && !RescueAdUsed)
                         {
                             Phase = VoyagePhase.SinkingRescue;
-                            SetBanner("船体破裂！满舱宝物危急，立刻满血复活反杀或撤离！", 3.2f);
+                            SetBanner("船体破裂！", 2.4f);
                         }
                         else
                         {
                             Phase = VoyagePhase.LostAtSea;
-                            SetBanner("摸金船倾覆！战利品沉入深渊...", 2.8f);
+                            SetBanner("船毁沉海...", 2.2f);
                         }
                         return true;
                     }
                     else
                     {
-                        SetBanner($"遭海怪撞击！耐久剩 {HullHp}/{MaxHullHp}！", 2.0f);
+                        SetBanner($"受击！耐久 {HullHp}/{MaxHullHp}", 1.6f);
                     }
                 }
             }
@@ -1216,7 +1216,7 @@ namespace BlueDiver.Sim
         public bool ApplyAdEmergencyBasket()
         {
             if (!Hold.ActivateEmergencyBasket()) return false;
-            SetBanner("甲板应急吊篮已展开（+4 宝物格）！快装入传世大红！", 2.5f);
+            SetBanner("扩舱 +4 格成功！", 2.0f);
             return true;
         }
 
@@ -1252,7 +1252,7 @@ namespace BlueDiver.Sim
                     }
                 }
             }
-            SetBanner("满血无敌复活！已清场震退海怪，速冲灯塔撤离！", 2.8f);
+            SetBanner("满血无敌复活！", 2.2f);
             return true;
         }
 

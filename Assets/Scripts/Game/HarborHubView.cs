@@ -9,15 +9,18 @@ using UnityEngine.UI;
 namespace BlueDiver.Game
 {
     /// <summary>
-    /// 《暗潮摸金船》迷雾码头旗舰主城：
-    /// - 全屏《渔帆暗涌》油画风灯塔码头 + 轻晃实景摸金船；
-    /// - 极简零堆砌顶栏（避让右侧微信胶囊）+ 中央实时船况/海域条 + 底部「出海摸金」主钮与三功能卡；
-    /// - 船坞五大改装、12 件异形百宝藏馆、4 大递进海域航图、纯净档案与 5 连点 GM 认领码。
+    /// 《暗潮摸金船》T0 旗舰主城（严格对齐 flagship-home-lobby / handcrafted-ui / avatar-profile-hub 标准）：
+    /// - 顶栏纯净船长头像枢纽（点击直达个人中心，零「设置」杂钮、避让右上微信胶囊）+ 鎏金货币条；
+    /// - 上中段：3D 手绘品牌 Logo + 铆钉古铜海域铭牌（零挡天大黑框、零说明文）；
+    /// - 中景呼吸舞台：暖灯泊港实景摸金船 + 左右对称 3D 无框精雕大图标（船坞改装 / 百宝藏馆 / 海域航图）；
+    /// - 底部黄金拇指区：唯一超大雕塑感立体主行动 CTA「出海摸金」（呼吸心跳 + 扫光 + 按压 0.94x）。
     /// </summary>
     public sealed class HarborHubView : MonoBehaviour
     {
         BlueDiverApp _app;
         RectTransform _safeTopRow;
+        RectTransform _logoRt;
+        RectTransform _zonePlaqueRt;
         RectTransform _boatRt;
         Image _lanternGlow;
 
@@ -25,8 +28,6 @@ namespace BlueDiver.Game
         Text _voyageText;
         Text _zoneBadgeText;
         Text _shipSpecsText;
-        Text _recordText;
-        Text _launchBtnLabel;
         Text _codexCountText;
         GameObject _upgradeDot;
 
@@ -49,93 +50,95 @@ namespace BlueDiver.Game
         {
             _app = app;
 
-            // 1. 全屏灯塔码头背景
+            // 1. 全屏灯塔码头实景油画背景
             var bg = UiKit.CreateImage("HarborBg", transform, UiKit.LoadArtSprite("Bg/bg_harbor_dock"));
             UiKit.Stretch(bg.rectTransform);
             bg.preserveAspect = false;
             bg.raycastTarget = false;
 
-            // 中心水面微暗暖灯晕（复用真实光学手绘辉光，零程序画圆）
-            _lanternGlow = UiKit.CreateImage("LanternGlow", transform, UiKit.LoadArtSprite("Vfx/fx_wreck_glint"), new Color(1f, 0.80f, 0.42f, 0.42f));
+            // 中心海湾暖灯微光（纯手绘光学辉光，零程序圆）
+            _lanternGlow = UiKit.CreateImage("LanternGlow", transform, UiKit.LoadArtSprite("Vfx/fx_wreck_glint"),
+                new Color(1f, 0.80f, 0.42f, 0.40f));
             _lanternGlow.raycastTarget = false;
             _lanternGlow.rectTransform.SetAnchors(0.18f, 0.34f, 0.82f, 0.66f);
 
-            // 2. 中央泊港实景摸金船（呼吸轻晃）
+            // 2. 中央泊港实景摸金船（大片透气水面舞台，轻晃呼吸）
             var boatImg = UiKit.CreateImage("DockedBoat", transform, UiKit.LoadArtSprite("Sprites/boat_trawler"));
             boatImg.raycastTarget = false;
             _boatRt = boatImg.rectTransform;
-            _boatRt.SetAnchors(0.32f, 0.38f, 0.68f, 0.65f);
+            _boatRt.SetAnchors(0.32f, 0.37f, 0.68f, 0.635f);
 
-            // 3. 顶部安全区资源栏（左对齐，右侧完全让给微信胶囊）
+            // 3. 顶部安全区：纯净船长头像枢纽（左）+ 鎏金货币胶囊 + 航次徽章（右侧完整留给微信胶囊）
             _safeTopRow = UiKit.CreateRect("SafeTopRow", transform);
             ApplyTopSafeLayout();
             PortraitViewport.SafeAreaChanged += ApplyTopSafeLayout;
 
+            BuildAvatarHubButton(_safeTopRow);
+
             _goldText = UiKit.CreateCurrencyPill("GoldPill", _safeTopRow, "UI/Studio/Pills/pill_obsidian",
-                "UI/Icons/icon_coin", "¥450", new Color(1f, 0.90f, 0.48f), () => OpenModal("upgrade"));
-            _goldText.rectTransform.parent.GetComponent<RectTransform>().SetAnchors(0.03f, 0.08f, 0.36f, 0.92f);
+                "UI/Icons/icon_coin", "¥450", UiKit.BrightGold, () => OpenModal("upgrade"));
+            _goldText.rectTransform.parent.GetComponent<RectTransform>().SetAnchors(0.165f, 0.12f, 0.505f, 0.88f);
 
             var voyPill = UiKit.CreateSkinPanel("VoyagePill", _safeTopRow, "UI/Studio/Pills/pill_obsidian", Color.white, true);
             voyPill.raycastTarget = false;
-            voyPill.rectTransform.SetAnchors(0.38f, 0.08f, 0.61f, 0.92f);
-            _voyageText = UiKit.CreateText("Val", voyPill.transform, "第 1 航次", 26, new Color(0.84f, 0.95f, 0.98f),
+            voyPill.rectTransform.SetAnchors(0.525f, 0.12f, 0.745f, 0.88f);
+            _voyageText = UiKit.CreateText("Val", voyPill.transform, "第 1 航次", 26, UiKit.BrightIvory,
                 TextAnchor.MiddleCenter, true, true);
             UiKit.Stretch(_voyageText.rectTransform, 8f, 4f, 8f, 4f);
 
-            var cfgBtn = UiKit.CreateSkinButton("SettingsBtn", _safeTopRow, "UI/Studio/Pills/pill_obsidian", "设置",
-                new Color(0.92f, 0.95f, 0.98f), 26, () => OpenModal("profile"));
-            cfgBtn.GetComponent<RectTransform>().SetAnchors(0.63f, 0.08f, 0.78f, 0.92f);
+            // 4. 上中段：3D 手绘品牌 Logo + 雕塑感铆钉古铜海域铭牌（彻底告别挡天大黑框！）
+            var logoImg = UiKit.CreateImage("BrandLogo", transform, UiKit.LoadArtSprite("UI/loading_logo"));
+            logoImg.raycastTarget = false;
+            logoImg.preserveAspect = true;
+            _logoRt = logoImg.rectTransform;
+            _logoRt.SetAnchors(0.20f, 0.774f, 0.80f, 0.876f);
 
-            // 4. 上中段：铆钉暗铁镶金铜航海航标牌（9-Slice 实体手绘底板，零裸色矩形！）
-            var specPlate = UiKit.CreateSkinPanel("SpecPlate", transform, "UI/ui_hud_dark_plate", Color.white, true);
-            specPlate.rectTransform.SetAnchors(0.05f, 0.692f, 0.95f, 0.848f);
+            var zonePlaqueBtn = UiKit.CreateHeroSculptedButton("ZonePlaque", transform, "UI/ui_lobby_zone_plaque",
+                "海域 1 · 迷雾浅礁  ×1.0", UiKit.BrightGold, 28, () => OpenModal("zones"),
+                UiKit.OceanOutline, breathe: false);
+            _zonePlaqueRt = zonePlaqueBtn.GetComponent<RectTransform>();
+            _zoneBadgeText = zonePlaqueBtn.GetComponentInChildren<Text>();
+            ApplyTopSafeLayout();
 
-            _zoneBadgeText = UiKit.CreateText("ZoneName", specPlate.transform, "海域 I · 迷雾浅礁（宝物 ×1.0）", 31,
-                new Color(1f, 0.88f, 0.50f), TextAnchor.MiddleLeft, true, true);
-            _zoneBadgeText.rectTransform.SetAnchors(0.07f, 0.56f, 0.69f, 0.86f);
+            // 5. 左右双翼无框 3D 精雕大图标（对标 Royal Match / 弹壳特攻队，零黑框零死板矩形！）
+            var upgWing = UiKit.CreateFramelessWingIcon("UpgradeWing", transform, "UI/icon_lobby_shipyard",
+                "船坞改装", () => OpenModal("upgrade"), warmGlow: true);
+            upgWing.GetComponent<RectTransform>().SetAnchors(0.035f, 0.450f, 0.245f, 0.585f);
 
-            var switchZoneBtn = UiKit.CreateSkinButton("SwitchZoneBtn", specPlate.transform, "UI/ui_btn_ocean", "切海域",
-                Color.white, 26, () => OpenModal("zones"));
-            switchZoneBtn.GetComponent<RectTransform>().SetAnchors(0.70f, 0.55f, 0.93f, 0.86f);
-
-            _shipSpecsText = UiKit.CreateText("Specs", specPlate.transform, "船舱 4×4(14格) · 耐久 3 · 引擎 Lv.1", 25,
-                new Color(0.78f, 0.94f, 0.98f), TextAnchor.MiddleLeft, false, true);
-            _shipSpecsText.rectTransform.SetAnchors(0.07f, 0.31f, 0.93f, 0.54f);
-
-            _recordText = UiKit.CreateText("Record", specPlate.transform, "历史单局最高：¥0 · 目标：摸出传世大红安全返港！", 24,
-                new Color(0.96f, 0.76f, 0.44f), TextAnchor.MiddleLeft, false, true);
-            _recordText.rectTransform.SetAnchors(0.07f, 0.12f, 0.93f, 0.32f);
-
-            // 5. 底部整洁操控坞（主 CTA + 3 功能卡，绝无杂乱贴片）
-            var launchBtn = UiKit.CreateSkinButton("LaunchBtn", transform, "UI/ui_btn_jade", "出海摸金 · 探照迷雾浅礁",
-                Color.white, 38, () => _app.StartVoyage());
-            var launchRt = launchBtn.GetComponent<RectTransform>();
-            launchRt.SetAnchors(0.10f, 0.175f, 0.90f, 0.265f);
-            UiKit.AttachSheenSweep(launchRt);
-            _launchBtnLabel = launchBtn.GetComponentInChildren<Text>();
-
-            // 三列底部功能钮
-            var upgBtn = UiKit.CreateSkinButton("UpgradeTab", transform, "UI/ui_btn_amber", "船坞改装",
-                new Color(1f, 0.98f, 0.90f), 30, () => OpenModal("upgrade"));
-            upgBtn.GetComponent<RectTransform>().SetAnchors(0.05f, 0.068f, 0.345f, 0.148f);
-            var dot = UiKit.CreateImage("RedDot", upgBtn.transform, UiKit.LoadArtSprite("UI/Studio/Pills/pill_crimson"), Color.white);
+            var dot = UiKit.CreateSkinPanel("RedDot", upgWing.transform, "UI/Studio/Pills/pill_crimson", Color.white, true);
             dot.raycastTarget = false;
-            dot.rectTransform.SetAnchors(0.68f, 0.72f, 0.99f, 1.04f);
-            var dotTxt = UiKit.CreateText("T", dot.transform, "可升", 24, new Color(1f, 0.96f, 0.80f), TextAnchor.MiddleCenter, true, true);
-            UiKit.Stretch(dotTxt.rectTransform);
+            dot.rectTransform.SetAnchors(0.58f, 0.78f, 1.06f, 1.04f);
+            var dotTxt = UiKit.CreateText("T", dot.transform, "可升", 24, UiKit.BrightIvory,
+                TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline);
+            UiKit.Stretch(dotTxt.rectTransform, 4f, 2f, 4f, 2f);
             _upgradeDot = dot.gameObject;
 
-            var codexBtn = UiKit.CreateSkinButton("CodexTab", transform, "UI/ui_btn_ocean", "百宝藏馆 0/12",
-                Color.white, 28, () => OpenModal("codex"));
-            codexBtn.GetComponent<RectTransform>().SetAnchors(0.365f, 0.068f, 0.655f, 0.148f);
-            _codexCountText = codexBtn.GetComponentInChildren<Text>();
+            var codexWing = UiKit.CreateFramelessWingIcon("CodexWing", transform, "UI/icon_lobby_codex",
+                "藏馆 0/12", () => OpenModal("codex"), warmGlow: false);
+            codexWing.GetComponent<RectTransform>().SetAnchors(0.755f, 0.515f, 0.965f, 0.650f);
+            _codexCountText = codexWing.GetComponentInChildren<Text>();
 
-            var zoneBtn = UiKit.CreateSkinButton("ZonesTab", transform, "UI/ui_btn_ocean", "海域航图",
-                Color.white, 30, () => OpenModal("zones"));
-            zoneBtn.GetComponent<RectTransform>().SetAnchors(0.675f, 0.068f, 0.95f, 0.148f);
+            var mapWing = UiKit.CreateFramelessWingIcon("MapWing", transform, "UI/icon_lobby_map",
+                "海域航图", () => OpenModal("zones"), warmGlow: false);
+            mapWing.GetComponent<RectTransform>().SetAnchors(0.755f, 0.355f, 0.965f, 0.490f);
 
-            // 6. 弹窗遮罩与底板
-            var backdrop = UiKit.CreatePanel("ModalBackdrop", transform, new Color(0.02f, 0.06f, 0.11f, 0.80f), false);
+            // 6. 极简单行亮象牙战船配装条（零灰字、零多行说明！）
+            var specPill = UiKit.CreateSkinPanel("ShipSpecPill", transform, "UI/Studio/Pills/pill_obsidian", Color.white, true);
+            specPill.raycastTarget = false;
+            specPill.rectTransform.SetAnchors(0.14f, 0.258f, 0.86f, 0.306f);
+            _shipSpecsText = UiKit.CreateText("Specs", specPill.transform, "18格舱 · 1联鱼叉炮 · 耐久 3", 25,
+                UiKit.BrightIvory, TextAnchor.MiddleCenter, true, true);
+            UiKit.Stretch(_shipSpecsText.rectTransform, 18f, 4f, 18f, 4f);
+
+            // 7. 底部黄金拇指区（L1 绝对视觉王者）：雕塑感古铜翡翠立体主行动 CTA「出海摸金」
+            var launchBtn = UiKit.CreateHeroSculptedButton("LaunchBtn", transform, "UI/ui_hero_launch_btn",
+                "出海摸金", UiKit.BrightIvory, 44, () => _app.StartVoyage(), UiKit.EmeraldOutline, breathe: true);
+            var launchRt = launchBtn.GetComponent<RectTransform>();
+            launchRt.SetAnchors(0.11f, 0.088f, 0.89f, 0.236f);
+            UiKit.AttachSheenSweep(launchRt);
+
+            // 8. 弹窗遮罩与底板
+            var backdrop = UiKit.CreatePanel("ModalBackdrop", transform, new Color(0.02f, 0.06f, 0.11f, 0.82f), false);
             UiKit.Stretch(backdrop.rectTransform);
             var bgBtn = backdrop.gameObject.AddComponent<Button>();
             bgBtn.targetGraphic = backdrop;
@@ -144,9 +147,37 @@ namespace BlueDiver.Game
 
             var card = UiKit.CreateSkinPanel("ModalCard", backdrop.transform, "UI/ui_panel_maritime", Color.white, true);
             _modalCard = card.rectTransform;
-            _modalCard.SetAnchors(0.05f, 0.13f, 0.95f, 0.86f);
+            _modalCard.SetAnchors(0.05f, 0.12f, 0.95f, 0.86f);
             UiKit.AttachModalPop(card.gameObject);
             _modalBackdrop.SetActive(false);
+        }
+
+        void BuildAvatarHubButton(RectTransform parent)
+        {
+            var root = UiKit.CreateRect("AvatarHubBtn", parent);
+            root.SetAnchors(0.028f, -0.08f, 0.152f, 1.08f);
+            var hit = root.gameObject.AddComponent<Image>();
+            hit.color = new Color(1f, 1f, 1f, 0.001f);
+            var btn = root.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
+            root.gameObject.AddComponent<PressBounceFx>();
+
+            var face = UiKit.CreateImage("Face", root, UiKit.LoadArtSprite("UI/Icons/icon_avatar_ahai"));
+            face.raycastTarget = false;
+            face.preserveAspect = true;
+            UiKit.Stretch(face.rectTransform, 6f, 6f, 6f, 6f);
+
+            var ring = UiKit.CreateImage("Ring", root, UiKit.LoadArtSprite("UI/ui_avatar_ring"));
+            ring.raycastTarget = false;
+            ring.preserveAspect = true;
+            UiKit.Stretch(ring.rectTransform);
+
+            btn.onClick.AddListener(() =>
+            {
+                AudioManager.Instance?.PlayClick();
+                PlatformService.VibrateLight();
+                OpenModal("profile");
+            });
         }
 
         void OnDestroy()
@@ -154,11 +185,23 @@ namespace BlueDiver.Game
             PortraitViewport.SafeAreaChanged -= ApplyTopSafeLayout;
         }
 
+        float _logoAnchorYMin = 0.774f;
+        float _logoAnchorYMax = 0.876f;
+
         void ApplyTopSafeLayout()
         {
             if (_safeTopRow == null) return;
             float topFrac = Mathf.Clamp(PortraitViewport.TopSafeDesignPx / PortraitViewport.DesignH, 0.028f, 0.115f);
-            _safeTopRow.SetAnchors(0f, 1f - topFrac - 0.056f, 1f, 1f - topFrac);
+            float topBottom = 1f - topFrac - 0.062f;
+            _safeTopRow.SetAnchors(0f, topBottom, 1f, 1f - topFrac);
+
+            // 动态紧随顶栏下方排布 Logo 与海域铭牌，19.5:9 微信胶囊屏绝不重叠！
+            _logoAnchorYMax = topBottom - 0.016f;
+            _logoAnchorYMin = _logoAnchorYMax - 0.098f;
+            if (_logoRt != null)
+                _logoRt.SetAnchors(0.20f, _logoAnchorYMin, 0.80f, _logoAnchorYMax);
+            if (_zonePlaqueRt != null)
+                _zonePlaqueRt.SetAnchors(0.11f, _logoAnchorYMin - 0.088f, 0.89f, _logoAnchorYMin - 0.008f);
         }
 
         void Update()
@@ -168,13 +211,18 @@ namespace BlueDiver.Game
             {
                 float bob = Mathf.Sin(t * 2.0f) * 0.008f;
                 float tilt = Mathf.Sin(t * 1.4f) * 2.2f;
-                _boatRt.SetAnchors(0.32f, 0.38f + bob, 0.68f, 0.65f + bob);
+                _boatRt.SetAnchors(0.32f, 0.37f + bob, 0.68f, 0.635f + bob);
                 _boatRt.localRotation = Quaternion.Euler(0f, 0f, tilt);
+            }
+            if (_logoRt != null)
+            {
+                float lb = Mathf.Sin(t * 1.6f) * 0.003f;
+                _logoRt.SetAnchors(0.20f, _logoAnchorYMin + lb, 0.80f, _logoAnchorYMax + lb);
             }
             if (_lanternGlow != null)
             {
                 var c = _lanternGlow.color;
-                c.a = 0.20f + 0.07f * Mathf.Sin(t * 3.1f);
+                c.a = 0.24f + 0.08f * Mathf.Sin(t * 3.1f);
                 _lanternGlow.color = c;
             }
         }
@@ -194,15 +242,10 @@ namespace BlueDiver.Game
 
             _goldText.text = $"¥{p.Gold:N0}";
             _voyageText.text = $"第 {p.VoyageCount + 1} 航次";
-            _zoneBadgeText.text = $"海域 {zone.Index + 1} · {zone.Name}（×{zone.ValueMultiplier:0.0}）";
-            _shipSpecsText.text = $"船舱 {cols}×{rows}({usable}格) · {GameDefs.GetCannonBarrelCount(p.WinchLevel)}联鱼叉炮 Lv.{p.WinchLevel} · 耐久 {GameDefs.GetMaxHullHp(p.HullLevel)}";
-            _recordText.text = p.BestSingleHaul > 0
-                ? $"最高单局撤离：¥{p.BestSingleHaul:N0} · 藏馆 {p.CountDiscoveredCodex()}/{GameDefs.Loots.Length}"
-                : "开船自动开炮屠海怪，贴近沉船拉链抢大红，冲回灯塔暴富改炮！";
-            _launchBtnLabel.text = $"出海摸金 · {zone.Name}";
+            _zoneBadgeText.text = $"海域 {zone.Index + 1} · {zone.Name}  ×{zone.ValueMultiplier:0.0}";
+            _shipSpecsText.text = $"{usable}格船舱 · {GameDefs.GetCannonBarrelCount(p.WinchLevel)}联鱼叉炮 · 耐久 {GameDefs.GetMaxHullHp(p.HullLevel)}";
             _codexCountText.text = $"藏馆 {p.CountDiscoveredCodex()}/{GameDefs.Loots.Length}";
 
-            // 红点提示：任一改装可立即买得起
             bool anyAffordable = false;
             foreach (ShipUpgradeType t in Enum.GetValues(typeof(ShipUpgradeType)))
             {
@@ -251,9 +294,9 @@ namespace BlueDiver.Game
             UiKit.CreateCloseOctagon(_modalCard, CloseModal);
 
             var p = _app.Progress;
-            var bal = UiKit.CreateText("Bal", _modalCard, $"可用资金：¥{p.Gold:N0}（引擎 Lv.3 起缩至 1 格腾宝位！）", 26,
+            var bal = UiKit.CreateText("Bal", _modalCard, $"可用资金：¥{p.Gold:N0}", 28,
                 UiKit.InkCaramel, TextAnchor.MiddleCenter, true, false);
-            bal.rectTransform.SetAnchors(0.06f, 0.85f, 0.94f, 0.91f);
+            bal.rectTransform.SetAnchors(0.06f, 0.855f, 0.94f, 0.910f);
 
             ShipUpgradeType[] list =
             {
@@ -264,8 +307,8 @@ namespace BlueDiver.Game
                 ShipUpgradeType.Sonar,
             };
 
-            float topY = 0.835f;
-            float rowH = 0.146f;
+            float topY = 0.840f;
+            float rowH = 0.148f;
             float gap = 0.012f;
             for (int i = 0; i < list.Length; i++)
             {
@@ -282,11 +325,11 @@ namespace BlueDiver.Game
 
                 var title = UiKit.CreateText("Title", row.transform,
                     $"{GameDefs.GetUpgradeTitle(uType)}   Lv.{lv}/5", 30, UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
-                title.rectTransform.SetAnchors(0.04f, 0.50f, 0.64f, 0.92f);
+                title.rectTransform.SetAnchors(0.045f, 0.50f, 0.65f, 0.92f);
 
                 var desc = UiKit.CreateText("Desc", row.transform,
-                    GameDefs.GetUpgradeBenefitDesc(uType, lv), 24, UiKit.InkSub, TextAnchor.MiddleLeft, false, false);
-                desc.rectTransform.SetAnchors(0.04f, 0.10f, 0.64f, 0.50f);
+                    GameDefs.GetUpgradeBenefitDesc(uType, lv), 25, UiKit.InkSub, TextAnchor.MiddleLeft, true, false);
+                desc.rectTransform.SetAnchors(0.045f, 0.10f, 0.65f, 0.50f);
 
                 var btn = UiKit.CreatePriceButton("BuyBtn", row.transform, "升级", cost, canAfford, () =>
                 {
@@ -295,14 +338,13 @@ namespace BlueDiver.Game
                         AudioManager.Instance?.PlaySfx("sfx_upgrade_levelup", 0.92f);
                         PlatformService.VibrateMedium();
                         _app.Save();
-                        UiKit.SpawnFloatingToast($"{GameDefs.GetUpgradeTitle(uType)} 升至 Lv.{newLv}！", new Vector2(0f, 180f),
-                            new Color(1f, 0.92f, 0.45f), 34);
+                        UiKit.SpawnFloatingToast($"{GameDefs.GetUpgradeTitle(uType)} Lv.{newLv}！", new Vector2(0f, 180f),
+                            UiKit.BrightGold, 34);
                         Refresh();
                     }
                     else
                     {
-                        UiKit.SpawnFloatingToast("资金不足，出海摸一趟大红立刻就能升级！", new Vector2(0f, 120f),
-                            new Color(1f, 0.76f, 0.42f), 28);
+                        UiKit.SpawnFloatingToast("资金不足", new Vector2(0f, 120f), new Color(1f, 0.78f, 0.42f), 28);
                     }
                 });
                 btn.GetComponent<RectTransform>().SetAnchors(0.67f, 0.14f, 0.96f, 0.86f);
@@ -312,16 +354,16 @@ namespace BlueDiver.Game
         void BuildCodexModal()
         {
             var p = _app.Progress;
-            UiKit.CreateRibbonHeader(_modalCard, $"深 海 百 宝 藏 馆（{p.CountDiscoveredCodex()}/{GameDefs.Loots.Length}）", "UI/ui_banner_ocean");
+            UiKit.CreateRibbonHeader(_modalCard, $"深 海 藏 馆 ({p.CountDiscoveredCodex()}/{GameDefs.Loots.Length})", "UI/ui_banner_ocean");
             UiKit.CreateCloseOctagon(_modalCard, CloseModal);
 
-            var sub = UiKit.CreateText("Sub", _modalCard, "首次成功撤离带回新珍宝，额外发放 ¥400 ~ ¥2,500 首获金赏！", 24,
-                UiKit.InkSub, TextAnchor.MiddleCenter, false, false);
-            sub.rectTransform.SetAnchors(0.05f, 0.855f, 0.95f, 0.905f);
+            var sub = UiKit.CreateText("Sub", _modalCard, "首获新宝物额外奖励 ¥400 ~ ¥2,500", 25,
+                UiKit.InkSub, TextAnchor.MiddleCenter, true, false);
+            sub.rectTransform.SetAnchors(0.05f, 0.858f, 0.95f, 0.905f);
 
             int cols = 3;
             int rows = 4;
-            float left = 0.045f, right = 0.955f, top = 0.845f, bot = 0.045f;
+            float left = 0.045f, right = 0.955f, top = 0.848f, bot = 0.045f;
             float cw = (right - left) / cols;
             float ch = (top - bot) / rows;
 
@@ -341,19 +383,19 @@ namespace BlueDiver.Game
                 tile.rectTransform.SetAnchors(x0, y0, x1, y1);
 
                 var ic = UiKit.CreateImage("Icon", tile.transform, UiKit.LoadArtSprite("Sprites/" + def.SpriteName),
-                    entry.Discovered ? Color.white : new Color(0.12f, 0.16f, 0.20f, 0.78f));
+                    entry.Discovered ? Color.white : new Color(0.14f, 0.18f, 0.22f, 0.82f));
                 ic.raycastTarget = false;
                 ic.rectTransform.SetAnchors(0.14f, 0.42f, 0.86f, 0.94f);
 
                 Color rarCol = GetRarityColor(def.Rarity);
                 var nameTxt = UiKit.CreateText("Name", tile.transform,
-                    entry.Discovered ? def.Name : "？？？", 25,
+                    entry.Discovered ? def.Name : "未发现", 25,
                     entry.Discovered ? UiKit.InkDark : UiKit.InkSub, TextAnchor.MiddleCenter, true, false);
                 nameTxt.rectTransform.SetAnchors(0.03f, 0.21f, 0.97f, 0.41f);
 
                 string meta = entry.Discovered
-                    ? $"{def.ShapeLabel} ¥{entry.BestValue:N0}"
-                    : $"{GameDefs.GetRarityName(def.Rarity)}·{def.ShapeLabel}";
+                    ? $"¥{entry.BestValue:N0}"
+                    : GameDefs.GetRarityName(def.Rarity);
                 var metaTxt = UiKit.CreateText("Meta", tile.transform, meta, 24,
                     entry.Discovered ? rarCol : UiKit.InkSub, TextAnchor.MiddleCenter, true, false);
                 metaTxt.rectTransform.SetAnchors(0.02f, 0.03f, 0.98f, 0.22f);
@@ -362,7 +404,7 @@ namespace BlueDiver.Game
 
         void BuildZonesModal()
         {
-            UiKit.CreateRibbonHeader(_modalCard, "四 大 暗 潮 海 域 航 图", "UI/ui_banner_ocean");
+            UiKit.CreateRibbonHeader(_modalCard, "暗 潮 海 域 航 图", "UI/ui_banner_ocean");
             UiKit.CreateCloseOctagon(_modalCard, CloseModal);
 
             var p = _app.Progress;
@@ -384,13 +426,13 @@ namespace BlueDiver.Game
                 row.rectTransform.SetAnchors(0.05f, y0, 0.95f, y1);
 
                 var title = UiKit.CreateText("Title", row.transform,
-                    $"海域 {i + 1} · {z.Name}   （估值 ×{z.ValueMultiplier:0.0}）", 30, UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
-                title.rectTransform.SetAnchors(0.04f, 0.56f, 0.66f, 0.92f);
+                    $"海域 {i + 1} · {z.Name}   ×{z.ValueMultiplier:0.0}", 30, UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
+                title.rectTransform.SetAnchors(0.045f, 0.54f, 0.66f, 0.92f);
 
                 var sub = UiKit.CreateText("Sub", row.transform,
-                    $"{z.Subtitle} · 沉船 {z.WreckCount} 座 · 大红率 {(int)(z.MythicChance * 100)}%", 24,
-                    UiKit.InkSub, TextAnchor.MiddleLeft, false, false);
-                sub.rectTransform.SetAnchors(0.04f, 0.14f, 0.66f, 0.54f);
+                    $"沉船 {z.WreckCount} 座 · 大红率 {(int)(z.MythicChance * 100)}%", 25,
+                    UiKit.InkSub, TextAnchor.MiddleLeft, true, false);
+                sub.rectTransform.SetAnchors(0.045f, 0.14f, 0.66f, 0.52f);
 
                 if (selected)
                 {
@@ -406,7 +448,7 @@ namespace BlueDiver.Game
                         _app.Save();
                         CloseModal();
                         Refresh();
-                        UiKit.SpawnFloatingToast($"已切换目标海域：{z.Name}！", new Vector2(0f, 160f), new Color(0.68f, 0.98f, 1f), 32);
+                        UiKit.SpawnFloatingToast($"已切换：{z.Name}", new Vector2(0f, 160f), UiKit.BrightJade, 32);
                     });
                     pick.GetComponent<RectTransform>().SetAnchors(0.68f, 0.20f, 0.96f, 0.80f);
                 }
@@ -421,18 +463,18 @@ namespace BlueDiver.Game
                             AudioManager.Instance?.PlayHighReward("sfx_fanfare", 0.92f);
                             _app.Save();
                             Refresh();
-                            UiKit.SpawnFloatingToast($"新海域解锁：{z.Name}！宝物价值暴涨！", new Vector2(0f, 180f), new Color(1f, 0.92f, 0.45f), 32);
+                            UiKit.SpawnFloatingToast($"解锁海域：{z.Name}！", new Vector2(0f, 180f), UiKit.BrightGold, 32);
                         }
                         else
                         {
-                            UiKit.SpawnFloatingToast("资金不足，再捞一船大红即可解锁！", new Vector2(0f, 140f), new Color(1f, 0.76f, 0.42f), 28);
+                            UiKit.SpawnFloatingToast("资金不足", new Vector2(0f, 140f), new Color(1f, 0.78f, 0.42f), 28);
                         }
                     });
                     unlockBtn.GetComponent<RectTransform>().SetAnchors(0.68f, 0.16f, 0.96f, 0.84f);
                 }
                 else
                 {
-                    var locked = UiKit.CreateText("Lock", row.transform, "需先解锁前序海域", 24, UiKit.InkSub, TextAnchor.MiddleCenter, true, false);
+                    var locked = UiKit.CreateText("Lock", row.transform, "需先解锁前海域", 24, UiKit.InkSub, TextAnchor.MiddleCenter, true, false);
                     locked.rectTransform.SetAnchors(0.68f, 0.20f, 0.96f, 0.80f);
                 }
             }
@@ -440,26 +482,21 @@ namespace BlueDiver.Game
 
         void BuildProfileModal()
         {
-            UiKit.CreateRibbonHeader(_modalCard, "船 长 档 案 与 设 置", "UI/ui_banner_ocean");
+            UiKit.CreateRibbonHeader(_modalCard, "船 长 个 人 中 心", "UI/ui_banner_ocean");
             UiKit.CreateCloseOctagon(_modalCard, CloseModal);
 
             var idCard = UiKit.CreateSkinPanel("IdCard", _modalCard, "UI/ui_card_cream", Color.white, true);
             idCard.rectTransform.SetAnchors(0.06f, 0.72f, 0.94f, 0.88f);
 
             var idTxt = UiKit.CreateText("IdTxt", idCard.transform,
-                $"玩家ID：{PlatformService.ShortPlayerId}\n版本：{AppVersionInfo.Display} · {PlatformService.CloudSyncSummary}",
+                $"玩家ID：{PlatformService.ShortPlayerId}\n单局最高：¥{_app.Progress.BestSingleHaul:N0}",
                 26, UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
             idTxt.rectTransform.SetAnchors(0.05f, 0.12f, 0.70f, 0.88f);
-
-            // 隐藏 5 连点 GM 认领码入口（使用统一包 FiveTapTrigger）
-            var tapZone = idCard.gameObject.AddComponent<Button>();
-            tapZone.targetGraphic = idCard;
-            tapZone.onClick.AddListener(OnSecretGmTap);
 
             var copyBtn = UiKit.CreateSkinButton("CopyId", idCard.transform, "UI/ui_btn_ocean", "复制ID", Color.white, 26, () =>
             {
                 PlatformService.CopyToClipboard(PlatformService.ShortPlayerId, () =>
-                    UiKit.SpawnFloatingToast("玩家ID已复制！", new Vector2(0f, 160f), new Color(0.76f, 1f, 0.86f), 28));
+                    UiKit.SpawnFloatingToast("玩家ID已复制", new Vector2(0f, 160f), UiKit.BrightJade, 28));
             });
             copyBtn.GetComponent<RectTransform>().SetAnchors(0.72f, 0.22f, 0.96f, 0.78f);
 
@@ -479,7 +516,7 @@ namespace BlueDiver.Game
             bgmBtn.GetComponent<RectTransform>().SetAnchors(0.08f, 0.56f, 0.92f, 0.66f);
 
             var sfxBtn = UiKit.CreateSkinButton("SfxToggle", _modalCard, sfxOn ? "UI/ui_btn_jade" : "UI/ui_btn_coral",
-                sfxOn ? "船舱与打捞音效：开" : "船舱与打捞音效：关", Color.white, 30, () =>
+                sfxOn ? "游戏音效：开" : "游戏音效：关", Color.white, 30, () =>
                 {
                     bool nextMuted = !(AudioManager.Instance?.SfxMuted ?? false);
                     AudioManager.Instance?.SetSfxMuted(nextMuted);
@@ -490,41 +527,53 @@ namespace BlueDiver.Game
             sfxBtn.GetComponent<RectTransform>().SetAnchors(0.08f, 0.43f, 0.92f, 0.53f);
 
             var hapBtn = UiKit.CreateSkinButton("HapticToggle", _modalCard, hapOn ? "UI/ui_btn_jade" : "UI/ui_btn_coral",
-                hapOn ? "触感震动反馈：开" : "触感震动反馈：关", Color.white, 30, () =>
+                hapOn ? "触感震动：开" : "触感震动：关", Color.white, 30, () =>
                 {
                     PlatformService.SetHapticEnabled(!PlatformService.HapticEnabled);
                     RebuildModalBody();
                 });
             hapBtn.GetComponent<RectTransform>().SetAnchors(0.08f, 0.30f, 0.92f, 0.40f);
 
-            var shareBtn = UiKit.CreateSkinButton("ShareBtn", _modalCard, "UI/ui_btn_amber", "分享炫耀最高摸金战绩", Color.white, 30, () =>
+            var shareBtn = UiKit.CreateSkinButton("ShareBtn", _modalCard, "UI/ui_btn_amber", "分享战绩给好友", Color.white, 30, () =>
             {
                 string msg = _app.Progress.BestSingleHaul > 0
                     ? $"我在《暗潮摸金船》单局极限撤离带出 ¥{_app.Progress.BestSingleHaul:N0} 传世大红，你敢出海吗？"
                     : CloudConfig.ShareTitle;
                 PlatformService.ShareToFriend(msg);
-                UiKit.SpawnFloatingToast("已唤起微信分享！", new Vector2(0f, 140f), new Color(1f, 0.92f, 0.45f), 28);
+                UiKit.SpawnFloatingToast("已唤起微信分享", new Vector2(0f, 140f), UiKit.BrightGold, 28);
             });
             shareBtn.GetComponent<RectTransform>().SetAnchors(0.08f, 0.17f, 0.92f, 0.27f);
+
+            // 底部整行纯净动态版本号（静默绑定 5 连点 GM 认领码与诊断窗）
+            var verRow = UiKit.CreateRect("VersionRow", _modalCard);
+            verRow.SetAnchors(0.08f, 0.04f, 0.92f, 0.13f);
+            var verHit = verRow.gameObject.AddComponent<Image>();
+            verHit.color = new Color(1f, 1f, 1f, 0.001f);
+            var verBtn = verRow.gameObject.AddComponent<Button>();
+            verBtn.targetGraphic = verHit;
+            verBtn.onClick.AddListener(OnSecretGmTap);
+            var verTxt = UiKit.CreateText("VerTxt", verRow, $"暗潮摸金船 {AppVersionInfo.Display}", 25,
+                UiKit.InkSub, TextAnchor.MiddleCenter, true, false);
+            UiKit.Stretch(verTxt.rectTransform);
 
             // 仅开发工具 / 远程授权 GM 允许显示清档与加金测试钮
             if (PlatformService.GmAllowed)
             {
-                var gmGold = UiKit.CreateSkinButton("GmGold", _modalCard, "UI/ui_btn_ocean", "GM +¥20,000", Color.white, 26, () =>
+                var gmGold = UiKit.CreateSkinButton("GmGold", _modalCard, "UI/ui_btn_ocean", "GM +¥20k", Color.white, 24, () =>
                 {
                     _app.Progress.Gold += 20000;
                     _app.Save();
                     Refresh();
-                    UiKit.SpawnFloatingToast("GM 注入 ¥20,000！", new Vector2(0f, 160f), new Color(0.65f, 1f, 0.85f), 28);
+                    UiKit.SpawnFloatingToast("GM +¥20,000", new Vector2(0f, 160f), UiKit.BrightJade, 28);
                 });
-                gmGold.GetComponent<RectTransform>().SetAnchors(0.08f, 0.05f, 0.48f, 0.13f);
+                gmGold.GetComponent<RectTransform>().SetAnchors(0.08f, 0.04f, 0.34f, 0.12f);
 
-                var gmWipe = UiKit.CreateSkinButton("GmWipe", _modalCard, "UI/ui_btn_coral", "GM 重置新档", Color.white, 26, () =>
+                var gmWipe = UiKit.CreateSkinButton("GmWipe", _modalCard, "UI/ui_btn_coral", "GM 重置档", Color.white, 24, () =>
                 {
                     _ = PlatformService.ExecuteGmWipeSaveAsync(() => _app.ResetFreshProgress(), null);
                     CloseModal();
                 });
-                gmWipe.GetComponent<RectTransform>().SetAnchors(0.52f, 0.05f, 0.92f, 0.13f);
+                gmWipe.GetComponent<RectTransform>().SetAnchors(0.66f, 0.04f, 0.92f, 0.12f);
             }
         }
 
@@ -536,18 +585,18 @@ namespace BlueDiver.Game
                 if (res != null && res.Ok && !string.IsNullOrEmpty(res.ClaimCode))
                 {
                     PlatformService.CopyToClipboard(res.ClaimCode);
-                    UiKit.SpawnFloatingToast($"GM 认领码已复制：{res.ClaimCode}", new Vector2(0f, 180f), new Color(1f, 0.94f, 0.50f), 30);
+                    UiKit.SpawnFloatingToast($"认领码已复制：{res.ClaimCode}", new Vector2(0f, 180f), UiKit.BrightGold, 30);
                 }
             }
         }
 
         public static Color GetRarityColor(LootRarity r) => r switch
         {
-            LootRarity.Common => new Color(0.07f, 0.41f, 0.22f, 1f),
-            LootRarity.Rare => new Color(0.08f, 0.38f, 0.68f, 1f),
-            LootRarity.Epic => new Color(0.48f, 0.16f, 0.68f, 1f),
-            LootRarity.Mythic => new Color(0.76f, 0.12f, 0.10f, 1f),
-            _ => UiKit.InkSub,
+            LootRarity.Common => new Color(0.05f, 0.44f, 0.22f, 1f),
+            LootRarity.Rare => new Color(0.06f, 0.36f, 0.72f, 1f),
+            LootRarity.Epic => new Color(0.50f, 0.14f, 0.72f, 1f),
+            LootRarity.Mythic => new Color(0.80f, 0.10f, 0.08f, 1f),
+            _ => UiKit.InkDark,
         };
     }
 }

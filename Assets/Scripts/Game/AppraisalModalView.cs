@@ -50,7 +50,7 @@ namespace BlueDiver.Game
 
             UiKit.CreateRibbonHeader(card.transform, "码 头 黑 市 鉴 宝 估 价", "UI/ui_banner_warm");
 
-            _subtitleText = UiKit.CreateText("Sub", card.transform, "满舱安全撤离！宝物逐件上秤鉴定中...", 26,
+            _subtitleText = UiKit.CreateText("Sub", card.transform, "安全撤离 · 宝物鉴价", 26,
                 UiKit.InkCaramel, TextAnchor.MiddleCenter, true, false);
             _subtitleText.rectTransform.SetAnchors(0.05f, 0.855f, 0.95f, 0.91f);
 
@@ -85,13 +85,13 @@ namespace BlueDiver.Game
                 TextAnchor.MiddleRight, true, false);
             _totalGoldText.rectTransform.SetAnchors(0.42f, 0.06f, 0.95f, 0.94f);
 
-            // 底部双按钮：黑市双倍竞拍 (IAA #4B) + 收钱回港改船
-            _doubleBtn = UiKit.CreateAdButton("DoubleBtn", card.transform, "黑市双倍竞拍卖出", true, 30, OnClickDoubleSell);
+            // 底部双按钮：黑市双倍竞拍 + 收钱回港
+            _doubleBtn = UiKit.CreateAdButton("DoubleBtn", card.transform, "双倍竞拍", true, 30, OnClickDoubleSell);
             _doubleBtn.GetComponent<RectTransform>().SetAnchors(0.05f, 0.088f, 0.95f, 0.162f);
             _doubleBtnLabel = _doubleBtn.GetComponentInChildren<Text>();
 
-            _collectBtn = UiKit.CreateSkinButton("CollectBtn", card.transform, "UI/ui_btn_jade", "收钱回港 · 改装战船",
-                Color.white, 30, OnClickCollect);
+            _collectBtn = UiKit.CreateSkinButton("CollectBtn", card.transform, "UI/ui_btn_jade", "收钱回港",
+                UiKit.BrightIvory, 32, OnClickCollect);
             _collectBtn.GetComponent<RectTransform>().SetAnchors(0.05f, 0.018f, 0.95f, 0.080f);
         }
 
@@ -150,9 +150,9 @@ namespace BlueDiver.Game
                 if (_report.Lines[i].Def.Rarity == LootRarity.Mythic || (_report.Lines[i].PriedLootDef != null && _report.Lines[i].PriedLootDef.Rarity == LootRarity.Mythic))
                     hasRed = true;
 
-            string rescueTag = _report.WasRescueExtracted ? "【救生涡轮护金成功！】" : "【灯塔安全撤离！】";
-            string codexTag = _report.NewCodexCount > 0 ? $" · 新解锁 { _report.NewCodexCount} 件藏馆 (+¥{_report.NewCodexBonusGold:N0})" : "";
-            _subtitleText.text = rescueTag + (hasRed ? " 出传世大红啦！" : " 黑市估价完成") + codexTag;
+            string rescueTag = _report.WasRescueExtracted ? "紧急护金撤离" : "灯塔安全撤离";
+            string codexTag = _report.NewCodexCount > 0 ? $" · 新藏馆 +¥{_report.NewCodexBonusGold:N0}" : "";
+            _subtitleText.text = rescueTag + (hasRed ? " · 传世大红！" : "") + codexTag;
 
             float itemH = 132f;
             float gap = 12f;
@@ -174,12 +174,12 @@ namespace BlueDiver.Game
                 bic.rectTransform.SetAnchors(0.03f, 0.14f, 0.18f, 0.86f);
 
                 int kills = _sim != null ? _sim.MonstersKilled : 0;
-                var bName = UiKit.CreateText("Name", bountyRow.transform, $"海域清剿赏金（击杀 {kills} 只海怪）", 27,
+                var bName = UiKit.CreateText("Name", bountyRow.transform, $"海域清剿赏金 · 斩 {kills} 怪", 27,
                     UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
                 bName.rectTransform.SetAnchors(0.20f, 0.48f, 0.68f, 0.90f);
 
-                var bSub = UiKit.CreateText("Sub", bountyRow.transform, "自动鱼叉炮击杀掉落磁吸金币", 24,
-                    UiKit.InkSub, TextAnchor.MiddleLeft, false, false);
+                var bSub = UiKit.CreateText("Sub", bountyRow.transform, "自动鱼叉炮击杀掉落", 24,
+                    UiKit.InkSub, TextAnchor.MiddleLeft, true, false);
                 bSub.rectTransform.SetAnchors(0.20f, 0.10f, 0.68f, 0.48f);
 
                 var bVal = UiKit.CreateText("Val", bountyRow.transform, $"+¥{_report.CombatBountyGold:N0}", 32,
@@ -243,7 +243,7 @@ namespace BlueDiver.Game
             bool showDouble = !_report.DoubledByAd && _report.FinalPayout > 0;
             _doubleBtn.gameObject.SetActive(showDouble);
             if (showDouble && _doubleBtnLabel != null)
-                _doubleBtnLabel.text = $"黑市双倍竞拍（实得 ¥{_report.FinalPayout * 2:N0}！）";
+                _doubleBtnLabel.text = $"双倍竞拍 · 实得 ¥{_report.FinalPayout * 2:N0}";
         }
 
         IEnumerator PlayAppraisalCadence()
@@ -313,8 +313,8 @@ namespace BlueDiver.Game
             _app.Save();
             SetVisible(false);
             _app.ShowHarborHub();
-            UiKit.SpawnFloatingToast($"资金入账 +¥{paid:N0}！快去船坞扩舱升级！",
-                new Vector2(0f, 180f), new Color(1f, 0.92f, 0.46f), 34);
+            UiKit.SpawnFloatingToast($"入账 +¥{paid:N0}",
+                new Vector2(0f, 180f), UiKit.BrightGold, 34);
         }
     }
 }

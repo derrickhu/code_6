@@ -22,12 +22,16 @@ namespace BlueDiver.Game
         public const int FontBody = 28;
         public const int FontMin = 26;
 
-        // 温润奶油纸面文字专用暖可可深棕（绝不使用死纯黑）
-        public static readonly Color InkDark = new Color(0.24f, 0.16f, 0.10f, 1f);
-        public static readonly Color InkSub = new Color(0.42f, 0.31f, 0.22f, 1f);
-        public static readonly Color InkCaramel = new Color(0.58f, 0.34f, 0.12f, 1f);
-        public static readonly Color WarmOutline = new Color(0.18f, 0.11f, 0.06f, 0.88f);
-        public static readonly Color OceanOutline = new Color(0.05f, 0.12f, 0.20f, 0.88f);
+        // 高对比全游配色（彻底杜绝发灰看不清的字！浅纸用深焦咖/深胡桃，暗板用纯象牙/亮金/翡翠）
+        public static readonly Color InkDark = new Color(0.14f, 0.08f, 0.04f, 1f);
+        public static readonly Color InkSub = new Color(0.27f, 0.16f, 0.09f, 1f);
+        public static readonly Color InkCaramel = new Color(0.58f, 0.25f, 0.04f, 1f);
+        public static readonly Color BrightIvory = new Color(1f, 0.99f, 0.94f, 1f);
+        public static readonly Color BrightGold = new Color(1f, 0.90f, 0.42f, 1f);
+        public static readonly Color BrightJade = new Color(0.48f, 1f, 0.74f, 1f);
+        public static readonly Color WarmOutline = new Color(0.15f, 0.08f, 0.03f, 0.94f);
+        public static readonly Color OceanOutline = new Color(0.03f, 0.09f, 0.16f, 0.95f);
+        public static readonly Color EmeraldOutline = new Color(0.04f, 0.22f, 0.14f, 0.96f);
 
         static Font _fontBold;
         static Font _fontHeavy;
@@ -199,11 +203,68 @@ namespace BlueDiver.Game
             t.raycastTarget = false;
             if (outline)
             {
-                var ol = rt.gameObject.AddComponent<Outline>();
-                ol.effectColor = outlineColor ?? OceanOutline;
-                ol.effectDistance = new Vector2(1.8f, -1.8f);
+                var ol = rt.gameObject.AddComponent<CrispOutlineFx>();
+                ol.OutlineColor = outlineColor ?? OceanOutline;
+                ol.Thickness = size >= 34 ? 2.4f : 1.9f;
             }
             return t;
+        }
+
+        /// <summary>T0 手绘立体主行动钮（等比无拉伸渲染，含呼吸心跳 + 扫光 + 按压 0.94x 回弹）。</summary>
+        public static Button CreateHeroSculptedButton(string name, Transform parent, string artPath, string label,
+            Color textColor, int fontSize, Action onClick, Color? outlineColor = null, bool breathe = true)
+        {
+            var img = CreateImage(name, parent, LoadArtSprite(artPath), Color.white);
+            img.preserveAspect = true;
+            var btn = img.gameObject.AddComponent<Button>();
+            btn.targetGraphic = img;
+            btn.transition = Selectable.Transition.ColorTint;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = Color.white;
+            colors.pressedColor = new Color(0.90f, 0.90f, 0.90f, 1f);
+            colors.disabledColor = new Color(0.76f, 0.72f, 0.66f, 0.92f);
+            btn.colors = colors;
+            img.gameObject.AddComponent<PressBounceFx>();
+            if (breathe) img.gameObject.AddComponent<HeroBreathFx>();
+
+            if (!string.IsNullOrEmpty(label))
+            {
+                var txt = CreateText("Label", img.transform, label, fontSize, textColor, TextAnchor.MiddleCenter,
+                    true, true, outlineColor ?? EmeraldOutline);
+                Stretch(txt.rectTransform, 64f, 12f, 64f, 10f);
+            }
+
+            btn.onClick.AddListener(() =>
+            {
+                AudioManager.Instance?.PlayClick();
+                PlatformService.VibrateLight();
+                onClick?.Invoke();
+            });
+            return btn;
+        }
+
+        /// <summary>T0 纯图标立体圆形小按钮（如旋转/丢弃，零冗余文字）。</summary>
+        public static Button CreateCircleIconButton(string name, Transform parent, string artPath, Action onClick)
+        {
+            var img = CreateImage(name, parent, LoadArtSprite(artPath), Color.white);
+            img.preserveAspect = true;
+            var btn = img.gameObject.AddComponent<Button>();
+            btn.targetGraphic = img;
+            btn.transition = Selectable.Transition.ColorTint;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = Color.white;
+            colors.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
+            btn.colors = colors;
+            img.gameObject.AddComponent<PressBounceFx>();
+            btn.onClick.AddListener(() =>
+            {
+                AudioManager.Instance?.PlayClick();
+                PlatformService.VibrateLight();
+                onClick?.Invoke();
+            });
+            return btn;
         }
 
         /// <summary>商业级 4× 立体 3D 釉面按钮（支持可选左侧手绘图标 + 按压缩放 0.94x 手感）。</summary>
@@ -262,9 +323,11 @@ namespace BlueDiver.Game
         {
             string btnSkin = goldStyle ? "UI/Studio/Ad/ui_btn_ad_gold" : "UI/Studio/Ad/ui_btn_ad_emerald";
             string iconPath = goldStyle ? "UI/Studio/Ad/icon_ad_video_gold" : "UI/Studio/Ad/icon_ad_video_white";
-            Color txtCol = goldStyle ? new Color(1f, 0.98f, 0.90f) : Color.white;
-            Color olCol = goldStyle ? new Color(0.36f, 0.18f, 0.04f, 0.92f) : new Color(0.05f, 0.26f, 0.16f, 0.92f);
-            return CreateSkinButton(name, parent, btnSkin, label, txtCol, fontSize, onClick, iconPath, true, true, olCol);
+            // 亮金底按钮配深焦咖纯文字（CR > 8.5:1，无重影且锐利醒目！）；翡翠绿按钮配纯象牙白字+深绿描边
+            Color txtCol = goldStyle ? InkDark : BrightIvory;
+            bool useOutline = !goldStyle;
+            Color olCol = EmeraldOutline;
+            return CreateSkinButton(name, parent, btnSkin, label, txtCol, fontSize, onClick, iconPath, true, useOutline, olCol);
         }
 
         /// <summary>反冷灰规范：暂买不起但可赚币解锁的暖瓷奶油按钮（附金币图标 + 暖焦糖价标）。</summary>
@@ -361,22 +424,20 @@ namespace BlueDiver.Game
             btn.targetGraphic = hit;
             root.gameObject.AddComponent<PressBounceFx>();
 
-            var aura = CreateImage("Aura", root, SoftAuraSprite,
-                warmGlow ? new Color(1f, 0.76f, 0.28f, 0.48f) : new Color(0.03f, 0.12f, 0.18f, 0.44f));
+            var aura = CreateImage("Aura", root, LoadArtSprite("Vfx/fx_wreck_glint"),
+                warmGlow ? new Color(1f, 0.82f, 0.36f, 0.56f) : new Color(0.02f, 0.09f, 0.15f, 0.58f));
             aura.raycastTarget = false;
-            aura.rectTransform.SetAnchors(0.02f, 0.20f, 0.98f, 1.00f);
+            aura.rectTransform.SetAnchors(0.00f, 0.22f, 1.00f, 1.00f);
 
             var ic = CreateImage("Icon", root, LoadArtSprite(iconPath));
             ic.raycastTarget = false;
-            ic.rectTransform.SetAnchors(0.06f, 0.25f, 0.94f, 1.00f);
+            ic.preserveAspect = true;
+            ic.rectTransform.SetAnchors(0.04f, 0.27f, 0.96f, 1.00f);
 
-            var txt = CreateText("Lbl", root, label, FontMin, new Color(1f, 0.99f, 0.94f), TextAnchor.MiddleCenter, true, true, new Color(0.16f, 0.09f, 0.04f, 0.96f));
-            var ol = txt.GetComponent<Outline>();
-            if (ol != null) ol.effectDistance = new Vector2(2.6f, -2.6f);
-            var sh = txt.gameObject.AddComponent<Shadow>();
-            sh.effectColor = new Color(0.10f, 0.06f, 0.02f, 0.85f);
-            sh.effectDistance = new Vector2(0f, -3.5f);
-            txt.rectTransform.SetAnchors(-0.14f, 0.00f, 1.14f, 0.24f);
+            var txt = CreateText("Lbl", root, label, FontMin, BrightIvory, TextAnchor.MiddleCenter, true, true, WarmOutline);
+            var ol = txt.GetComponent<CrispOutlineFx>();
+            if (ol != null) ol.Thickness = 2.5f;
+            txt.rectTransform.SetAnchors(-0.18f, 0.00f, 1.18f, 0.24f);
 
             btn.onClick.AddListener(() =>
             {
@@ -421,19 +482,81 @@ namespace BlueDiver.Game
         {
             if (btnRt == null) return;
             var maskGo = CreateRect("SheenMask", btnRt);
-            Stretch(maskGo, 6f, 6f, 6f, 6f);
+            Stretch(maskGo, 14f, 12f, 14f, 12f);
             maskGo.gameObject.AddComponent<RectMask2D>();
 
-            var sheen = CreateImage("SheenBar", maskGo, SoftAuraSprite, new Color(1f, 0.99f, 0.88f, 0.34f));
+            var sheen = CreateImage("SheenBar", maskGo, LoadArtSprite("Vfx/fx_searchlight_beam"), new Color(1f, 0.98f, 0.86f, 0.26f));
             sheen.raycastTarget = false;
-            sheen.preserveAspect = false;
+            sheen.preserveAspect = true;
             var srt = sheen.rectTransform;
             srt.anchorMin = new Vector2(0.5f, 0.5f);
             srt.anchorMax = new Vector2(0.5f, 0.5f);
-            srt.sizeDelta = new Vector2(150f, 340f);
+            srt.sizeDelta = new Vector2(160f, 186f);
             srt.localRotation = Quaternion.Euler(0f, 0f, -22f);
             var fx = sheen.gameObject.AddComponent<SheenSweepFx>();
             fx.Init(srt);
+        }
+    }
+
+    /// <summary>单组件零 GC 8 向圆周顺滑描边 + 立体下沿（彻底告别 Unity Outline+Shadow 10 倍重影！）。</summary>
+    public sealed class CrispOutlineFx : BaseMeshEffect
+    {
+        public Color OutlineColor = new Color(0.05f, 0.11f, 0.18f, 0.95f);
+        public float Thickness = 2.0f;
+
+        static readonly Vector2[] Dirs =
+        {
+            new Vector2(1f, 0f), new Vector2(-1f, 0f), new Vector2(0f, 1f), new Vector2(0f, -1f),
+            new Vector2(0.707f, 0.707f), new Vector2(-0.707f, 0.707f), new Vector2(0.707f, -0.707f), new Vector2(-0.707f, -0.707f),
+            new Vector2(0f, -1.55f), // 立体 3D 底沿
+        };
+        static readonly List<UIVertex> SrcVerts = new List<UIVertex>(512);
+        static readonly List<UIVertex> OutVerts = new List<UIVertex>(4096);
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            if (!IsActive() || vh.currentVertCount == 0) return;
+            SrcVerts.Clear();
+            vh.GetUIVertexStream(SrcVerts);
+            int n = SrcVerts.Count;
+            if (n == 0) return;
+
+            OutVerts.Clear();
+            int dirCount = n > 720 ? 5 : Dirs.Length; // 长文本自动控顶点数防超 65k
+            if (OutVerts.Capacity < n * (dirCount + 1)) OutVerts.Capacity = n * (dirCount + 1);
+
+            for (int d = 0; d < dirCount; d++)
+            {
+                float ox = Dirs[d].x * Thickness;
+                float oy = Dirs[d].y * Thickness;
+                for (int i = 0; i < n; i++)
+                {
+                    var v = SrcVerts[i];
+                    v.position.x += ox;
+                    v.position.y += oy;
+                    byte a = (byte)((v.color.a * OutlineColor.a));
+                    v.color = new Color32(
+                        (byte)(OutlineColor.r * 255f),
+                        (byte)(OutlineColor.g * 255f),
+                        (byte)(OutlineColor.b * 255f),
+                        a);
+                    OutVerts.Add(v);
+                }
+            }
+            for (int i = 0; i < n; i++) OutVerts.Add(SrcVerts[i]);
+            vh.Clear();
+            vh.AddUIVertexTriangleStream(OutVerts);
+        }
+    }
+
+    public sealed class HeroBreathFx : MonoBehaviour
+    {
+        Vector3 _base = Vector3.one;
+        void Awake() => _base = transform.localScale;
+        void Update()
+        {
+            float s = 1f + 0.016f * Mathf.Sin(Time.unscaledTime * 2.8f);
+            transform.localScale = _base * s;
         }
     }
 
