@@ -103,6 +103,13 @@ namespace BlueDiver.Sim
         public bool TutorialCompleted = false;
         public int TutorialStep = 0;
 
+        // v1.6.0 心流体系：单手自动锁射开关、离线海湾鱼塘、每日 VIP 点名悬赏与招牌力推菜
+        public bool AutoAimFireEnabled = true;
+        public long LastFarmClaimUnixSec = 0;
+        public int PendingFarmHarvestDay = 0;
+        public int VipOrderFulfilledDay = 0;
+        public string SignatureDishFishId = "";
+
         // iDiver 手机：永久武器工坊、海底调味料、船长委托链、剧情对话标记与 Cooksta 实时热搜流
         public int CraftedWeaponMask = 0;
         public int EquippedLoadoutWeaponInt = 0;
@@ -247,6 +254,52 @@ namespace BlueDiver.Sim
                 if (c > 0 && Gold >= c) return true;
             }
             return false;
+        }
+
+        public List<FishDef> GetFarmBreedingSpecies()
+        {
+            var list = new List<FishDef>();
+            for (int i = 0; i < Stocks.Count; i++)
+            {
+                if (Stocks[i].BestStars >= 3)
+                    list.Add(GameDefs.FindFish(Stocks[i].FishId));
+            }
+            list.Sort((a, b) => b.BasePrice.CompareTo(a.BasePrice));
+            return list;
+        }
+
+        public int GetPendingFarmFishCount(long nowUnixSec)
+        {
+            var breeders = GetFarmBreedingSpecies();
+            if (breeders.Count == 0) return 0;
+            int offlineFish = 0;
+            if (LastFarmClaimUnixSec > 0 && nowUnixSec > LastFarmClaimUnixSec)
+                offlineFish = (int)Math.Min(12, (nowUnixSec - LastFarmClaimUnixSec) / 900L);
+            int dailyBonus = Day > PendingFarmHarvestDay ? Math.Min(6, 1 + breeders.Count) : 0;
+            return Math.Min(12, offlineFish + dailyBonus);
+        }
+
+        public int HarvestFishFarm(long nowUnixSec, int multiplier, out string summaryText)
+        {
+            summaryText = "";
+            var breeders = GetFarmBreedingSpecies();
+            int baseCount = GetPendingFarmFishCount(nowUnixSec);
+            if (breeders.Count == 0 || baseCount <= 0) return 0;
+
+            int total = baseCount * Math.Max(1, multiplier);
+            var pickedNames = new List<string>();
+            for (int i = 0; i < total; i++)
+            {
+                var def = breeders[i % Math.Min(3, breeders.Count)];
+                var st = GetOrCreateStock(def.Id);
+                st.Count++;
+                if (pickedNames.Count < 2 && !pickedNames.Contains(def.Name))
+                    pickedNames.Add(def.Name);
+            }
+            LastFarmClaimUnixSec = nowUnixSec;
+            PendingFarmHarvestDay = Day;
+            summaryText = string.Join("、", pickedNames) + $" 等共 {total} 份三星鲜鱼入仓！";
+            return total;
         }
 
         public int CookstaRankStars()
@@ -504,10 +557,35 @@ namespace BlueDiver.Sim
             return (int)Math.Round(fish.BasePrice * 2.9 * Math.Pow(2.15, currentDishLv - 1));
         }
 
+        public const int VipWantedBonusGold = 120;
+        public const int VipWantedBonusLikes = 30;
+
+        public static string GetVipWantedFishId(int day, int suitLevel)
+        {
+            int d = Math.Max(1, day);
+            if (d == 1) return "snapper";
+            if (d == 2) return suitLevel >= 2 ? "tuna" : "snapper";
+            if (d == 3) return suitLevel >= 2 ? "tuna" : "lionfish";
+            if (d == 4) return suitLevel >= 3 ? "eel" : "tuna";
+            int m = (d - 5) % 4;
+            if (m == 0) return suitLevel >= 3 ? "reefshark" : "tuna";
+            if (m == 1) return suitLevel >= 3 ? "boss_shark" : "eel";
+            if (m == 2) return "tuna";
+            return suitLevel >= 2 ? "lionfish" : "snapper";
+        }
+
         public static int GetPermanentServerCost(int currentServers)
         {
             if (currentServers >= 2) return 0;
-            return currentServers == 0 ? 420 : 1280;
+            // 首位 160 金兼职小学徒：第 1 晚结束即可雇佣，立刻释放擦桌+磨芥末减负爽点！
+            return currentServers == 0 ? 160 : 880;
+        }
+
+        public static string GetPermanentServerTitle(int currentServers)
+        {
+            if (currentServers == 0) return "热心小学徒";
+            if (currentServers == 1) return "金牌主堂帮手";
+            return "满编明星服务团";
         }
 
         public static DepthZone GetDepthZone(float depth)

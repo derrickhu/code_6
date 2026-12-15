@@ -161,6 +161,16 @@ namespace BlueDiver.Sim
         public FishEntity LockedTargetFish { get; private set; }
         public OceanProp NearEscapePod { get; private set; }
 
+        // v1.6.0 心流核心：单手自动锁射 + 鲨鱼红线预警极限闪避慢动作反杀 + 三层地貌抵达播报
+        public bool AutoFireEnabled { get; set; } = true;
+        public float AutoFireCharge01 { get; private set; }
+        public float DodgeSlowMoTimer { get; private set; }
+        public bool CounterCritReady { get; private set; }
+        public string VipWantedFishId { get; private set; } = "";
+        public bool CaughtVipWantedThisDive { get; private set; }
+        float _dodgeCooldown;
+        DepthZone _deepestAnnouncedZone = DepthZone.Shallow;
+
         public float InvulnTimer { get; private set; }
         public float DiveElapsed { get; private set; }
         public float HarpoonCooldown { get; private set; }
@@ -220,6 +230,8 @@ namespace BlueDiver.Sim
             DiverX = 0f;
             DiverDepth = 7.5f;
             IsFirstDayTutorial = progress.Day == 1 && !progress.TutorialCompleted && progress.TutorialStep <= 1;
+            AutoFireEnabled = progress.AutoAimFireEnabled;
+            VipWantedFishId = GameDefs.GetVipWantedFishId(progress.Day, progress.SuitLevel);
             // 若已在 iDiver 手机武器工坊锻造装备了副武器，入水直接满弹携行！
             if (progress.EquippedLoadoutWeapon != SecondaryWeaponKind.None && progress.IsWeaponCrafted(progress.EquippedLoadoutWeapon))
             {
@@ -272,9 +284,24 @@ namespace BlueDiver.Sim
             Updrafts.Add(new UpdraftZone { Id = _nextEntityId++, X = -0.8f, DepthTop = 66f, DepthBottom = 86f, HalfW = 1.25f });
             Updrafts.Add(new UpdraftZone { Id = _nextEntityId++, X = 0.6f, DepthTop = 108f, DepthBottom = 130f, HalfW = 1.30f });
 
-            // 3. 蓝洞三层鱼群生态（首日新档在出生点附近额外刷出一小群温顺小丑鱼，入水 1 秒即见猎物）
+            // 3. 蓝洞三层鱼群生态（首日新档在主角正前方 2.1m 必刷 1 条温顺小丑鱼，入水 1 秒即进锁射心流！）
             if (IsFirstDayTutorial)
             {
+                var introDef = GameDefs.FindFish("clownfish");
+                Fishes.Add(new FishEntity
+                {
+                    InstanceId = _nextEntityId++,
+                    Def = introDef,
+                    X = 2.15f,
+                    Depth = 7.4f,
+                    HomeX = 2.15f,
+                    HomeDepth = 7.4f,
+                    Hp = introDef.MaxHp,
+                    MaxHp = introDef.MaxHp,
+                    FacingRight = false,
+                    Vx = -0.65f,
+                    SwimPhase = 0.5f,
+                });
                 SpawnFish("clownfish", 2, 6.2f, 10.0f);
             }
             SpawnFish("clownfish", 3, 5.2f, 12.5f);
@@ -542,7 +569,29 @@ namespace BlueDiver.Sim
 
             HarpoonCooldown = 0.24f;
             HasFiredHarpoonEver = true;
+            AutoFireCharge01 = 0f;
             return true;
+        }
+
+        /// <summary>单手滑屏松手即射（Archero 心流手感）：只要锁鱼环套住范围内鱼群，松开拇指 0 延迟自动射叉！</summary>
+        public bool TryQuickReleaseAutoFire()
+        {
+            if (!AutoFireEnabled || Outcome != DiveOutcome.Running) return false;
+            if (StrugglingFishId >= 0)
+            {
+                YankStrugglingFish();
+                return true;
+            }
+            if (IsAiming || MainBolt.Active || HarpoonCooldown > 0f) return false;
+            var target = LockedTargetFish ?? FindNearestAimTarget(5.8f);
+            if (target == null || !target.Alive) return false;
+            float dx = target.X - DiverX;
+            float dy = target.Depth - DiverDepth;
+            if (dx * dx + dy * dy > 5.8f * 5.8f) return false;
+            bool ok = FireHarpoon(dx, dy);
+            if (ok)
+                FrameEvents.Add(new DiveEvent { Kind = "auto_fire", X = DiverX, Depth = DiverDepth, Label = "", Value = 0 });
+            return ok;
         }
 
         /// <summary>近战潜水刀斩击：瞬间劈开附近武器箱/氧贝，击退冲锋鲨鱼并近战杀鱼（1~2星品质）！</summary>
@@ -578,6 +627,8 @@ namespace BlueDiver.Sim
                 if (dx * dx + dy * dy <= hitR * hitR)
                 {
                     int dmg = _baseKnifeDmg;
+                    bool crit = CounterCritReady;
+                    if (crit) { dmg *= 2; CounterCritReady = false; }
                     f.Hp -= dmg;
                     f.HitFlashTimer = 0.16f;
                     f.ChargeTimer = 0f;
@@ -586,7 +637,7 @@ namespace BlueDiver.Sim
                     float kDir = f.X >= DiverX ? 1f : -1f;
                     f.X = Math.Max(-WorldHalfWidth + 0.6f, Math.Min(WorldHalfWidth - 0.6f, f.X + kDir * 1.15f));
                     f.StunTimer = Math.Max(f.StunTimer, 0.35f);
-                    FrameEvents.Add(new DiveEvent { Kind = "hit", X = f.X, Depth = f.Depth, Label = "斩 -" + dmg, Value = dmg });
+                    FrameEvents.Add(new DiveEvent { Kind = "hit", X = f.X, Depth = f.Depth, Label = crit ? ("反杀暴击 -" + dmg + "!") : ("斩 -" + dmg), Value = dmg });
 
                     if (f.Hp <= 0)
                     {
@@ -669,8 +720,11 @@ namespace BlueDiver.Sim
             if (Outcome != DiveOutcome.Running) return;
 
             dt = Math.Min(0.05f, Math.Max(0f, dt));
-            // 瞄准缓时：自由拉弦瞄准时世界轻微降速至 0.78x，手机端爆头手感远超原版
-            float simDt = IsAiming ? dt * 0.78f : dt;
+            if (DodgeSlowMoTimer > 0f) DodgeSlowMoTimer = Math.Max(0f, DodgeSlowMoTimer - dt);
+            if (_dodgeCooldown > 0f) _dodgeCooldown = Math.Max(0f, _dodgeCooldown - dt);
+
+            // 极限闪避子弹时间 (0.45x) / 瞄准缓时 (0.78x)
+            float simDt = DodgeSlowMoTimer > 0f ? dt * 0.45f : (IsAiming ? dt * 0.78f : dt);
             DiveElapsed += simDt;
             if (InvulnTimer > 0f) InvulnTimer = Math.Max(0f, InvulnTimer - simDt);
             if (HarpoonCooldown > 0f) HarpoonCooldown = Math.Max(0f, HarpoonCooldown - simDt);
@@ -788,6 +842,78 @@ namespace BlueDiver.Sim
             LockedTargetFish = FindNearestAimTarget(6.6f);
             if (!IsAiming && !MainBolt.Active && StrugglingFishId < 0 && LockedTargetFish != null)
                 SetAimDirection(LockedTargetFish.X - DiverX, LockedTargetFish.Depth - DiverDepth);
+
+            // 8. 鲨鱼/掠食者极限闪避判定：冲刺擦身避开预警或扑咬中的猛兽 → 触发 0.65s 子弹时间 + 下击 2× 暴击！
+            if (IsDashing && DodgeSlowMoTimer <= 0f && _dodgeCooldown <= 0f)
+            {
+                for (int i = 0; i < Fishes.Count; i++)
+                {
+                    var f = Fishes[i];
+                    if (!f.Alive || !f.Def.Aggressive) continue;
+                    if (f.TelegraphTimer <= 0f && f.ChargeTimer <= 0f) continue;
+                    float dx = f.X - DiverX;
+                    float dy = f.Depth - DiverDepth;
+                    float dist = (float)Math.Sqrt(dx * dx + dy * dy);
+                    if (dist <= f.Def.VisualRadius + 2.65f && dist > f.Def.VisualRadius + 0.55f)
+                    {
+                        DodgeSlowMoTimer = 0.65f;
+                        _dodgeCooldown = 3.2f;
+                        CounterCritReady = true;
+                        InvulnTimer = Math.Max(InvulnTimer, 0.55f);
+                        FrameEvents.Add(new DiveEvent
+                        {
+                            Kind = "perfect_dodge",
+                            X = DiverX,
+                            Depth = DiverDepth,
+                            Label = "极限闪避！下击 2× 暴击！",
+                            Value = 2,
+                        });
+                        break;
+                    }
+                }
+            }
+
+            // 9. 单手自动锁射蓄力（游近自动锁射 / 停顿瞬间锁射，单指零门槛进入心流！）
+            if (AutoFireEnabled && !IsAiming && !MainBolt.Active && HarpoonCooldown <= 0f && StrugglingFishId < 0 && LockedTargetFish != null && LockedTargetFish.Alive)
+            {
+                float tdx = LockedTargetFish.X - DiverX;
+                float tdy = LockedTargetFish.Depth - DiverDepth;
+                float tDist = (float)Math.Sqrt(tdx * tdx + tdy * tdy);
+                if (moveMag < 0.12f && tDist <= 5.6f && (HasMovedEver || DiveElapsed > 0.72f))
+                {
+                    AutoFireCharge01 = Math.Min(1f, AutoFireCharge01 + dt / 0.24f);
+                }
+                else if (tDist <= 3.7f)
+                {
+                    AutoFireCharge01 = Math.Min(1f, AutoFireCharge01 + dt / 0.38f);
+                }
+                else
+                {
+                    AutoFireCharge01 = Math.Max(0f, AutoFireCharge01 - dt * 2.5f);
+                }
+
+                if (AutoFireCharge01 >= 1f)
+                {
+                    AutoFireCharge01 = 0f;
+                    if (FireHarpoon(tdx, tdy))
+                        FrameEvents.Add(new DiveEvent { Kind = "auto_fire", X = DiverX, Depth = DiverDepth, Label = "", Value = 0 });
+                }
+            }
+            else
+            {
+                AutoFireCharge01 = Math.Max(0f, AutoFireCharge01 - dt * 3.0f);
+            }
+
+            // 10. 三层海底地貌跨层奇观抵达播报（40m 珊瑚沉船层 / 90m 深海荧光遗迹）
+            var curZone = GameDefs.GetDepthZone(DiverDepth);
+            if (curZone > _deepestAnnouncedZone)
+            {
+                _deepestAnnouncedZone = curZone;
+                string zMsg = curZone == DepthZone.MidReef
+                    ? "抵达【珊瑚沉船层 40m】· 蓝鳍金枪鱼与电鳗出没！"
+                    : "抵达【深海荧光遗迹 90m】· 巨齿白鲨领地！";
+                FrameEvents.Add(new DiveEvent { Kind = "zone_enter", X = DiverX, Depth = DiverDepth, Label = zMsg, Value = (int)curZone });
+            }
         }
 
         void UpdateBolt(HarpoonBolt b, float dt)
@@ -970,10 +1096,17 @@ namespace BlueDiver.Sim
                 f.StunTimer = 1.2f;
             }
             if (b.IsSubBolt) dmg = Math.Max(10, (int)(dmg * 0.65f));
+            bool crit = CounterCritReady && !b.IsSubBolt;
+            if (crit)
+            {
+                dmg = (int)Math.Round(dmg * 2.0f);
+                CounterCritReady = false;
+            }
 
             f.Hp -= dmg;
             f.HitFlashTimer = 0.16f;
-            FrameEvents.Add(new DiveEvent { Kind = "hit", X = f.X, Depth = f.Depth, Label = "-" + dmg, Value = dmg });
+            if (f.Hp > 0 || crit)
+                FrameEvents.Add(new DiveEvent { Kind = "hit", X = f.X, Depth = f.Depth, Label = crit ? ("反杀暴击 -" + dmg + "!") : ("-" + dmg), Value = dmg });
 
             if (f.Hp <= 0)
             {
@@ -1022,6 +1155,8 @@ namespace BlueDiver.Sim
             });
             CargoKg += f.Def.WeightKg;
             if (HasSonarGold) BonusPearlGold += Math.Max(15, f.Def.BasePrice / 3);
+            if (!string.IsNullOrEmpty(VipWantedFishId) && f.Def.Id == VipWantedFishId)
+                CaughtVipWantedThisDive = true;
 
             string starText = stars == 3 ? "★★★" : (stars == 2 ? "★★" : "★");
             string portionSuffix = meatPortions > 1 ? $" x{meatPortions}份" : "";
@@ -1090,11 +1225,21 @@ namespace BlueDiver.Sim
                     {
                         f.TelegraphTimer -= dt;
                         f.FacingRight = dx >= 0f;
-                        if (f.TelegraphTimer <= 0f)
+                        // 预警前半段跟踪方向，后半段锁定红线冲刺轨道方便玩家极限闪避！
+                        if (f.TelegraphTimer > 0.26f)
                         {
                             float len = Math.Max(0.1f, dist);
                             f.ChargeDirX = dx / len;
                             f.ChargeDirY = dy / len;
+                        }
+                        if (f.TelegraphTimer <= 0f)
+                        {
+                            if (Math.Abs(f.ChargeDirX) < 0.01f && Math.Abs(f.ChargeDirY) < 0.01f)
+                            {
+                                float len = Math.Max(0.1f, dist);
+                                f.ChargeDirX = dx / len;
+                                f.ChargeDirY = dy / len;
+                            }
                             f.ChargeTimer = f.Def.IsBoss ? 0.95f : 0.72f;
                         }
                     }

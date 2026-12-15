@@ -445,6 +445,55 @@ namespace BlueDiver.Tests
         }
 
         [Test]
+        public void FlowV160_SingleHandAutoFire_FeverRush_SignatureDish_And_OfflineFishFarm_WorkCleanly()
+        {
+            // 1. 单手自动锁射（首潜正前方必有小丑鱼，停顿 0.65s 内自动锁射命中！）
+            var p = new PlayerProgress();
+            var dive = new DiveSim(p, seed: 160);
+            Assert.IsTrue(dive.AutoFireEnabled);
+            bool sawAutoFire = false;
+            for (int step = 0; step < 35 && !sawAutoFire; step++)
+            {
+                dive.Step(0.05f, 0f, 0f, false);
+                for (int e = 0; e < dive.FrameEvents.Count; e++)
+                    if (dive.FrameEvents[e].Kind == "auto_fire") sawAutoFire = true;
+            }
+            Assert.IsTrue(sawAutoFire, "单手心流模式停顿在锁鱼范围内应自动发射鱼叉");
+
+            // 2. 离线海湾养鱼场：三星鱼留种 → 次日/离线自动产出鲜鱼并可双倍收获
+            var tuna = p.GetOrCreateStock("tuna");
+            tuna.Count = 3;
+            tuna.TotalCaught = 3;
+            tuna.BestStars = 3;
+            p.Day = 2;
+            p.LastFarmClaimUnixSec = 100000L;
+            long laterUnix = 100000L + 3600L; // 1 小时离线 = 4 条 + 次日晨红利 2 条 = 6 条
+            int pending = p.GetPendingFarmFishCount(laterUnix);
+            Assert.GreaterOrEqual(pending, 5, "三星蓝鳍金枪鱼留种后应产出离线与次日晨鲜鱼");
+            int countBefore = tuna.Count;
+            int harvested = p.HarvestFishFarm(laterUnix, 2, out string farmMsg);
+            Assert.AreEqual(pending * 2, harvested);
+            Assert.AreEqual(countBefore + harvested, tuna.Count);
+            Assert.IsFalse(string.IsNullOrEmpty(farmMsg));
+            Assert.AreEqual(0, p.GetPendingFarmFishCount(laterUnix), "收鱼后待收数应归零");
+
+            // 3. 160 金首雇兼职小学徒 + 招牌力推 + 最后 15 秒深夜爆单狂热 (Fever)
+            Assert.AreEqual(160, GameDefs.GetPermanentServerCost(0), "首位兼职小学徒门槛应降至 160 金实现第 1 晚结束即可减负");
+            var sushi = new SushiSim(p, seed: 160);
+            Assert.IsTrue(sushi.SetSignatureDish("tuna"));
+            Assert.AreEqual("tuna", sushi.SignatureFishId);
+            sushi.StartNightRush();
+            bool sawFever = false;
+            for (int step = 0; step < 1500 && !sushi.RushFinished; step++)
+            {
+                sushi.Step(0.05f);
+                for (int e = 0; e < sushi.FrameEvents.Count; e++)
+                    if (sushi.FrameEvents[e].Kind == "fever_start") sawFever = true;
+            }
+            Assert.IsTrue(sawFever, "营业最后 15 秒必须触发深夜爆单狂热事件");
+        }
+
+        [Test]
         public void StaticHygiene_NoTrademarkStrings_NoEmojiOrBracketAdTags_InRuntimeCode()
         {
             string scriptsDir = Path.Combine(UnityEngine.Application.dataPath, "Scripts");

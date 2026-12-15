@@ -408,7 +408,7 @@ namespace BlueDiver.Game
             var tabBar = UiKit.CreateRect("PhoneTabBar", card.transform);
             tabBar.SetAnchors(0.045f, 0.842f, 0.955f, 0.905f);
             _phoneTabBarObj = tabBar.gameObject;
-            string[] tabTitles = { "武器锻造", "潜水装备", "海洋图鉴", "热搜动态" };
+            string[] tabTitles = { "武器锻造", "潜水装备", "鱼塘图鉴", "热搜动态" };
             for (int i = 0; i < 4; i++)
             {
                 int tabIdx = i;
@@ -529,21 +529,38 @@ namespace BlueDiver.Game
             string shortPhase = p.Phase == DayPhase.Morning ? "上午" : (p.Phase == DayPhase.Afternoon ? "午后" : "夜晚");
             _avatarDayTxt.text = $"第 {p.Day} 天 · {shortPhase}";
 
-            // 底部单行暖象牙船长委托 / 今晚祭典状态条
+            // 底部单行暖象牙条：可领委托赏金 > 海湾鱼塘可收鱼 > 首日委托 > 每日 VIP 点名悬赏清单（带着清单下海！）
+            long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            int pendingFarm = p.GetPendingFarmFishCount(nowUnix);
+            var vipDef = GameDefs.FindFish(GameDefs.GetVipWantedFishId(p.Day, p.SuitLevel));
             var comm = GameDefs.GetCommission(p.CommissionIndex);
             if (comm != null && p.CanClaimCommission())
             {
                 _commissionStripBg.sprite = UiKit.LoadArtSprite("UI/Studio/Pills/pill_gold");
                 _commissionStripIcon.sprite = UiKit.LoadArtSprite("UI/Icons/icon_coin");
-                _commissionStripTxt.color = Color.white;
+                _commissionStripTxt.color = UiKit.InkDark;
                 _commissionStripTxt.text = $"★ 委托完成【{comm.Title}】点击领 +{comm.RewardGold} 金币！";
             }
-            else if (comm != null)
+            else if (pendingFarm > 0 && p.TutorialCompleted)
+            {
+                _commissionStripBg.sprite = UiKit.LoadArtSprite("UI/Studio/Pills/pill_gold");
+                _commissionStripIcon.sprite = UiKit.LoadArtSprite("UI/Icons/icon_crate_fish");
+                _commissionStripTxt.color = UiKit.InkDark;
+                _commissionStripTxt.text = $"★ 海湾鱼塘可收 {pendingFarm} 份三星鲜鱼！点击收鱼入仓";
+            }
+            else if (comm != null && (!p.TutorialCompleted || p.CommissionIndex == 0))
             {
                 _commissionStripBg.sprite = UiKit.LoadArtSprite("UI/ui_pill_nautical");
                 _commissionStripIcon.sprite = UiKit.LoadArtSprite("UI/Icons/icon_crate_fish");
                 _commissionStripTxt.color = UiKit.InkDark;
                 _commissionStripTxt.text = $"委托：{comm.GoalText}（{p.CommissionProgress}/{comm.TargetCount}）· 鱼仓 {p.TotalFishInFridge()}份";
+            }
+            else if (vipDef != null && p.VipOrderFulfilledDay != p.Day)
+            {
+                _commissionStripBg.sprite = UiKit.LoadArtSprite("UI/ui_pill_nautical");
+                _commissionStripIcon.sprite = UiKit.LoadArtSprite("UI/Icons/icon_dock_sushi");
+                _commissionStripTxt.color = UiKit.InkDark;
+                _commissionStripTxt.text = $"今日VIP点菜：【{vipDef.Name}】赏+{GameDefs.VipWantedBonusGold}金 · 鱼仓 {p.TotalFishInFridge()}份";
             }
             else
             {
@@ -553,10 +570,10 @@ namespace BlueDiver.Game
                 _commissionStripTxt.text = $"{GameDefs.GetPartyName(p.Day)} · 鱼仓 {p.TotalFishInFridge()}份 · 调味 {p.SeasoningStock}瓶";
             }
 
-            // 红点通知系统（可升级装备 / 可锻造副武 / 可领委托赏金）
-            if (_gearRedDot != null) _gearRedDot.SetActive(p.CanAffordAnyGearUpgrade());
-            if (_phoneRedDot != null) _phoneRedDot.SetActive(p.CanAffordAnyWeaponCraft());
-            if (_commissionRedDot != null) _commissionRedDot.SetActive(p.CanClaimCommission());
+            // 红点通知系统（可升级装备 / 可锻造副武或鱼塘可收鱼 / 可领委托或鱼塘丰收）
+            if (_gearRedDot != null) _gearRedDot.SetActive(p.CanAffordAnyGearUpgrade() || (GameDefs.GetPermanentServerCost(p.PermanentServers) > 0 && p.Gold >= GameDefs.GetPermanentServerCost(p.PermanentServers)));
+            if (_phoneRedDot != null) _phoneRedDot.SetActive(p.CanAffordAnyWeaponCraft() || pendingFarm > 0);
+            if (_commissionRedDot != null) _commissionRedDot.SetActive(p.CanClaimCommission() || (pendingFarm > 0 && p.TutorialCompleted));
 
             // 步进式核心循环新手引导（第 1 天上午→潜海→第 1 天夜晚开店→第 2 天升级装备，完成后自动隐退保持零干扰）
             bool showFtue = !p.TutorialCompleted;
@@ -671,6 +688,10 @@ namespace BlueDiver.Game
                 Refresh();
                 UiKit.SpawnFloatingToast($"委托达成！领取赏金 +{reward} 金币！", new Vector2(0f, 140f), new Color(1f, 0.92f, 0.44f), 34);
             }
+            else if (p.GetPendingFarmFishCount(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) > 0 && p.TutorialCompleted)
+            {
+                OpenPhoneModal(PhoneTab.Marinca);
+            }
             else
             {
                 OpenPhoneModal(PhoneTab.Cooksta);
@@ -713,7 +734,7 @@ namespace BlueDiver.Game
             _currentPhoneTab = tab;
             string title = tab == PhoneTab.Weapons ? "蓝洞手机 · 武器工坊"
                          : tab == PhoneTab.Gear ? "蓝洞手机 · 潜水装备"
-                         : tab == PhoneTab.Marinca ? $"蓝洞手机 · 海洋图鉴（{_app.Progress.DiscoveredSpeciesCount()}/{GameDefs.FishCatalog.Length}）"
+                         : tab == PhoneTab.Marinca ? $"蓝洞手机 · 鱼塘图鉴（{_app.Progress.DiscoveredSpeciesCount()}/{GameDefs.FishCatalog.Length}）"
                          : "蓝洞手机 · 热搜动态";
             string banner = tab == PhoneTab.Cooksta ? "UI/ui_banner_warm" : "UI/ui_banner_ocean";
             ClearModal(title, banner, showPhoneTabs: true);
@@ -864,9 +885,12 @@ namespace BlueDiver.Game
             var srvRow = MakeRowCard(158f, canHire ? "UI/ui_card_gold" : "UI/ui_card_cream");
             var srvIc = UiKit.CreateImage("SIc", srvRow.transform, UiKit.LoadArtSprite("UI/Icons/icon_serve_tray"));
             srvIc.rectTransform.SetAnchors(0.03f, 0.14f, 0.21f, 0.86f);
-            UiKit.CreateText("SName", srvRow.transform, $"正式服务员（{p.PermanentServers}/2）",
+            UiKit.CreateText("SName", srvRow.transform, $"{GameDefs.GetPermanentServerTitle(p.PermanentServers)}（{p.PermanentServers}/2）",
                 30, UiKit.InkDark, TextAnchor.MiddleLeft, true, false).rectTransform.SetAnchors(0.23f, 0.52f, 0.68f, 0.92f);
-            UiKit.CreateText("SDesc", srvRow.transform, "夜晚自动磨芥末、倒绿茶与擦桌",
+            string srvDesc = p.PermanentServers == 0
+                ? "自动擦脏盘、磨芥末与帮上菜，开店轻松翻倍"
+                : "夜晚全自动端菜、完美倒绿茶、磨芥末与擦桌";
+            UiKit.CreateText("SDesc", srvRow.transform, srvDesc,
                 UiKit.FontMin, UiKit.InkSub, TextAnchor.MiddleLeft, false, false).rectTransform.SetAnchors(0.23f, 0.10f, 0.68f, 0.52f);
             var srvBtn = UiKit.CreatePriceButton("Hire", srvRow.transform, "雇佣", srvCost, canHire, () =>
             {
@@ -889,6 +913,63 @@ namespace BlueDiver.Game
         void PopulateMarinca()
         {
             var p = _app.Progress;
+
+            // === 离线海湾养鱼场（三星鲜鱼自动留种繁殖，离线/次日晨直接收鱼，强拉次留与复访！）===
+            long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var breeders = p.GetFarmBreedingSpecies();
+            int pendingFarm = p.GetPendingFarmFishCount(nowUnix);
+            var farmCard = MakeRowCard(pendingFarm > 0 ? 186f : 148f, pendingFarm > 0 ? "UI/ui_card_gold" : "UI/ui_card_cream");
+            var fIc = UiKit.CreateImage("FarmIc", farmCard.transform, UiKit.LoadArtSprite("UI/Icons/icon_crate_fish"));
+            fIc.rectTransform.SetAnchors(0.03f, 0.14f, 0.20f, 0.86f);
+            UiKit.CreateText("FT", farmCard.transform, $"海湾养鱼场（已育 {breeders.Count} 种三星鱼）",
+                28, UiKit.InkDark, TextAnchor.MiddleLeft, true, false).rectTransform.SetAnchors(0.22f, 0.56f, 0.68f, 0.92f);
+            string farmSub = pendingFarm > 0
+                ? $"离线与今日繁殖就绪：待收 {pendingFarm} 份三星鲜鱼！"
+                : (breeders.Count == 0 ? "捕获任意 ★★★ 鲜鱼自动留种，离线持续产鱼！" : "三星鱼群繁殖中，每 15 分钟与次日晨产鲜鱼！");
+            UiKit.CreateText("FS", farmCard.transform, farmSub, UiKit.FontMin,
+                pendingFarm > 0 ? UiKit.InkCaramel : UiKit.InkSub, TextAnchor.UpperLeft, false, false)
+                .rectTransform.SetAnchors(0.22f, 0.08f, 0.68f, 0.54f);
+            if (pendingFarm > 0)
+            {
+                var hBtn = UiKit.CreateSkinButton("Harvest", farmCard.transform, "UI/ui_btn_jade", $"收鱼 +{pendingFarm}", Color.white, 26, () =>
+                {
+                    int got = p.HarvestFishFarm(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 1, out string desc);
+                    if (got > 0)
+                    {
+                        AudioManager.Instance?.PlayCoinCombo();
+                        _app.Save();
+                        Refresh();
+                        OpenPhoneModal(PhoneTab.Marinca);
+                        UiKit.SpawnFloatingToast(desc, new Vector2(0, 120), new Color(0.60f, 1f, 0.82f), 32);
+                    }
+                }, null, true, true);
+                hBtn.GetComponent<RectTransform>().SetAnchors(0.70f, 0.52f, 0.96f, 0.90f);
+
+                var hAdBtn = UiKit.CreateAdButton("Harvest2x", farmCard.transform, "双倍收鱼", true, 26, () =>
+                {
+                    _app.RequestRewardedAd("hub_farm_double_harvest", $"海湾鱼塘双倍丰收：直接带走 {pendingFarm * 2} 份三星鲜鱼！", () =>
+                    {
+                        int got = p.HarvestFishFarm(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 2, out string desc);
+                        if (got > 0)
+                        {
+                            VfxOverlay.Instance?.SpawnUpgradeCelebration(Vector2.zero);
+                            _app.Save();
+                            Refresh();
+                            OpenPhoneModal(PhoneTab.Marinca);
+                            UiKit.SpawnFloatingToast("双倍丰收！" + desc, new Vector2(0, 120), new Color(1f, 0.92f, 0.44f), 34);
+                        }
+                    });
+                });
+                hAdBtn.GetComponent<RectTransform>().SetAnchors(0.70f, 0.08f, 0.96f, 0.46f);
+            }
+            else
+            {
+                var idleTag = UiKit.CreateSkinButton("FarmState", farmCard.transform, "UI/Studio/Ad/ui_btn_soft_cream",
+                    breeders.Count > 0 ? "繁殖中" : "待留种", UiKit.InkSub, 26, null, null, true, false);
+                idleTag.interactable = false;
+                idleTag.GetComponent<RectTransform>().SetAnchors(0.70f, 0.20f, 0.96f, 0.80f);
+            }
+
             for (int i = 0; i < GameDefs.FishCatalog.Length; i++)
             {
                 var def = GameDefs.FishCatalog[i];

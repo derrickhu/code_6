@@ -585,9 +585,23 @@ namespace BlueDiver.Game
             _reportModal.SetActive(false);
             _reviewToastObj.SetActive(false);
             _reviewToastTimer = 0f;
-            if (_rushHudLayer != null) _rushHudLayer.SetActive(false);
-            RefreshPrepModal();
-            _prepModal.SetActive(true);
+
+            // 前 90 秒零弹窗直插心流：第 1 天首夜自动满配开张，直接进入热闹营业，第 2 晚再解锁招牌菜与升星！
+            bool fastTrackFirstNight = progress.Day == 1 && !progress.TutorialCompleted && progress.TutorialStep <= 3;
+            if (fastTrackFirstNight)
+            {
+                _prepModal.SetActive(false);
+                if (_rushHudLayer != null) _rushHudLayer.SetActive(true);
+                _sim.StartNightRush();
+                AudioManager.Instance?.Play("sfx_sushi_chop", 0.95f);
+                UiKit.SpawnFloatingToast("首夜自动满配开张！赤木切好鱼点【奔跑端菜】！", new Vector2(0f, 180f), new Color(1f, 0.92f, 0.44f), 32);
+            }
+            else
+            {
+                if (_rushHudLayer != null) _rushHudLayer.SetActive(false);
+                RefreshPrepModal();
+                _prepModal.SetActive(true);
+            }
             SyncVisuals();
         }
 
@@ -664,8 +678,10 @@ namespace BlueDiver.Game
             bool showPrepGuide = !p.TutorialCompleted && p.TutorialStep <= 3;
             if (_prepGuideBannerObj != null) _prepGuideBannerObj.SetActive(showPrepGuide);
             if (_prepListWellRt != null) _prepListWellRt.SetAnchors(0.045f, 0.275f, 0.955f, showPrepGuide ? 0.845f : 0.905f);
-            string spiceTag = p.SeasoningStock > 0 ? $" · 调味×{Math.Min(3, p.SeasoningStock)}(+{Math.Min(3, p.SeasoningStock) * 12}%)" : "";
-            _prepHelperStatusTxt.text = $"{GameDefs.GetPartyName(p.Day)}{spiceTag} · 金币 {p.Gold:N0}";
+            var vipDef = !string.IsNullOrEmpty(_sim.VipWantedFishId) ? GameDefs.FindFish(_sim.VipWantedFishId) : null;
+            string vipHint = vipDef != null ? $"VIP要【{vipDef.Name}】+{GameDefs.VipWantedBonusGold}金" : GameDefs.GetPartyName(p.Day);
+            string spiceTag = p.SeasoningStock > 0 ? $" · 调味+{Math.Min(3, p.SeasoningStock) * 12}%" : "";
+            _prepHelperStatusTxt.text = $"{vipHint}{spiceTag} · 金币 {p.Gold:N0}";
 
             int n = Math.Min(5, _sim.Menu.Count);
             for (int i = 0; i < n; i++)
@@ -678,31 +694,35 @@ namespace BlueDiver.Game
                 int upCost = GameDefs.GetDishUpgradeCost(def, slot.DishLevel);
                 bool canUp = upCost > 0 && p.Gold >= upCost;
                 bool isParty = !string.IsNullOrEmpty(_sim.PartyFishId) && slot.FishId == _sim.PartyFishId;
-                var row = UiKit.CreateSkinPanel("MRow_" + i, _prepListRoot, (isParty || canUp) ? "UI/ui_card_gold" : "UI/ui_card_cream", Color.white, true);
+                bool isSig = slot.FishId == _sim.SignatureFishId;
+                var row = UiKit.CreateSkinPanel("MRow_" + i, _prepListRoot, (isSig || isParty || canUp) ? "UI/ui_card_gold" : "UI/ui_card_cream", Color.white, true);
                 row.rectTransform.SetAnchors(0f, bot, 1f, top);
                 _prepRows.Add(row.gameObject);
 
                 var ic = UiKit.CreateImage("Ic", row.transform, UiKit.LoadArtSprite("Sprites/" + def.DishSprite));
                 ic.rectTransform.SetAnchors(0.02f, 0.10f, 0.17f, 0.90f);
 
-                string partySub = isParty ? " · 祭1.35×" : "";
+                string bonusSub = isSig ? " · 招牌+20%" : (isParty ? " · 祭+25%" : "");
                 UiKit.CreateText("Nm", row.transform, $"{def.DishName} Lv.{slot.DishLevel}", 26, UiKit.InkDark, TextAnchor.MiddleLeft, true, false)
-                    .rectTransform.SetAnchors(0.185f, 0.52f, 0.56f, 0.92f);
-                UiKit.CreateText("St", row.transform, $"{slot.UnitPrice}金{partySub} · 备{slot.Stock}/{slot.FridgeMax}", UiKit.FontMin, UiKit.InkCaramel, TextAnchor.MiddleLeft, false, false)
-                    .rectTransform.SetAnchors(0.185f, 0.08f, 0.56f, 0.50f);
+                    .rectTransform.SetAnchors(0.185f, 0.52f, 0.55f, 0.92f);
+                UiKit.CreateText("St", row.transform, $"{slot.UnitPrice}金{bonusSub} · 存{slot.Stock}", UiKit.FontMin, UiKit.InkCaramel, TextAnchor.MiddleLeft, false, false)
+                    .rectTransform.SetAnchors(0.185f, 0.08f, 0.55f, 0.50f);
 
+                // 砍掉伪策略的 -/+ 份数按钮，升级为真正的【招牌力推 +25%】一键决策钮！
                 string fid = slot.FishId;
-                var minusBtn = UiKit.CreateSkinButton("Minus", row.transform, "UI/Studio/Ad/ui_btn_soft_cream", "－", UiKit.InkDark, 28, () =>
-                {
-                    if (_sim.AdjustMenuPortion(fid, -1)) RefreshPrepModal();
-                }, null, true, false);
-                minusBtn.GetComponent<RectTransform>().SetAnchors(0.565f, 0.18f, 0.640f, 0.82f);
-
-                var plusBtn = UiKit.CreateSkinButton("Plus", row.transform, "UI/ui_btn_jade", "＋", Color.white, 28, () =>
-                {
-                    if (_sim.AdjustMenuPortion(fid, +1)) RefreshPrepModal();
-                }, null, true, true);
-                plusBtn.GetComponent<RectTransform>().SetAnchors(0.648f, 0.18f, 0.723f, 0.82f);
+                var sigBtn = UiKit.CreateSkinButton("SigBtn", row.transform,
+                    isSig ? "UI/ui_btn_jade" : "UI/Studio/Ad/ui_btn_soft_cream",
+                    isSig ? "★招牌" : "推招牌",
+                    isSig ? Color.white : UiKit.InkDark, 26, () =>
+                    {
+                        if (_sim.SetSignatureDish(fid))
+                        {
+                            AudioManager.Instance?.PlayClick();
+                            RefreshPrepModal();
+                            UiKit.SpawnFloatingToast($"今晚力推招牌【{def.DishName}】售价 +20%！", new Vector2(0f, 140f), new Color(1f, 0.92f, 0.44f), 30);
+                        }
+                    }, null, true, isSig);
+                sigBtn.GetComponent<RectTransform>().SetAnchors(0.56f, 0.16f, 0.725f, 0.84f);
 
                 var upBtn = UiKit.CreatePriceButton("UpDish", row.transform, "升星", upCost, canUp, () =>
                 {
@@ -859,6 +879,21 @@ namespace BlueDiver.Game
                         _reviewToastObj.SetActive(true);
                         _reviewToastTimer = 3.5f;
                         break;
+                    case "fever_start":
+                        AudioManager.Instance?.Play("sfx_fanfare", 0.96f, 1.08f);
+                        PlatformService.VibrateMedium();
+                        VfxOverlay.Instance?.SpawnUpgradeCelebration(new Vector2(0f, 180f));
+                        _reviewToastTxt.text = "★ 深夜爆单狂热！最后 15 秒全场收益 +35%！";
+                        _reviewToastObj.SetActive(true);
+                        _reviewToastTimer = 4.0f;
+                        break;
+                    case "vip_bounty":
+                        AudioManager.Instance?.Play("sfx_fanfare", 0.98f);
+                        PlatformService.VibrateMedium();
+                        VfxOverlay.Instance?.SpawnUpgradeCelebration(new Vector2(seatX, 180f));
+                        VfxOverlay.Instance?.SpawnFlyingCoins(new Vector2(seatX, -235f), new Vector2(-340f, 820f), 8);
+                        UiKit.SpawnFloatingToast(ev.Label, new Vector2(seatX, 185f), new Color(1f, 0.94f, 0.36f), 36);
+                        break;
                 }
             }
         }
@@ -889,7 +924,8 @@ namespace BlueDiver.Game
             _likesTxt.text = $"+{_sim.NightLikesEarned} 赞 · ★{_app.Progress.CookstaRankStars()}";
             float tRatio = Mathf.Clamp01(_sim.TimeRemaining / SushiSim.RushDuration);
             _clockRing.fillAmount = tRatio;
-            _clockTxt.text = _sim.RushStarted ? $"剩 {Mathf.CeilToInt(_sim.TimeRemaining)}s" : "准备开张";
+            _clockTxt.text = !_sim.RushStarted ? "准备开张"
+                : (_sim.IsFeverRush ? $"狂热 {Mathf.CeilToInt(_sim.TimeRemaining)}s" : $"剩 {Mathf.CeilToInt(_sim.TimeRemaining)}s");
 
             for (int i = 0; i < _wallStockTexts.Count; i++)
             {
@@ -903,11 +939,15 @@ namespace BlueDiver.Game
                 else _wallStockTexts[i].text = "";
             }
 
-            // 三盏真实纸灯笼柔和呼吸
+            // 三盏真实纸灯笼柔和呼吸（最后 15 秒狂热爆单时刻暖光增幅跃动！）
+            float feverBoost = _sim.IsFeverRush ? 0.22f : 0f;
+            float lampFreq = _sim.IsFeverRush ? 9.0f : 3.6f;
             for (int i = 0; i < _lanternGlows.Count; i++)
             {
-                float pulse = 0.18f + 0.10f * Mathf.Sin(Time.time * 3.6f + i * 1.2f);
-                _lanternGlows[i].color = new Color(1f, 0.76f, 0.30f, pulse);
+                float pulse = 0.18f + feverBoost + 0.12f * Mathf.Sin(Time.time * lampFreq + i * 1.2f);
+                _lanternGlows[i].color = _sim.IsFeverRush
+                    ? new Color(1f, 0.86f, 0.28f, pulse)
+                    : new Color(1f, 0.76f, 0.30f, pulse);
             }
             for (int i = 0; i < _ambientSteams.Count; i++)
             {

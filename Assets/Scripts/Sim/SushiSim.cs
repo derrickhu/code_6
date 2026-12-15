@@ -78,6 +78,10 @@ namespace BlueDiver.Sim
         public const float WasabiStationX = 0.90f;
 
         public string PartyFishId { get; private set; } = "";
+        public string VipWantedFishId { get; private set; } = "";
+        public string SignatureFishId { get; private set; } = "";
+        public bool VipBountyFulfilled { get; private set; }
+        public bool IsFeverRush => RushStarted && !RushFinished && TimeRemaining <= 15.0f;
         public int SeasoningsUsedTonight { get; private set; }
         public float SeasoningPriceMult => 1.0f + Math.Min(3, SeasoningsUsedTonight) * 0.12f;
 
@@ -131,6 +135,7 @@ namespace BlueDiver.Sim
         int _nextOrderId = 1;
         float _autoHelperCooldown;
         bool _wasabiAlertSent;
+        bool _feverAnnounced;
         float _manualMoveDir;
         bool _manualSprint;
 
@@ -142,10 +147,25 @@ namespace BlueDiver.Sim
             _rng = new Random(seed);
             AutoHelpers = Math.Max(0, progress.PermanentServers);
             PartyFishId = GameDefs.GetPartyFeaturedFishId(progress.Day);
+            VipWantedFishId = GameDefs.GetVipWantedFishId(progress.Day, progress.SuitLevel);
+            VipBountyFulfilled = progress.VipOrderFulfilledDay == progress.Day;
             IsFirstNightTutorial = progress.Day == 1 && !progress.TutorialCompleted && progress.TutorialStep <= 3;
             for (int i = 0; i < SeatCount; i++)
                 Seats[i] = new BarSeat { SeatIndex = i, CooldownBeforeNext = 0.7f + i * 1.15f };
             BuildAutoMenu();
+            if (!string.IsNullOrEmpty(progress.SignatureDishFishId) && FindMenuSlot(progress.SignatureDishFishId) != null)
+                SignatureFishId = progress.SignatureDishFishId;
+            else if (Menu.Count > 0)
+                SignatureFishId = Menu[0].FishId;
+        }
+
+        /// <summary>一键指定今晚招牌力推菜（售价 +25% 且食客优先点单！）。</summary>
+        public bool SetSignatureDish(string fishId)
+        {
+            if (RushStarted || FindMenuSlot(fishId) == null) return false;
+            SignatureFishId = fishId;
+            _progress.SignatureDishFishId = fishId;
+            return true;
         }
 
         public void BuildAutoMenu()
@@ -257,6 +277,7 @@ namespace BlueDiver.Sim
             _progress.SeasoningStock = Math.Max(0, _progress.SeasoningStock - SeasoningsUsedTonight);
             _ftueGraceElapsed = 0f;
             _ftueGuestsSpawned = 0;
+            _feverAnnounced = false;
             for (int i = 0; i < SeatCount; i++)
                 Seats[i].CooldownBeforeNext = IsFirstNightTutorial ? (0.40f + i * 2.40f) : (0.55f + i * 1.35f);
         }
@@ -337,6 +358,7 @@ namespace BlueDiver.Sim
             int tip = perfect ? 45 : (good ? 26 : 12);
             int likes = perfect ? 10 : (good ? 5 : 1);
             if (Seats[sIdx].IsVip) { tip = (int)(tip * 1.6f); likes += 6; }
+            if (IsFeverRush) tip = (int)Math.Round(tip * 1.5f);
 
             NightGoldEarned += tip;
             NightLikesEarned += likes;
@@ -524,6 +546,16 @@ namespace BlueDiver.Sim
                     FinishRush();
                     return;
                 }
+                if (IsFeverRush && !_feverAnnounced)
+                {
+                    _feverAnnounced = true;
+                    FrameEvents.Add(new SushiEvent
+                    {
+                        Kind = "fever_start",
+                        SeatIndex = -1,
+                        Label = "深夜爆单狂热！最后 15 秒收益 +35%！",
+                    });
+                }
             }
 
             if (TiredLockTimer > 0f) TiredLockTimer = Math.Max(0f, TiredLockTimer - dt);
@@ -545,15 +577,16 @@ namespace BlueDiver.Sim
                 if (TeaFill >= 1.0f) ReleaseTeaPour();
             }
 
-            // 4. 厨师 3 轨切鱼进度（芥末为 0 时后厨停工发飙提醒！）
+            // 4. 厨师 3 轨切鱼进度（芥末为 0 时后厨停工发飙提醒；深夜爆单狂热切鱼提速 35%！）
             if (Wasabi > 0.5f)
             {
+                float cookSpeed = IsFeverRush ? 1.35f : 1.0f;
                 for (int i = 0; i < KitchenQueue.Count; i++)
                 {
                     var o = KitchenQueue[i];
                     if (!o.Ready)
                     {
-                        o.Progress = Math.Min(1f, o.Progress + dt / o.Duration);
+                        o.Progress = Math.Min(1f, o.Progress + (dt * cookSpeed) / o.Duration);
                         if (o.Ready)
                         {
                             var f = GameDefs.FindFish(o.FishId);
@@ -786,7 +819,14 @@ namespace BlueDiver.Sim
 
         void AssignDishOrderToSeat(BarSeat seat)
         {
-            MenuSlot chosen = PickAvailableMenuSlot(seat.IsVip);
+            MenuSlot chosen = null;
+            // VIP 美食评委优先点今晚的「VIP 悬赏菜」（有库存即触发悬赏心愿单！）
+            if (seat.IsVip && !VipBountyFulfilled && !string.IsNullOrEmpty(VipWantedFishId))
+            {
+                var vipSlot = FindMenuSlot(VipWantedFishId);
+                if (vipSlot != null && vipSlot.Stock > 0) chosen = vipSlot;
+            }
+            if (chosen == null) chosen = PickAvailableMenuSlot(seat.IsVip);
             if (chosen == null)
             {
                 seat.State = SeatState.Empty;
@@ -830,14 +870,29 @@ namespace BlueDiver.Sim
             if (seat.Patience >= 0.45f) ServeCombo++;
             else ServeCombo = 1;
 
-            float comboMult = 1.0f + Math.Min(4, Math.Max(0, ServeCombo - 1)) * 0.03f;
-            float speedBonus = seat.Patience >= 0.55f ? 1.15f : 1.0f;
-            float vipMult = seat.IsVip ? 1.45f : 1.0f;
+            // 多维收益加成采用加法叠加（防 14 天中后期指数通膨，同时保留每次爆单爽感！）
+            float bonusAdd = 0f;
+            bonusAdd += Math.Min(4, Math.Max(0, ServeCombo - 1)) * 0.03f;
+            if (seat.Patience >= 0.55f) bonusAdd += 0.12f;
             bool isPartyDish = !string.IsNullOrEmpty(PartyFishId) && (fishId == PartyFishId || (PartyFishId == "reefshark" && fishId == "boss_shark"));
-            float partyMult = isPartyDish ? 1.35f : 1.0f;
-            int earned = (int)Math.Round(price * speedBonus * vipMult * comboMult * partyMult * SeasoningPriceMult);
+            if (isPartyDish) bonusAdd += 0.25f;
+            if (!string.IsNullOrEmpty(SignatureFishId) && fishId == SignatureFishId) bonusAdd += 0.20f;
+            if (IsFeverRush) bonusAdd += 0.35f;
+            bonusAdd += (SeasoningPriceMult - 1.0f);
+            float vipMult = seat.IsVip ? 1.35f : 1.0f;
+            int earned = (int)Math.Round(price * (1.0f + bonusAdd) * vipMult);
             int likes = seat.IsVip ? 22 : (seat.Patience >= 0.55f ? 9 : 5);
             if (isPartyDish) likes += 6;
+
+            // 满足今日 VIP 点名悬赏菜 → 额外爆赏 +180金 +35赞！
+            bool hitVipBounty = seat.IsVip && !VipBountyFulfilled && !string.IsNullOrEmpty(VipWantedFishId) && fishId == VipWantedFishId;
+            if (hitVipBounty)
+            {
+                VipBountyFulfilled = true;
+                _progress.VipOrderFulfilledDay = _progress.Day;
+                earned += GameDefs.VipWantedBonusGold;
+                likes += GameDefs.VipWantedBonusLikes;
+            }
 
             Wasabi = Math.Max(0f, Wasabi - 14f);
             NightGoldEarned += earned;
@@ -857,9 +912,9 @@ namespace BlueDiver.Sim
             string comboTag = ServeCombo >= 2 ? $" {ServeCombo}连!" : "";
             FrameEvents.Add(new SushiEvent
             {
-                Kind = "serve_dish",
+                Kind = hitVipBounty ? "vip_bounty" : "serve_dish",
                 SeatIndex = seat.SeatIndex,
-                Label = $"+{earned}金 ♥+{likes}{comboTag}",
+                Label = hitVipBounty ? $"VIP心愿达成！+{earned}金 ♥+{likes}" : $"+{earned}金 ♥+{likes}{comboTag}",
                 GoldDelta = earned,
                 LikesDelta = likes,
             });
@@ -881,14 +936,15 @@ namespace BlueDiver.Sim
         void CleanSeat(BarSeat seat)
         {
             seat.State = SeatState.Empty;
-            seat.CooldownBeforeNext = 2.3f;
-            NightGoldEarned += 10;
+            seat.CooldownBeforeNext = IsFeverRush ? 1.35f : 2.3f;
+            int cleanTip = IsFeverRush ? 15 : 10;
+            NightGoldEarned += cleanTip;
             FrameEvents.Add(new SushiEvent
             {
                 Kind = "clean",
                 SeatIndex = seat.SeatIndex,
-                Label = "擦桌小费 +10金",
-                GoldDelta = 10,
+                Label = $"擦桌小费 +{cleanTip}金",
+                GoldDelta = cleanTip,
             });
         }
 
@@ -926,6 +982,11 @@ namespace BlueDiver.Sim
                 if (Menu[i].Stock > 0) avail.Add(Menu[i]);
             if (avail.Count == 0) return null;
             if (preferExpensive) return avail[0];
+            if (!string.IsNullOrEmpty(SignatureFishId) && _rng.NextDouble() < 0.42)
+            {
+                for (int i = 0; i < avail.Count; i++)
+                    if (avail[i].FishId == SignatureFishId) return avail[i];
+            }
             return avail[_rng.Next(avail.Count)];
         }
 

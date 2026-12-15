@@ -306,8 +306,19 @@ namespace BlueDiver.Game
             ShowBoatHub();
         }
 
+        public void ClearTransientFx()
+        {
+            VfxOverlay.Instance?.ClearAll();
+            if (PortraitViewport.FloatLayer != null)
+            {
+                for (int i = PortraitViewport.FloatLayer.childCount - 1; i >= 0; i--)
+                    Destroy(PortraitViewport.FloatLayer.GetChild(i).gameObject);
+            }
+        }
+
         public void ShowBoatHub()
         {
+            ClearTransientFx();
             CurrentScreen = AppScreen.BoatHub;
             _divingView.SetVisible(false);
             _sushiView.SetVisible(false);
@@ -319,6 +330,7 @@ namespace BlueDiver.Game
 
         public void StartDiveSession()
         {
+            ClearTransientFx();
             if (Progress.TutorialStep == 0) Progress.TutorialStep = 1;
             CurrentScreen = AppScreen.Diving;
             _boatHub.SetVisible(false);
@@ -406,6 +418,7 @@ namespace BlueDiver.Game
 
         public void StartSushiNight()
         {
+            ClearTransientFx();
             ClearPendingHaulSummary();
             CurrentScreen = AppScreen.SushiBar;
             _boatHub.SetVisible(false);
