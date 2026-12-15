@@ -372,16 +372,29 @@ namespace BlueDiver.Sim
             }
         }
 
-        public static float GetBoatCruiseSpeed(int engineLevel) => 225f + (engineLevel - 1) * 32f;
-        public static float GetBoatTurboSpeed(int engineLevel) => GetBoatCruiseSpeed(engineLevel) * 1.62f;
+        public static float GetBoatCruiseSpeed(int engineLevel) => 235f + (engineLevel - 1) * 32f;
+        public static float GetBoatTurboSpeed(int engineLevel) => GetBoatCruiseSpeed(engineLevel) * 1.66f;
         public static int GetEngineCellCount(int engineLevel) => engineLevel >= 3 ? 1 : 2;
         public static int GetMaxHullHp(int hullLevel) => 3 + (hullLevel - 1);
-        public static float GetWinchCritHalfAngle(int winchLevel) => 17f + (winchLevel - 1) * 3.5f;
-        public static float GetWinchGoodHalfAngle(int winchLevel) => 36f + (winchLevel - 1) * 4.5f;
-        public static float GetWinchCritRarityBoost(int winchLevel) => 0.14f + (winchLevel - 1) * 0.06f;
-        public static float GetSonarCooldown(int sonarLevel) => Math.Max(6.0f, 11.0f - (sonarLevel - 1) * 1.15f);
-        public static float GetSonarStunDuration(int sonarLevel) => 2.4f + (sonarLevel - 1) * 0.45f;
-        public static float GetSonarRevealRadius(int sonarLevel) => 480f + (sonarLevel - 1) * 95f;
+
+        // 自动甲板鱼叉主炮 & 实时绞盘起吊（复用 WinchLevel 1..5，存档 100% 兼容）
+        public static int GetCannonDamage(int cannonLevel) => cannonLevel switch
+        {
+            1 => 28,
+            2 => 36,
+            3 => 48,
+            4 => 62,
+            _ => 80,
+        };
+        public static int GetCannonBarrelCount(int cannonLevel) => Math.Max(1, Math.Min(5, cannonLevel));
+        public static float GetCannonFireInterval(int cannonLevel) => Math.Max(0.30f, 0.56f - (cannonLevel - 1) * 0.065f);
+        public static float GetCannonRange(int cannonLevel) => 365f + (cannonLevel - 1) * 35f;
+        public static float GetLiveHoistDuration(int cannonLevel) => Math.Max(1.85f, 3.10f - (cannonLevel - 1) * 0.30f);
+
+        public static float GetSonarCooldown(int sonarLevel) => Math.Max(5.5f, 9.5f - (sonarLevel - 1) * 1.0f);
+        public static float GetSonarStunDuration(int sonarLevel) => 2.5f + (sonarLevel - 1) * 0.45f;
+        public static int GetSonarDamage(int sonarLevel) => 45 + (sonarLevel - 1) * 25;
+        public static float GetSonarRevealRadius(int sonarLevel) => 520f + (sonarLevel - 1) * 95f;
 
         public static int GetUpgradeCost(ShipUpgradeType type, int currentLevel)
         {
@@ -390,7 +403,7 @@ namespace BlueDiver.Sim
             {
                 ShipUpgradeType.CargoHold => new[] { 1200, 3600, 11000, 32000 },
                 ShipUpgradeType.Engine => new[] { 900, 2800, 8800, 26000 },
-                ShipUpgradeType.Winch => new[] { 850, 2600, 8200, 24000 },
+                ShipUpgradeType.Winch => new[] { 800, 2500, 7800, 22000 },
                 ShipUpgradeType.Hull => new[] { 1000, 3000, 9500, 28000 },
                 ShipUpgradeType.Sonar => new[] { 1100, 3200, 10200, 30000 },
                 _ => new[] { 1000, 3000, 9000, 25000 },
@@ -402,9 +415,9 @@ namespace BlueDiver.Sim
         {
             ShipUpgradeType.CargoHold => "扩建船舱",
             ShipUpgradeType.Engine => "涡轮引擎",
-            ShipUpgradeType.Winch => "暴击绞盘",
+            ShipUpgradeType.Winch => "自动鱼叉炮",
             ShipUpgradeType.Hull => "铆钉铁甲",
-            ShipUpgradeType.Sonar => "驱怪声呐",
+            ShipUpgradeType.Sonar => "重击声呐",
             _ => "改装",
         };
 
@@ -420,16 +433,16 @@ namespace BlueDiver.Sim
             },
             ShipUpgradeType.Engine => lv == 2
                 ? "航速大涨 + 引擎缩至 1 格（净腾 1 宝物格！）"
-                : (lv < 5 ? $"巡航速度 +{32} · 甩尾更稳" : "满级深渊双涡轮"),
+                : (lv < 5 ? $"巡航速度 +{32} · 涡轮喷火甩尾" : "满级深渊双涡轮"),
             ShipUpgradeType.Winch => lv < 5
-                ? "金色暴击区加宽 · 暴击出大红率 +6%"
-                : "满级神铸黄金绞盘",
+                ? $"{GetCannonBarrelCount(lv)} 联 → {GetCannonBarrelCount(lv + 1)} 联自动鱼叉炮 · 伤害 {GetCannonDamage(lv)}→{GetCannonDamage(lv + 1)} · 起吊更快"
+                : "满级五联深渊屠魔重炮",
             ShipUpgradeType.Hull => lv < 5
                 ? $"船体耐久 {GetMaxHullHp(lv)} → {GetMaxHullHp(lv + 1)} 格"
                 : $"满级 {GetMaxHullHp(5)} 格深海钢甲",
             ShipUpgradeType.Sonar => lv < 5
-                ? $"声呐震怪冷却 -{1.15f:0.0}s · 晕怪延长"
-                : "满级高压脉冲声呐",
+                ? $"声呐轰击伤害 {GetSonarDamage(lv)}→{GetSonarDamage(lv + 1)} · 震退晕眩更久"
+                : "满级高压破渊重击声呐",
             _ => "",
         };
 

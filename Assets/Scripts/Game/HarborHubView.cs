@@ -195,10 +195,10 @@ namespace BlueDiver.Game
             _goldText.text = $"¥{p.Gold:N0}";
             _voyageText.text = $"第 {p.VoyageCount + 1} 航次";
             _zoneBadgeText.text = $"海域 {zone.Index + 1} · {zone.Name}（×{zone.ValueMultiplier:0.0}）";
-            _shipSpecsText.text = $"船舱 {cols}×{rows}（{usable}宝格）· 耐久 {GameDefs.GetMaxHullHp(p.HullLevel)} · 引擎 Lv.{p.EngineLevel}";
+            _shipSpecsText.text = $"船舱 {cols}×{rows}({usable}格) · {GameDefs.GetCannonBarrelCount(p.WinchLevel)}联鱼叉炮 Lv.{p.WinchLevel} · 耐久 {GameDefs.GetMaxHullHp(p.HullLevel)}";
             _recordText.text = p.BestSingleHaul > 0
                 ? $"最高单局撤离：¥{p.BestSingleHaul:N0} · 藏馆 {p.CountDiscoveredCodex()}/{GameDefs.Loots.Length}"
-                : "开船切雾打捞大红，塞进船舱，冲回灯塔落袋为安！";
+                : "开船自动开炮屠海怪，贴近沉船拉链抢大红，冲回灯塔暴富改炮！";
             _launchBtnLabel.text = $"出海摸金 · {zone.Name}";
             _codexCountText.text = $"藏馆 {p.CountDiscoveredCodex()}/{GameDefs.Loots.Length}";
 

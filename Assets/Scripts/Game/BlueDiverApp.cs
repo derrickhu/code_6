@@ -271,7 +271,9 @@ namespace BlueDiver.Game
             PlatformService.TrackEvent("voyage_extracted", new System.Collections.Generic.Dictionary<string, object>
             {
                 { "items", sim.Hold.Items.Count },
-                { "est_value", sim.Hold.ComputeTotalEstimatedValue() },
+                { "est_value", sim.TotalHaulValue },
+                { "kills", sim.MonstersKilled },
+                { "boss_kills", sim.BossesKilled },
                 { "rescued", sim.WasRescueExtracted }
             });
         }

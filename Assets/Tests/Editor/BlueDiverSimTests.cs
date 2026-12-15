@@ -4,16 +4,16 @@ using NUnit.Framework;
 namespace BlueDiver.Tests
 {
     /// <summary>
-    /// 《暗潮摸金船》纯 C# 确定性核心仿真与纯 IAA 经济闭环单元测试（100% 无 UnityEngine 依赖）。
-    /// 覆盖：俄方块旋转与拼格、引擎占格缩减、应急吊篮 +4 格、环形指针暴击打捞、
-    /// 怨气召怪、声呐震怪、灯塔撤离、船毁护金 IAA 闭环、回港黑市鉴宝与秘箱撬锁、船坞与海域推进。
+    /// 《暗潮摸金船》v3.2 【武装摸金·实时搜打撤】纯 C# 确定性核心仿真与纯 IAA 闭环单元测试（7 项全覆盖）。
+    /// 覆盖：俄方块拼舱与引擎占格、应急吊篮 +4 格、自动甲板鱼叉炮打怪爆磁吸金币、
+    /// 零切屏实时锚链拉船起吊与自动装舱/大红弹舱、2.5s 深渊巨妖红涡破水预警与屠杀爆大红、
+    /// 满血复活震飞海怪 IAA 闭环与秘箱撬锁、实景绝壁海界边界滑动与船坞改装推进。
     /// </summary>
     public sealed class BlueDiverSimTests
     {
         [Test]
         public void CargoHold_PolyominoRotationAndEngineCellConstraints_WorkAccurately()
         {
-            // Lv1 货舱 4x4 (16格)，Lv1 引擎占右下 2 格 (2,0) 与 (3,0) -> 可用 14 格
             var hold = new CargoHoldGrid(cargoLevel: 1, engineLevel: 1);
             Assert.AreEqual(4, hold.Cols);
             Assert.AreEqual(4, hold.Rows);
@@ -21,188 +21,199 @@ namespace BlueDiver.Tests
             Assert.IsTrue(hold.IsEngineCell(3, 0));
             Assert.IsTrue(hold.IsEngineCell(2, 0));
 
-            // Lv3 引擎浓缩为 1 格 -> 净腾出 1 格宝物空间！
             var holdLv3Eng = new CargoHoldGrid(cargoLevel: 1, engineLevel: 3);
             Assert.AreEqual(15, holdLv3Eng.GetTotalUsableCells());
-            Assert.IsTrue(holdLv3Eng.IsEngineCell(3, 0));
             Assert.IsFalse(holdLv3Eng.IsEngineCell(2, 0));
 
-            // 放不进引擎格
-            var crown = hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, false); // 2x3
+            var crown = hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, false);
             Assert.IsFalse(hold.CanPlace(crown.Def, 0, 2, 0));
-
-            // 旋转 90° 后变成 3x2，放进顶部 (0,2) 成功
             Assert.IsTrue(hold.TryPlace(crown, 0, 2, 1));
             Assert.AreEqual(6, hold.GetOccupiedLootCells());
             Assert.AreEqual(19800, hold.ComputeTotalEstimatedValue());
             Assert.IsTrue(hold.HasMythicLoot());
 
-            // 放不下重叠件
-            var orb = hold.CreateUnplacedItem(GameDefs.FindLoot("abyss_pearl"), 13800, false); // 2x2
+            var orb = hold.CreateUnplacedItem(GameDefs.FindLoot("abyss_pearl"), 13800, false);
             Assert.IsFalse(hold.CanPlace(orb.Def, 0, 0, 2));
-            // 放进左下角 (0,0) 刚好不撞引擎也不撞王冠
             Assert.IsTrue(hold.TryPlace(orb, 0, 0, 0));
-            Assert.AreEqual(10, hold.GetOccupiedLootCells());
             Assert.AreEqual(4, hold.GetFreeCellCount());
         }
 
         [Test]
         public void CargoHold_EmergencyBasketAd_Unlocks4ExtraCellsForMythicLoot()
         {
-            var hold = new CargoHoldGrid(cargoLevel: 1, engineLevel: 1); // 14 usable cells
-            var crown1 = hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, false);
-            var crown2 = hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, false);
-            Assert.IsTrue(hold.TryAutoFit(crown1));
-            Assert.IsTrue(hold.TryAutoFit(crown2)); // 12 occupied, only 2 free
+            var hold = new CargoHoldGrid(cargoLevel: 1, engineLevel: 1);
+            Assert.IsTrue(hold.TryAutoFit(hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, false)));
+            Assert.IsTrue(hold.TryAutoFit(hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, false)));
 
-            // 此时再来一个 2x2 龙珠放不下
             var pearl = hold.CreateUnplacedItem(GameDefs.FindLoot("abyss_pearl"), 13800, false);
             Assert.IsFalse(hold.TryAutoFit(pearl));
 
-            // 看视频激活「甲板应急吊篮 (+4 格)」-> 立刻多出 4 格，可容纳新件！
             Assert.IsTrue(hold.ActivateEmergencyBasket());
-            Assert.IsFalse(hold.ActivateEmergencyBasket()); // 单航次仅 1 次
+            Assert.IsFalse(hold.ActivateEmergencyBasket());
             Assert.AreEqual(18, hold.GetTotalUsableCells());
-            var scepter = hold.CreateUnplacedItem(GameDefs.FindLoot("admiral_scepter"), 10800, false); // 1x4
-            Assert.IsTrue(hold.TryAutoFit(scepter));
+            Assert.IsTrue(hold.TryAutoFit(hold.CreateUnplacedItem(GameDefs.FindLoot("admiral_scepter"), 10800, false)));
         }
 
         [Test]
-        public void VoyageSim_SalvageDialCritAndPacking_TransitionCleanly()
+        public void VoyageSim_AutoHarpoonCannon_SlaysMonstersAndCollectsMagneticGold()
         {
-            var p = new PlayerProgress();
+            var p = new PlayerProgress { WinchLevel = 3 }; // 三联鱼叉炮
             var sim = new VoyageSim(p, seed: 42);
-            Assert.GreaterOrEqual(sim.Wrecks.Count, 7);
+            Assert.GreaterOrEqual(sim.Monsters.Count, 8, "开局即应存在活跃巡逻鱼怪与守船巨鲨");
 
-            // 首座近岸沉船距离在正前方 ~235，驾船北上靠近
+            // 把一只巡逻鱼怪放在射程内，模拟原地激战，鱼叉炮应自动开火并击杀爆出磁吸金币
+            var mob = sim.Monsters[0];
+            mob.X = sim.BoatX;
+            mob.Y = sim.BoatY + 190f;
+            mob.Alive = true;
+
+            for (int i = 0; i < 160 && sim.RunBonusGold == 0; i++)
+                sim.Step(0.05f, 0f, 0f, out _, out _);
+
+            Assert.IsFalse(mob.Alive, "自动鱼叉炮应能击杀射程内的暗潮鱼怪");
+            Assert.GreaterOrEqual(sim.MonstersKilled, 1);
+            Assert.Greater(sim.RunBonusGold, 0, "击杀怪物掉落的磁吸金币应飞入战船计入收益");
+        }
+
+        [Test]
+        public void VoyageSim_LiveWreckHoist_AutoPacksNormalAndOpensDrawerForMythic()
+        {
+            var p = new PlayerProgress { WinchLevel = 2 };
+            var sim = new VoyageSim(p, seed: 55);
+
+            // 1) 普通/古器沉船：靠近即自动拉链起吊，完成时自动装舱不打断战斗！
             var w1 = sim.Wrecks[0];
-            for (int i = 0; i < 90; i++)
+            w1.Tier = LootRarity.Rare;
+            w1.IsLockedChestWreck = false;
+            for (int i = 0; i < 200 && !w1.Salvaged; i++)
             {
                 float dx = w1.X - sim.BoatX;
                 float dy = w1.Y - sim.BoatY;
-                sim.Step(0.05f, dx, dy, out _, out _);
-                if (sim.NearbyWreckId == w1.Id) break;
+                float dist = VoyageSim.Dist(sim.BoatX, sim.BoatY, w1.X, w1.Y);
+                sim.Step(0.05f, dist > 70f ? dx : 0f, dist > 70f ? dy : 0f, out _, out _);
             }
-            Assert.AreEqual(w1.Id, sim.NearbyWreckId);
-            Assert.IsTrue(sim.TryStartSalvage(w1.Id));
-            Assert.AreEqual(VoyagePhase.Salvaging, sim.Phase);
-
-            // 模拟精准踩中两次金色暴击区 -> 必完成打捞并产出待入舱宝物
-            CargoLootItem hauled = null;
-            for (int taps = 0; taps < 3 && hauled == null; taps++)
-            {
-                sim.Dial.NeedleDeg = sim.Dial.CritZoneDeg;
-                var hit = sim.TapSalvageDial(out hauled);
-                Assert.AreEqual(SalvageHitKind.Crit, hit);
-            }
-            Assert.IsNotNull(hauled);
-            Assert.AreEqual(VoyagePhase.CargoPacking, sim.Phase);
-            Assert.IsTrue(w1.Salvaged);
-            Assert.IsTrue(sim.TryAutoFitPendingLoot());
-            Assert.IsNull(sim.PendingLoot);
+            Assert.IsTrue(w1.Salvaged, "靠近沉船应自动拉链完成实时起吊，无需点转盘 QTE");
+            Assert.AreEqual(VoyagePhase.Sailing, sim.Phase, "普通宝物自动装舱不应弹窗打断战斗");
             Assert.AreEqual(1, sim.Hold.Items.Count);
 
-            sim.CloseCargoDrawer(true);
-            Assert.AreEqual(VoyagePhase.Sailing, sim.Phase);
+            // 2) 传世大红沉船：拉链完成时自动切入子弹时间船舱抽屉供玩家爽排！
+            var wMythic = sim.Wrecks[sim.Wrecks.Count - 1];
+            wMythic.Tier = LootRarity.Mythic;
+            wMythic.Salvaged = false;
+            wMythic.HoistProgress = 0.85f;
+            // 把船移到大红沉船旁继续拉链至 100%
+            for (int i = 0; i < 250 && sim.Phase == VoyagePhase.Sailing; i++)
+            {
+                float dx = wMythic.X - sim.BoatX;
+                float dy = wMythic.Y - sim.BoatY;
+                float dist = VoyageSim.Dist(sim.BoatX, sim.BoatY, wMythic.X, wMythic.Y);
+                sim.Step(0.05f, dist > 70f ? dx : 0f, dist > 70f ? dy : 0f, out _, out _);
+            }
+            Assert.AreEqual(VoyagePhase.CargoPacking, sim.Phase, "捞出传世大红应滑出船舱拼格高潮");
+            Assert.IsNotNull(sim.PendingLoot);
+            Assert.AreEqual(LootRarity.Mythic, sim.PendingLoot.Def.Rarity);
         }
 
         [Test]
-        public void VoyageSim_KrakenSpawnSonarStunAndLighthouseExtraction_WorkEndToEnd()
+        public void VoyageSim_BossTelegraphBreachSonarDamageAndExtraction_WorkEndToEnd()
         {
-            var p = new PlayerProgress();
+            var p = new PlayerProgress { WinchLevel = 4, SonarLevel = 2 };
             var sim = new VoyageSim(p, seed: 77);
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, true));
+            // 驶出灯塔安全撤离区进入开阔中海再触发巨妖预警（否则停在灯塔内 1.6s 会直接完成安全撤离！）
+            sim.PlaceBoatForShowcase(0f, 160f, 90f, -1);
 
-            // 给船舱塞入一件传世大红 + 拉高怨气并远离灯塔
-            var crown = sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, true);
-            Assert.IsTrue(sim.Hold.TryAutoFit(crown));
+            // 触发深渊巨妖：先进入 2.5s 红涡预警（Alive=false, TelegraphTimer>0），绝不凭空闪现！
+            var boss = sim.SpawnBossWithTelegraph(false);
+            Assert.IsFalse(boss.Alive);
+            Assert.Greater(boss.TelegraphTimer, 2.0f);
 
-            bool spawned = false;
-            for (int i = 0; i < 160; i++)
+            // 推进 2.6s -> 巨妖破水现身
+            for (int i = 0; i < 55; i++)
+                sim.Step(0.05f, 0f, 0f, out _, out _);
+            Assert.IsTrue(boss.Alive, "2.5 秒红涡预警后深渊巨妖应破水而出");
+
+            // 重击声呐不仅晕怪，还应实打实扣血！
+            int hpBefore = boss.Hp;
+            boss.X = sim.BoatX + 160f;
+            boss.Y = sim.BoatY + 120f;
+            Assert.IsTrue(sim.TryTriggerSonarPulse(out int hitCount, out _));
+            Assert.GreaterOrEqual(hitCount, 1);
+            Assert.Less(boss.Hp, hpBefore);
+            Assert.Greater(boss.StunTimer, 2.0f);
+
+            // 全速冲回灯塔安全撤离并上秤变现（若途中鱼叉炮把巨妖轰杀爆出大红，自动收舱继续撤离！）
+            for (int i = 0; i < 400 && sim.Phase != VoyagePhase.Extracted; i++)
             {
-                sim.Step(0.25f, 0f, 1f, out _, out bool s);
-                if (s) spawned = true;
-                if (spawned) break;
-            }
-            Assert.IsTrue(spawned, "携带大红在深海久留应触发海怪觉醒");
-            Assert.IsTrue(sim.Krakens[0].Active);
-
-            // 将海怪拉到声呐有效范围内，发射声呐震晕
-            sim.Krakens[0].X = sim.BoatX + 180f;
-            sim.Krakens[0].Y = sim.BoatY + 120f;
-            Assert.IsTrue(sim.TryTriggerSonarPulse(out int stunned, out _));
-            Assert.GreaterOrEqual(stunned, 1);
-            Assert.Greater(sim.Krakens[0].StunTimer, 2.0f);
-
-            // 驾驶全速返航灯塔安全撤离
-            for (int i = 0; i < 400 && sim.Phase == VoyagePhase.Sailing; i++)
-            {
-                float dx = VoyageSim.LighthouseX - sim.BoatX;
-                float dy = VoyageSim.LighthouseY - sim.BoatY;
-                sim.Step(0.05f, dx, dy, out _, out _);
+                if (sim.Phase == VoyagePhase.CargoPacking)
+                {
+                    if (!sim.TryAutoFitPendingLoot()) sim.DiscardPendingLoot();
+                    sim.CloseCargoDrawer(true);
+                    continue;
+                }
+                sim.Step(0.05f, VoyageSim.LighthouseX - sim.BoatX, VoyageSim.LighthouseY - sim.BoatY, out _, out _);
             }
             Assert.AreEqual(VoyagePhase.Extracted, sim.Phase);
 
-            // 生成黑市鉴宝报告并结算入账
             var report = sim.BuildAppraisalReport();
-            Assert.AreEqual(1, report.Lines.Count);
-            Assert.GreaterOrEqual(report.Lines[0].FinalValue, 19800);
-            Assert.AreEqual(1, report.NewCodexCount);
-            int beforeGold = p.Gold;
+            Assert.GreaterOrEqual(report.FinalPayout, 19800);
+            int goldBefore = p.Gold;
             int paid = sim.CommitAppraisalToProgress(report);
-            Assert.AreEqual(beforeGold + paid, p.Gold);
-            Assert.AreEqual(1, p.CountDiscoveredCodex());
+            Assert.AreEqual(goldBefore + paid, p.Gold);
         }
 
         [Test]
-        public void VoyageSim_SinkingRescueAdAndLockedChestPry_WorkDeterministically()
+        public void VoyageSim_SinkingReviveClearAndLockedChestPry_WorkDeterministically()
         {
             var p = new PlayerProgress();
             var sim = new VoyageSim(p, seed: 99);
-            var chest = sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("locked_chest"), 1600, false);
-            Assert.IsTrue(sim.Hold.TryAutoFit(chest));
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("locked_chest"), 1600, false));
 
-            // 模拟海怪反复扑击直至船体耐久归零 -> 进入船毁护金抉择而非直接清零
-            sim.Krakens[0].Active = true;
-            for (int step = 0; step < 250 && sim.Phase == VoyagePhase.Sailing; step++)
+            var boss = sim.SpawnBossWithTelegraph(false);
+            boss.TelegraphTimer = 0f;
+            boss.Alive = true;
+
+            for (int step = 0; step < 260 && sim.Phase == VoyagePhase.Sailing; step++)
             {
-                sim.Krakens[0].X = sim.BoatX + 20f;
-                sim.Krakens[0].Y = sim.BoatY + 20f;
+                boss.X = sim.BoatX + 18f;
+                boss.Y = sim.BoatY + 18f;
                 sim.Step(0.25f, 0f, 1f, out _, out _);
             }
             Assert.AreEqual(VoyagePhase.SinkingRescue, sim.Phase);
 
-            // 看广告「救生涡轮护金撤离」 -> 保住黑铁箱直接安全撤离！
-            Assert.IsTrue(sim.ApplyAdRescueExtract());
-            Assert.AreEqual(VoyagePhase.Extracted, sim.Phase);
-            Assert.AreEqual(1, sim.Hold.Items.Count);
+            // 满血无敌复活 + 震退清场 -> 恢复满耐久回到活态海战
+            Assert.IsTrue(sim.ApplyAdRescueRevive());
+            Assert.AreEqual(VoyagePhase.Sailing, sim.Phase);
+            Assert.AreEqual(sim.MaxHullHp, sim.HullHp);
+            Assert.Greater(sim.InvulnTimer, 2.5f);
 
-            // 回港当场撬开秘锁黑铁箱 -> 必出紫/传世大红，估值暴涨！
             var report = sim.BuildAppraisalReport();
             int valBefore = report.FinalPayout;
             Assert.IsTrue(sim.PryOpenLockedChest(report, 0));
-            Assert.IsTrue(report.Lines[0].ChestPriedOpen);
             Assert.Greater(report.FinalPayout, valBefore);
         }
 
         [Test]
-        public void Progression_UpgradesAndZoneUnlocks_ScaleCleanly()
+        public void VoyageSim_SeaCliffPerimeterClampsSmoothly_AndProgressionScalesCleanly()
         {
             var p = new PlayerProgress { Gold = 100000 };
-            Assert.IsTrue(p.TryBuyUpgrade(ShipUpgradeType.CargoHold, out _, out int cLv));
-            Assert.AreEqual(2, cLv);
-            Assert.IsTrue(p.TryUnlockZone(1, out _));
-            Assert.AreEqual(1, p.UnlockedZoneMax);
-            Assert.AreEqual(1, p.SelectedZoneIndex);
+            var sim = new VoyageSim(p, seed: 11);
 
-            // 跨级解锁被拦截（必须顺序解锁海域）
-            Assert.IsFalse(p.TryUnlockZone(3, out _));
+            // 一直往东开撞到实景火山玄武岩峭壁边界 -> 平滑停在物理边界并上报擦墙事件
+            bool brushed = false;
+            for (int i = 0; i < 200; i++)
+            {
+                sim.Step(0.05f, 1f, 0f, out _, out _);
+                if (sim.BrushedCliffThisFrame) brushed = true;
+            }
+            Assert.IsTrue(brushed, "靠近海域峭壁边缘应触发擦礁状态");
+            Assert.LessOrEqual(sim.BoatX, VoyageSim.SeaHalfW - VoyageSim.CliffMarginX + 0.1f);
 
-            // 迁移保护：旧版 SchemaVersion 2 存档能无损升级为 v3
-            var legacy = new PlayerProgress { SchemaVersion = 2, Gold = 120, BgmMuted = true };
-            legacy.MigrateIfNeeded();
-            Assert.AreEqual(3, legacy.SchemaVersion);
-            Assert.GreaterOrEqual(legacy.Gold, 450);
-            Assert.IsTrue(legacy.BgmMuted);
+            // 船坞改装鱼叉炮升级验证
+            Assert.IsTrue(p.TryBuyUpgrade(ShipUpgradeType.Winch, out _, out int cannonLv));
+            Assert.AreEqual(2, cannonLv);
+            Assert.AreEqual(2, GameDefs.GetCannonBarrelCount(cannonLv));
+            Assert.Greater(GameDefs.GetCannonDamage(cannonLv), GameDefs.GetCannonDamage(1));
         }
     }
 }

@@ -125,7 +125,7 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "04_voyage_sea_sailing",
-                Label = "探照雾海实机航行（探照灯光束 + 发光沉船 + 触手海怪追击）",
+                Label = "武装摸金实机海战（自动鱼叉炮齐射 + 巡逻海怪血条 + 实景绝壁海界）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
                 StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.25f, w = 0.90f, h = 0.50f },
@@ -135,14 +135,14 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "05_salvage_dial",
-                Label = "环形指针暴击打捞盘（绿区/金暴击区/红礁区与旋转指针）",
+                Id = "05_live_hoist_and_boss_telegraph",
+                Label = "实时锚链拉船打捞 + 2.5s 深渊巨妖红涡破水预警（零切屏 QTE）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
-                StageViewportBox = new NormalizedRect { x = 0.12f, y = 0.08f, w = 0.76f, h = 0.48f },
-                SettleFrames = 6,
-                ExtraWaitSec = 0.15f,
-                EnterRoutine = EnterSalvageDial,
+                StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.25f, w = 0.90f, h = 0.50f },
+                SettleFrames = 8,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterLiveHoistAndTelegraph,
             },
             new AuditScenario
             {
@@ -203,18 +203,16 @@ namespace BlueDiver.TestHarness
         {
             App.HideLoadingForAudit();
             SeedShowcaseProgress();
+            App.Progress.WinchLevel = 2; // 双联鱼叉炮展示火力爽感
             App.StartVoyage();
             var sim = App.VoyageView.ActiveSim;
-            // 推船向前靠近首座沉船，并放一只活跃海怪入镜展示强画面张力
-            for (int i = 0; i < 30; i++)
-                sim.Step(0.05f, 0f, 1f, out _, out _);
-            sim.Krakens[0].Active = true;
-            sim.Krakens[0].X = sim.BoatX + 190f;
-            sim.Krakens[0].Y = sim.BoatY + 260f;
+            // 在开阔水域迎战巡逻暗潮鱼怪与锯齿鲨，清晰展现双联自动鱼叉炮弹道、海怪血条、灯塔与火山绝壁海界！
+            for (int i = 0; i < 14; i++)
+                sim.Step(0.05f, -0.35f, 0.94f, out _, out _);
             yield return null;
         }
 
-        IEnumerator EnterSalvageDial()
+        IEnumerator EnterLiveHoistAndTelegraph()
         {
             var sim = App.VoyageView.ActiveSim;
             if (sim == null)
@@ -223,9 +221,26 @@ namespace BlueDiver.TestHarness
                 sim = App.VoyageView.ActiveSim;
             }
             var w = sim.Wrecks[0];
-            for (int i = 0; i < 90 && sim.NearbyWreckId != w.Id; i++)
-                sim.Step(0.05f, w.X - sim.BoatX, w.Y - sim.BoatY, out _, out _);
-            sim.TryStartSalvage(w.Id);
+            w.Salvaged = false;
+            w.HoistProgress = 0.44f;
+            // 停靠在沉船左下方 136px 黄金起吊距：紧绷黄铜锚链斜拉水面、金弧进度环 56% 与沉船本体清晰分离！
+            sim.PlaceBoatForShowcase(w.X - 102f, w.Y - 90f, 42f, w.Id);
+            for (int i = 0; i < 6; i++)
+                sim.Step(0.05f, 0f, 0f, out _, out _);
+            // 在开阔右上方水域触发 2.5s 深渊巨妖红涡破水预警，远离所有沉船名牌确保构图电影级干净！
+            var boss = sim.SpawnBossWithTelegraph(false);
+            boss.X = w.X + 215f;
+            boss.Y = w.Y + 40f;
+            // 清理与红涡过近的其它非主沉船（防重影遮挡预警名牌）
+            for (int i = 1; i < sim.Wrecks.Count; i++)
+            {
+                var ow = sim.Wrecks[i];
+                if (VoyageSim.Dist(ow.X, ow.Y, boss.X, boss.Y) < 250f)
+                {
+                    ow.X += (ow.X >= boss.X ? 210f : -210f);
+                    ow.Y += 160f;
+                }
+            }
             yield return null;
         }
 
@@ -237,7 +252,11 @@ namespace BlueDiver.TestHarness
                 App.StartVoyage();
                 sim = App.VoyageView.ActiveSim;
             }
-            sim.CancelSalvage();
+            sim.CloseCargoDrawer(true);
+            // 清掉旧红涡预警防残留在船舱顶栏上方
+            for (int i = sim.Monsters.Count - 1; i >= 0; i--)
+                if (sim.Monsters[i].Kind == SeaMonsterKind.KrakenBoss && sim.Monsters[i].TelegraphTimer > 0f)
+                    sim.Monsters.RemoveAt(i);
             sim.Hold.ClearAll();
             sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("brass_sextant"), 2300, false));
             sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("mutant_angler"), 4600, false));
@@ -246,15 +265,10 @@ namespace BlueDiver.TestHarness
             var w = sim.Wrecks[0];
             w.Tier = LootRarity.Mythic;
             w.Salvaged = false;
-            for (int i = 0; i < 90 && sim.NearbyWreckId != w.Id; i++)
-                sim.Step(0.05f, w.X - sim.BoatX, w.Y - sim.BoatY, out _, out _);
-            sim.TryStartSalvage(w.Id);
-            if (sim.Dial != null)
-            {
-                sim.Dial.Progress = 0.9f;
-                sim.Dial.NeedleDeg = sim.Dial.CritZoneDeg;
-                sim.TapSalvageDial(out _);
-            }
+            w.HoistProgress = 0.94f;
+            sim.PlaceBoatForShowcase(w.X - 96f, w.Y - 82f, 42f, w.Id);
+            for (int i = 0; i < 40 && sim.Phase == VoyagePhase.Sailing; i++)
+                sim.Step(0.05f, 0f, 0f, out _, out _);
             yield return null;
         }
 

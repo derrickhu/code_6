@@ -158,6 +158,35 @@ namespace BlueDiver.Game
             float gap = 12f;
             float y = -10f;
 
+            // 击杀海怪磁吸赏金单独成行，让玩家爽感清晰可见！
+            if (_report.CombatBountyGold > 0)
+            {
+                var bountyRow = UiKit.CreateSkinPanel("BountyRow", _listContent, "UI/ui_card_gold", Color.white, true);
+                bountyRow.rectTransform.anchorMin = new Vector2(0.01f, 1f);
+                bountyRow.rectTransform.anchorMax = new Vector2(0.99f, 1f);
+                bountyRow.rectTransform.pivot = new Vector2(0.5f, 1f);
+                bountyRow.rectTransform.sizeDelta = new Vector2(0f, 110f);
+                bountyRow.rectTransform.anchoredPosition = new Vector2(0f, y);
+                y -= (110f + gap);
+
+                var bic = UiKit.CreateImage("Icon", bountyRow.transform, UiKit.LoadArtSprite("UI/Icons/icon_coin"));
+                bic.raycastTarget = false;
+                bic.rectTransform.SetAnchors(0.03f, 0.14f, 0.18f, 0.86f);
+
+                int kills = _sim != null ? _sim.MonstersKilled : 0;
+                var bName = UiKit.CreateText("Name", bountyRow.transform, $"海域清剿赏金（击杀 {kills} 只海怪）", 27,
+                    UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
+                bName.rectTransform.SetAnchors(0.20f, 0.48f, 0.68f, 0.90f);
+
+                var bSub = UiKit.CreateText("Sub", bountyRow.transform, "自动鱼叉炮击杀掉落磁吸金币", 24,
+                    UiKit.InkSub, TextAnchor.MiddleLeft, false, false);
+                bSub.rectTransform.SetAnchors(0.20f, 0.10f, 0.68f, 0.48f);
+
+                var bVal = UiKit.CreateText("Val", bountyRow.transform, $"+¥{_report.CombatBountyGold:N0}", 32,
+                    UiKit.InkCaramel, TextAnchor.MiddleRight, true, false);
+                bVal.rectTransform.SetAnchors(0.68f, 0.14f, 0.96f, 0.86f);
+            }
+
             for (int i = 0; i < _report.Lines.Count; i++)
             {
                 int idx = i;
