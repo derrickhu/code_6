@@ -31,7 +31,7 @@ namespace BlueDiver.Game
     }
 
     /// <summary>
-    /// 《蓝洞食堂》（code_6）顶级深海潜猎×海鲜寿司屋纯 IAA 总控：
+    /// 《深蓝寿司屋》（code_6）顶级深海潜猎×海鲜寿司屋纯 IAA 总控：
     /// 工作室 v2.0 统一合规启动封面 → 渔船甲板旗舰主城 ⇄ 白天蓝洞深海潜猎 ⇄ 夜晚海鲜寿司屋冲刺经营。
     /// </summary>
     public sealed class BlueDiverApp : MonoBehaviour
@@ -148,7 +148,7 @@ namespace BlueDiver.Game
         {
             System.IO.Directory.CreateDirectory(outDir);
 
-            SetLoadingProgressForInspect(0.76f, "正在探测阳光蓝洞洋流... 76%");
+            SetLoadingProgressForInspect(0.76f, "正在探测阳光深海洋流... 76%");
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(outDir, "01_loading.png"));
             yield return new WaitForSecondsRealtime(0.22f);
@@ -245,7 +245,7 @@ namespace BlueDiver.Game
             _loadingHeadGlow.sizeDelta = new Vector2(68f, 68f);
             _loadingHeadGlow.anchoredPosition = Vector2.zero;
 
-            _loadingTip = UiKit.CreateText("Tip", root, "正在探测阳光蓝洞洋流... 0%", 26, new Color(0.96f, 0.98f, 1f), TextAnchor.MiddleCenter, false, true);
+            _loadingTip = UiKit.CreateText("Tip", root, "正在探测阳光深海洋流... 0%", 26, new Color(0.96f, 0.98f, 1f), TextAnchor.MiddleCenter, false, true);
             _loadingTip.rectTransform.SetAnchors(0.12f, 0.212f, 0.88f, 0.252f);
 
             // 保留合规常量强引用确保 Unity 端与微信封面完全同源（CADPA 12+ / 48字忠告 / 动态版本）
@@ -299,7 +299,7 @@ namespace BlueDiver.Game
             {
                 t += Time.unscaledDeltaTime;
                 float p = Mathf.Clamp01(t / dur);
-                SetLoadingProgressForInspect(p, $"正在潜入阳光蓝洞... {(int)(p * 100)}%");
+                SetLoadingProgressForInspect(p, $"正在潜入深蓝海域... {(int)(p * 100)}%");
                 yield return null;
             }
             WxLoadingPage.Hide();
@@ -444,7 +444,7 @@ namespace BlueDiver.Game
             if (!Progress.TutorialCompleted && Progress.TutorialStep <= 3) Progress.TutorialStep = 4;
             Save();
             ShowBoatHub();
-            UiKit.SpawnFloatingToast($"第 {Progress.Day} 天开启！蓝洞鱼群与武器箱已刷新", new Vector2(0f, 180f), new Color(0.72f, 0.98f, 1f), 34);
+            UiKit.SpawnFloatingToast($"第 {Progress.Day} 天开启！深海鱼群与武器箱已刷新", new Vector2(0f, 180f), new Color(0.72f, 0.98f, 1f), 34);
         }
 
         public void RequestRewardedAd(string placement, string rewardDesc, Action onRewarded)

@@ -241,7 +241,7 @@ namespace BlueDiver.Game
             _likesTxt.transform.parent.GetComponent<RectTransform>().SetAnchors(0.548f, 0.892f, 0.728f, 0.942f);
 
             // === L2 左右对称无框 3D 精雕大图标（左：蓝洞手机 + 装备工坊；右：每日补给 + 提早开店）===
-            var phoneWing = UiKit.CreateFramelessWingIcon("WingPhone", hudRt, "UI/Icons/icon_phone_idiver", "蓝洞手机",
+            var phoneWing = UiKit.CreateFramelessWingIcon("WingPhone", hudRt, "UI/Icons/icon_phone_idiver", "深海手机",
                 () => OpenPhoneModal(PhoneTab.Weapons), true);
             phoneWing.GetComponent<RectTransform>().SetAnchors(0.025f, 0.675f, 0.172f, 0.782f);
             _phoneWingObj = phoneWing.gameObject;
@@ -436,7 +436,7 @@ namespace BlueDiver.Game
                 TextAnchor.MiddleLeft, true, false);
             _dialogueSpeakerTxt.rectTransform.SetAnchors(0.195f, 0.62f, 0.96f, 0.92f);
 
-            _dialogueBodyTxt = UiKit.CreateText("Body", bar.transform, "阿海！蓝洞鱼群已刷新，顺手捞点海底调味料，晚上赤木等你开张！",
+            _dialogueBodyTxt = UiKit.CreateText("Body", bar.transform, "阿海！深海鱼群已刷新，顺手捞点海底调味料，晚上赤木等你开张！",
                 26, UiKit.InkDark, TextAnchor.UpperLeft, false, false);
             _dialogueBodyTxt.rectTransform.SetAnchors(0.195f, 0.08f, 0.96f, 0.64f);
 
@@ -454,7 +454,7 @@ namespace BlueDiver.Game
             card.rectTransform.SetAnchors(0.055f, 0.100f, 0.945f, 0.870f);
             UiKit.AttachModalPop(card.gameObject);
 
-            _modalTitle = UiKit.CreateRibbonHeader(card.transform, "蓝洞手机", "UI/ui_banner_ocean");
+            _modalTitle = UiKit.CreateRibbonHeader(card.transform, "深海手机", "UI/ui_banner_ocean");
             _modalBannerImg = _modalTitle.transform.parent.GetComponent<Image>();
             UiKit.CreateCloseOctagon(card.transform, CloseModal);
 
@@ -806,10 +806,10 @@ namespace BlueDiver.Game
         public void OpenPhoneModal(PhoneTab tab)
         {
             _currentPhoneTab = tab;
-            string title = tab == PhoneTab.Weapons ? "蓝洞手机 · 武器工坊"
-                         : tab == PhoneTab.Gear ? "蓝洞手机 · 潜水装备"
-                         : tab == PhoneTab.Marinca ? $"蓝洞手机 · 鱼塘图鉴（{_app.Progress.DiscoveredSpeciesCount()}/{GameDefs.FishCatalog.Length}）"
-                         : "蓝洞手机 · 热搜动态";
+            string title = tab == PhoneTab.Weapons ? "深海手机 · 武器工坊"
+                         : tab == PhoneTab.Gear ? "深海手机 · 潜水装备"
+                         : tab == PhoneTab.Marinca ? $"深海手机 · 鱼塘图鉴（{_app.Progress.DiscoveredSpeciesCount()}/{GameDefs.FishCatalog.Length}）"
+                         : "深海手机 · 热搜动态";
             string banner = tab == PhoneTab.Cooksta ? "UI/ui_banner_warm" : "UI/ui_banner_ocean";
             ClearModal(title, banner, showPhoneTabs: true);
 

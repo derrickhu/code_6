@@ -394,7 +394,7 @@ namespace BlueDiver.Sim
                 DishName = "冰镇翡翠水母丝", DishSprite = "dish_jelly",
                 Zone = DepthZone.Shallow, MinDepth = 18f, MaxDepth = 68f,
                 MaxHp = 22, WeightKg = 1.2f, BasePrice = 62, Speed = 1.15f, VisualRadius = 0.66f,
-                Aggressive = false, IsBoss = false, Flavor = "柔和粉光在蓝洞漂浮，口感脆爽清凉，小心轻蛰。"
+                Aggressive = false, IsBoss = false, Flavor = "柔和粉光在深海漂浮，口感脆爽清凉，小心轻蛰。"
             },
             new FishDef
             {
@@ -426,7 +426,7 @@ namespace BlueDiver.Sim
                 DishName = "秘制礁鲨鱼翅碗", DishSprite = "dish_reefshark",
                 Zone = DepthZone.Abyss, MinDepth = 72f, MaxDepth = 142f,
                 MaxHp = 110, WeightKg = 8.2f, BasePrice = 165, Speed = 3.5f, VisualRadius = 1.32f,
-                Aggressive = true, IsBoss = false, Flavor = "凶猛迅捷的蓝洞猎手，发红光冲刺前务必闪避反击！"
+                Aggressive = true, IsBoss = false, Flavor = "凶猛迅捷的深海猎手，发红光冲刺前务必闪避反击！"
             },
             new FishDef
             {
@@ -434,7 +434,7 @@ namespace BlueDiver.Sim
                 DishName = "传说白鲨皇刺身船", DishSprite = "dish_bossshark",
                 Zone = DepthZone.Abyss, MinDepth = 108f, MaxDepth = 144f,
                 MaxHp = 240, WeightKg = 12.0f, BasePrice = 360, Speed = 3.8f, VisualRadius = 1.85f,
-                Aggressive = true, IsBoss = true, Flavor = "称霸蓝洞百米沉船海沟的传说巨兽！击败它今晚食堂必爆热搜。"
+                Aggressive = true, IsBoss = true, Flavor = "称霸百米深海沉船海沟的传说巨兽！击败它今晚寿司屋必爆热搜。"
             }
         };
 

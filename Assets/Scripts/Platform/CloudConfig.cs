@@ -3,17 +3,17 @@ using Gp.PublishSdk;
 namespace BlueDiver.Platform
 {
     /// <summary>
-    /// 《蓝洞食堂》（code_6 / bluediver）云端、活服兜底与发行标识配置。
+    /// 《深蓝寿司屋》（code_6 / bluediver）云端、活服兜底与发行标识配置。
     /// 微信小游戏独立账号 AppID (wxd46805667e880a5e)，CDN 使用独立 bluediver 前缀物理隔离。
     /// </summary>
     public static class CloudConfig
     {
         public const string GameKey = "bluediver";
-        public const string GameName = "蓝洞食堂";
+        public const string GameName = "深蓝寿司屋";
         public const string WechatAppId = "wxd46805667e880a5e";
         public const string CopyrightHolder = "深圳幸运呱科技有限公司";
         public const string CopyrightOwner = CopyrightHolder;
-        public const string ShareTitle = "蓝洞食堂：白天潜海叉大鲨，夜里开海鲜寿司铺！";
+        public const string ShareTitle = "深蓝寿司屋：白天潜海叉大鲨，夜里切刺身赚大钱！";
         public const string ShareImageUrl = "images/share_card.jpg";
 
         public static string BaseUrl => PublishSdkConfig.DefaultCloudBaseOrigin;

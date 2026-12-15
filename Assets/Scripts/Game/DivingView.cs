@@ -547,7 +547,7 @@ namespace BlueDiver.Game
                 }
                 else
                 {
-                    UiKit.SpawnFloatingToast("游近深海武器箱或在【蓝洞手机】锻造永久副武器！", new Vector2(0, 140), new Color(0.75f, 0.96f, 1f), 28);
+                    UiKit.SpawnFloatingToast("游近深海武器箱或在【深海手机】锻造永久副武器！", new Vector2(0, 140), new Color(0.75f, 0.96f, 1f), 28);
                 }
             });
             _secBtn.GetComponent<RectTransform>().SetAnchors(0.768f, 0.174f, 0.958f, 0.280f);
@@ -742,7 +742,7 @@ namespace BlueDiver.Game
 
             var allBtn = UiKit.CreateAdButton("AllAd", card.transform, "三项神兵全都要", true, 32, () =>
             {
-                _app.RequestRewardedAd("dive_chest_take_all", "沉船神兵三项全收，火力拉满横扫蓝洞！", () =>
+                _app.RequestRewardedAd("dive_chest_take_all", "沉船神兵三项全收，火力拉满横扫深海！", () =>
                 {
                     _sim.PickAllChestPerksViaAd();
                     _chestModal.SetActive(false);

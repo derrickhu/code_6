@@ -182,8 +182,8 @@ def make_net_burst():
 
 
 def make_loading_logo():
-    # 精雕海岛暖金与木纹书法主标题 Logo：蓝洞食堂（含副标“潜海捕鱼 · 深夜寿司屋”）
-    W, H = 1040, 340
+    # 精雕海岛暖金与木纹书法主标题 Logo：深蓝寿司屋（含副标“潜海捕鱼 · 现切刺身”）
+    W, H = 1160, 340
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     font_candidates = [
         "/System/Library/Fonts/STHeiti Medium.ttc",
@@ -191,11 +191,11 @@ def make_loading_logo():
         "/System/Library/Fonts/Hiragino Sans GB.ttc",
     ]
     font_path = next((p for p in font_candidates if pathlib.Path(p).exists()), None)
-    f_main = ImageFont.truetype(font_path, 168)
+    f_main = ImageFont.truetype(font_path, 156)
     f_sub = ImageFont.truetype(font_path, 38)
 
-    title = "蓝洞食堂"
-    sub = "潜海捕鱼 · 深夜寿司屋"
+    title = "深蓝寿司屋"
+    sub = "潜海捕鱼 · 现切刺身"
 
     # 1. 柔和外发光
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -253,6 +253,11 @@ def make_loading_logo():
 
 
 def main():
+    import sys
+    if "--logo-only" in sys.argv:
+        make_loading_logo()
+        print("[OK] Built sculpted loading_logo.png (深蓝寿司屋)")
+        return
     make_splash()
     make_starburst()
     make_slash_arc()

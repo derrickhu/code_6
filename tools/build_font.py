@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""《蓝洞食堂》(code_6) 专用中文字体子集构建与 cmap 零缺字校验脚本。
+"""《深蓝寿司屋》(code_6) 专用中文字体子集构建与 cmap 零缺字校验脚本。
 用法：uv run --with fonttools python3 tools/build_font.py
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ EXTRA = (
     "，。！？、：；「」『』（）【】《》—…·★☆♥◆◇▲▼◀▶↑↓←→"
     "×÷＋－±％‰✓!?+-:/%."
     "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-    "蓝洞食堂潜水海鲜寿司屋阿海大叔赤木主厨老船长鱼叉鲨鱼鲷鳗狮水母抹茶芥末热搜点赞"
+    "深蓝寿司屋潜海捕鱼现切刺身阿海大叔赤木主厨老船长鱼叉鲨鱼鲷鳗狮水母抹茶芥末热搜点赞"
     "体验版开发版正式版抵制不良游戏拒绝盗版游戏注意自我保护谨防受骗上当"
     "适度游戏益脑沉迷游戏伤身合理安排时间享受健康生活"
     "深圳市幸运呱科技有限公司版权所有著作权人隐私保护指引"

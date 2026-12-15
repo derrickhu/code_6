@@ -9,7 +9,7 @@ using UnityEngine;
 namespace BlueDiver.TestHarness
 {
     /// <summary>
-    /// 《蓝洞食堂》(code_6) 行业顶级 4 层实机审美 + 动态活力 + 全流程 TDD 体检驱动：
+    /// 《深蓝寿司屋》(code_6) 行业顶级 4 层实机审美 + 动态活力 + 全流程 TDD 体检驱动：
     /// 覆盖启动封面、旗舰主城（首日FTUE）、四大弹窗（装备/图鉴/补给/纯净个人中心）、
     /// 白天潜海（多帧踢水+礁石+逃生舱+武器箱+360°鱼叉+小刀+副武）、夜晚排菜单、实时跑堂冲刺与打烊报表共 10 屏！
     /// 仅在 STUDIO_TEST_HARNESS 宏与 -studio-audit 命令行开启时运行，正式包零污染。
@@ -24,7 +24,7 @@ namespace BlueDiver.TestHarness
             DualResAuditRunner.StartAudit(new BlueDiverAuditDriver(), outDir, profile, capsule);
         }
 
-        public string ProjectName => "蓝洞食堂 (code_6)";
+        public string ProjectName => "深蓝寿司屋 (code_6)";
         public float DesignWidth => PortraitViewport.DesignW;
         public float DesignHeight => PortraitViewport.DesignH;
 
@@ -217,7 +217,7 @@ namespace BlueDiver.TestHarness
 
         IEnumerator EnterLoading()
         {
-            App.SetLoadingProgressForInspect(0.76f, "正在探测阳光蓝洞洋流... 76%");
+            App.SetLoadingProgressForInspect(0.76f, "正在探测阳光深海洋流... 76%");
             yield return null;
         }
 

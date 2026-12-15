@@ -1,5 +1,5 @@
 {
-  "gameName": "蓝洞食堂",
+  "gameName": "深蓝寿司屋",
   "theme": "jade_gold",
   "ageRating": "12+",
   "kvPath": "Assets/Resources/Art/Bg/bg_loading.png",
@@ -26,7 +26,7 @@
     "textH": 22,
     "barFillHex": "#2ED6D8",
     "textColorHex": "#F5ECD6",
-    "completeText": "潜入蓝洞"
+    "completeText": "潜入深蓝"
   },
   "compliance": {
     "copyrightOwner": "深圳幸运呱科技有限公司",

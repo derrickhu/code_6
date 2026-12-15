@@ -576,7 +576,7 @@ namespace BlueDiver.Game
             _reportGradeBg.raycastTarget = false;
             _reportGradeRt = _reportGradeBg.rectTransform;
             _reportGradeRt.SetAnchors(0.10f, 0.72f, 0.90f, 0.90f);
-            _reportGradeTxt = UiKit.CreateText("GradeTxt", _reportGradeBg.transform, "★ S级评定 · 蓝洞名店 ★", 28,
+            _reportGradeTxt = UiKit.CreateText("GradeTxt", _reportGradeBg.transform, "★ S级评定 · 深蓝名店 ★", 28,
                 Color.white, TextAnchor.MiddleCenter, true, true, UiKit.WarmOutline);
             _reportGradeTxt.rectTransform.SetAnchors(0.04f, 0.06f, 0.96f, 0.94f);
 
@@ -950,7 +950,7 @@ namespace BlueDiver.Game
             }
             if (_reportGradeTxt != null)
             {
-                _reportGradeTxt.text = gradeS ? "★ S级评定 · 蓝洞传奇 ★"
+                _reportGradeTxt.text = gradeS ? "★ S级评定 · 深蓝传奇 ★"
                     : (gradeA ? "★ A级评定 · 口碑爆棚 ★" : "★ B级评定 · 稳步开张 ★");
             }
 
@@ -1015,7 +1015,7 @@ namespace BlueDiver.Game
             string spiceLine = _sim.SeasoningsUsedTonight > 0 ? $"  ·  调味+{_sim.SeasoningsUsedTonight * 12}%" : "";
             string nextTip = !p.TutorialCompleted
                 ? "\n明日提示：回船点【装备工坊】升级，解锁 85m 金枪鱼！"
-                : "\n回船可在【蓝洞手机】锻造副武器与升级深海装备！";
+                : "\n回船可在【深海手机】锻造副武器与升级深海装备！";
             _reportBodyTxt.text =
                 $"售出寿司：{_sim.DishesServed} 盘  ·  完美绿茶：{_sim.PerfectTeas} 杯\n" +
                 $"折服评委：{_sim.VipDelighted} 位  ·  点赞：+{(_sim.DoubleRevenueClaimed ? _sim.NightLikesEarned * 2 : _sim.NightLikesEarned)}{spiceLine}\n" +

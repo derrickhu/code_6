@@ -30,7 +30,7 @@ MonoBehaviour:
     HideAfterCallMain: 0
     preloadFiles: 
     Orientation: 0
-    bgImageSrc: Assets/Resources/Art/Bg/loading_cover.jpg
+    bgImageSrc: Assets/Resources/Art/UI/loading_cover.jpg
     dataFileSubPrefix: 
     maxStorage: 200
     defaultReleaseSize: 31457280
