@@ -55,8 +55,8 @@ namespace BlueDiver.Game
             bg.preserveAspect = false;
             bg.raycastTarget = false;
 
-            // 中心水面微暗暖灯晕（烘托实景摸金船）
-            _lanternGlow = UiKit.CreateImage("LanternGlow", transform, UiKit.SoftAuraSprite, new Color(1f, 0.72f, 0.30f, 0.24f));
+            // 中心水面微暗暖灯晕（复用真实光学手绘辉光，零程序画圆）
+            _lanternGlow = UiKit.CreateImage("LanternGlow", transform, UiKit.LoadArtSprite("Vfx/fx_wreck_glint"), new Color(1f, 0.80f, 0.42f, 0.42f));
             _lanternGlow.raycastTarget = false;
             _lanternGlow.rectTransform.SetAnchors(0.18f, 0.34f, 0.82f, 0.66f);
 
@@ -86,25 +86,25 @@ namespace BlueDiver.Game
                 new Color(0.92f, 0.95f, 0.98f), 26, () => OpenModal("profile"));
             cfgBtn.GetComponent<RectTransform>().SetAnchors(0.63f, 0.08f, 0.78f, 0.92f);
 
-            // 4. 上中段：优雅半透明海域航标牌（零挡船，清晰展示目标海域与船况）
-            var specPlate = UiKit.CreatePanel("SpecPlate", transform, new Color(0.04f, 0.11f, 0.17f, 0.78f), true);
-            specPlate.rectTransform.SetAnchors(0.06f, 0.70f, 0.94f, 0.835f);
+            // 4. 上中段：铆钉暗铁镶金铜航海航标牌（9-Slice 实体手绘底板，零裸色矩形！）
+            var specPlate = UiKit.CreateSkinPanel("SpecPlate", transform, "UI/ui_hud_dark_plate", Color.white, true);
+            specPlate.rectTransform.SetAnchors(0.05f, 0.692f, 0.95f, 0.848f);
 
-            _zoneBadgeText = UiKit.CreateText("ZoneName", specPlate.transform, "海域 I · 迷雾浅礁（宝物 ×1.0）", 32,
+            _zoneBadgeText = UiKit.CreateText("ZoneName", specPlate.transform, "海域 I · 迷雾浅礁（宝物 ×1.0）", 31,
                 new Color(1f, 0.88f, 0.50f), TextAnchor.MiddleLeft, true, true);
-            _zoneBadgeText.rectTransform.SetAnchors(0.04f, 0.54f, 0.70f, 0.94f);
+            _zoneBadgeText.rectTransform.SetAnchors(0.07f, 0.56f, 0.69f, 0.86f);
 
             var switchZoneBtn = UiKit.CreateSkinButton("SwitchZoneBtn", specPlate.transform, "UI/ui_btn_ocean", "切海域",
                 Color.white, 26, () => OpenModal("zones"));
-            switchZoneBtn.GetComponent<RectTransform>().SetAnchors(0.72f, 0.54f, 0.96f, 0.92f);
+            switchZoneBtn.GetComponent<RectTransform>().SetAnchors(0.70f, 0.55f, 0.93f, 0.86f);
 
-            _shipSpecsText = UiKit.CreateText("Specs", specPlate.transform, "船舱 4×4(14格) · 耐久 3 · 引擎 Lv.1", 26,
+            _shipSpecsText = UiKit.CreateText("Specs", specPlate.transform, "船舱 4×4(14格) · 耐久 3 · 引擎 Lv.1", 25,
                 new Color(0.78f, 0.94f, 0.98f), TextAnchor.MiddleLeft, false, true);
-            _shipSpecsText.rectTransform.SetAnchors(0.04f, 0.25f, 0.96f, 0.52f);
+            _shipSpecsText.rectTransform.SetAnchors(0.07f, 0.31f, 0.93f, 0.54f);
 
             _recordText = UiKit.CreateText("Record", specPlate.transform, "历史单局最高：¥0 · 目标：摸出传世大红安全返港！", 24,
                 new Color(0.96f, 0.76f, 0.44f), TextAnchor.MiddleLeft, false, true);
-            _recordText.rectTransform.SetAnchors(0.04f, 0.04f, 0.96f, 0.26f);
+            _recordText.rectTransform.SetAnchors(0.07f, 0.12f, 0.93f, 0.32f);
 
             // 5. 底部整洁操控坞（主 CTA + 3 功能卡，绝无杂乱贴片）
             var launchBtn = UiKit.CreateSkinButton("LaunchBtn", transform, "UI/ui_btn_jade", "出海摸金 · 探照迷雾浅礁",
@@ -118,9 +118,11 @@ namespace BlueDiver.Game
             var upgBtn = UiKit.CreateSkinButton("UpgradeTab", transform, "UI/ui_btn_amber", "船坞改装",
                 new Color(1f, 0.98f, 0.90f), 30, () => OpenModal("upgrade"));
             upgBtn.GetComponent<RectTransform>().SetAnchors(0.05f, 0.068f, 0.345f, 0.148f);
-            var dot = UiKit.CreateImage("RedDot", upgBtn.transform, UiKit.CircleSprite, new Color(1f, 0.26f, 0.22f, 1f));
+            var dot = UiKit.CreateImage("RedDot", upgBtn.transform, UiKit.LoadArtSprite("UI/Studio/Pills/pill_crimson"), Color.white);
             dot.raycastTarget = false;
-            dot.rectTransform.SetAnchors(0.84f, 0.72f, 0.96f, 0.96f);
+            dot.rectTransform.SetAnchors(0.68f, 0.72f, 0.99f, 1.04f);
+            var dotTxt = UiKit.CreateText("T", dot.transform, "可升", 24, new Color(1f, 0.96f, 0.80f), TextAnchor.MiddleCenter, true, true);
+            UiKit.Stretch(dotTxt.rectTransform);
             _upgradeDot = dot.gameObject;
 
             var codexBtn = UiKit.CreateSkinButton("CodexTab", transform, "UI/ui_btn_ocean", "百宝藏馆 0/12",

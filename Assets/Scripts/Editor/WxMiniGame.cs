@@ -43,6 +43,7 @@ namespace BlueDiver.EditorTools
             {
                 ActivateWeChat();
                 EnsureConfig();
+                ApplyLoadingCover("--prepare-only");
                 EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Main.scene", true) };
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 Debug.Log($"[微信] 开始转换《{CloudConfig.GameName}》AppID={CloudConfig.WechatAppId} CDN={CloudConfig.AssetCdn}");
@@ -52,38 +53,54 @@ namespace BlueDiver.EditorTools
                 bool exported = ok && Directory.Exists(Path.Combine(ProjectRoot, "wechat-minigame", "minigame"));
                 if (exported)
                 {
-                    string miniDir = Path.Combine(ProjectRoot, "wechat-minigame", "minigame");
-                    string residual = Path.Combine(miniDir, "data-package");
-                    if (Directory.Exists(residual)) Directory.Delete(residual, true);
-
-                    string gameJsonPath = Path.Combine(miniDir, "game.json");
-                    if (File.Exists(gameJsonPath))
-                    {
-                        string raw = File.ReadAllText(gameJsonPath);
-                        if (raw.Contains("data-package"))
-                        {
-                            raw = System.Text.RegularExpressions.Regex.Replace(
-                                raw, @"\s*\{[^{}]*""name""\s*:\s*""data-package""[^{}]*\}\s*,?", "");
-                            raw = System.Text.RegularExpressions.Regex.Replace(raw, @",\s*\]", "]");
-                            File.WriteAllText(gameJsonPath, raw);
-                        }
-                    }
-
-                    string shareSrc = Path.Combine(ProjectRoot, "tools", "wx_assets", "share_card.jpg");
-                    if (File.Exists(shareSrc))
-                    {
-                        string imgDir = Path.Combine(miniDir, "images");
-                        Directory.CreateDirectory(imgDir);
-                        File.Copy(shareSrc, Path.Combine(imgDir, "share_card.jpg"), true);
-                    }
+                    ApplyLoadingCover();
                 }
-                code = exported ? 0 : 1;
+                code = exported && CheckGameJs() ? 0 : 1;
             }
             catch (Exception e)
             {
                 Debug.LogError("[微信] 导出失败：" + e);
             }
             if (Application.isBatchMode) EditorApplication.Exit(code);
+        }
+
+        static void ApplyLoadingCover(string extraArg = "")
+        {
+            string script = Path.Combine(ProjectRoot, "tools", "wechat_loading_cover.py");
+            if (!File.Exists(script))
+                throw new Exception("缺少工作室标准封面补丁脚本: " + script);
+            string args = string.IsNullOrEmpty(extraArg) ? "\"" + script + "\"" : "\"" + script + "\" " + extraArg;
+            string py = File.Exists("/usr/bin/python3") ? "/usr/bin/python3" : "python3";
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = py,
+                Arguments = args,
+                WorkingDirectory = ProjectRoot,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using (var p = System.Diagnostics.Process.Start(psi))
+            {
+                string stdout = p.StandardOutput.ReadToEnd();
+                string stderr = p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                if (!string.IsNullOrEmpty(stdout)) Debug.Log("[微信] " + stdout.Trim());
+                if (p.ExitCode != 0)
+                    throw new Exception($"启动封面与 game.js 对齐补丁失败 (exit {p.ExitCode}): {stderr}");
+            }
+        }
+
+        static bool CheckGameJs()
+        {
+            string jsPath = Path.Combine(ProjectRoot, "wechat-minigame", "minigame", "game.js");
+            if (!File.Exists(jsPath)) return false;
+            string js = File.ReadAllText(jsPath);
+            bool hasNoBorder = js.Contains("scaleMode.noBorder") && js.Contains("designWidth: 720") && js.Contains("designHeight: 1280");
+            bool hasCdn = js.Contains(CloudConfig.AssetCdn);
+            if (!hasNoBorder) Debug.LogError("[微信] game.js loadingPageConfig 未对齐 720x1280 scaleMode.noBorder，将导致真机进度条错位！");
+            if (!hasCdn) Debug.LogError("[微信] game.js 缺少 CDN 地址！");
+            return hasNoBorder && hasCdn;
         }
 
         static string ProjectRoot => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));

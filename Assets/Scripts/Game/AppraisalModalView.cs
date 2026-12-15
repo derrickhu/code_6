@@ -54,8 +54,8 @@ namespace BlueDiver.Game
                 UiKit.InkCaramel, TextAnchor.MiddleCenter, true, false);
             _subtitleText.rectTransform.SetAnchors(0.05f, 0.855f, 0.95f, 0.91f);
 
-            // 滚动鉴宝清单区
-            var scrollPanel = UiKit.CreatePanel("ListBg", card.transform, new Color(0.14f, 0.11f, 0.08f, 0.14f), true);
+            // 滚动鉴宝清单区（9-Slice 内凹羊皮纸木框底板）
+            var scrollPanel = UiKit.CreateSkinPanel("ListBg", card.transform, "UI/ui_card_inset", Color.white, true);
             scrollPanel.rectTransform.SetAnchors(0.05f, 0.28f, 0.95f, 0.845f);
             var sr = scrollPanel.gameObject.AddComponent<ScrollRect>();
             sr.horizontal = false;

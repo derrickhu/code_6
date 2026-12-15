@@ -30,10 +30,8 @@ namespace BlueDiver.Game
         public VoyageSeaView VoyageView => _voyageView;
         public AppraisalModalView AppraisalView => _appraisalView;
 
-        GameObject _loadingRoot;
-        RectTransform _loadingFillMask;
-        RectTransform _loadingHeadGlow;
-        Text _loadingTip;
+        PublishLoadingView _loadingView;
+        bool _loadingAuditOverride;
 
         HarborHubView _harborHub;
         VoyageSeaView _voyageView;
@@ -60,13 +58,13 @@ namespace BlueDiver.Game
             Application.targetFrameRate = 60;
             Application.runInBackground = true;
 
+            PublishLoadingView.SuppressAutoHide();
             PlatformService.Boot();
             PlatformService.CloudProgressMerged += OnCloudProgressMerged;
             Progress = PlatformService.LoadProgress();
             PortraitViewport.Init(transform);
             AudioManager.Create(transform, Progress.BgmMuted, Progress.SfxMuted);
 
-            BuildLoadingScreen();
             BuildAdOverlay();
 
             _harborHub = HarborHubView.Create(PortraitViewport.PhoneRoot, this);
@@ -80,7 +78,47 @@ namespace BlueDiver.Game
             PortraitViewport.FloatLayer.SetAsLastSibling();
             if (_adOverlay != null) _adOverlay.transform.SetAsLastSibling();
 
+            OpenStudioLoadingView();
             StartCoroutine(RunLoadingFlow());
+        }
+
+        PublishLoadingOptions CreateLoadingOptions() => new PublishLoadingOptions
+        {
+            ParentRoot = PortraitViewport.PhoneRoot,
+            UseFullCanvas = true,
+            Boot = true,
+            AutoHideWeChatCover = true,
+            CoverResourcePath = "Art/UI/loading_cover",
+            BarFillResourcePath = "Art/UI/loading_bar_fill",
+            BarHeadResourcePath = "Art/UI/loading_bar_head",
+            CopyrightOwner = CloudConfig.CopyrightOwner,
+            AgeRatingLabel = ComplianceConstants.CadpaAge12,
+            CompleteText = "启航摸金",
+            DefaultPhaseText = "正在驶入迷雾沉船海区...",
+            WeChatHandoffPhaseText = "正在同步云端存档...",
+            StatusFont = UiKit.FontBold,
+            VersionFont = UiKit.FontBold,
+            BarW = PublishLoadingView.DefaultBarW,
+            BarH = PublishLoadingView.DefaultBarH,
+            BarBottom = PublishLoadingView.DefaultBarBottom,
+            TextBottom = PublishLoadingView.DefaultTextBottom,
+            TextHeight = PublishLoadingView.DefaultTextHeight,
+            VersionCenterBottom = PublishLoadingView.DefaultVersionCenterBottom,
+            MinSeconds = 0.90f,
+            WeChatHandoffMinSeconds = 0.36f,
+            WeChatStartFill = 0.86f,
+            FadeDuration = 0.26f,
+        };
+
+        void OpenStudioLoadingView()
+        {
+            if (_loadingView != null) return;
+            _loadingView = PublishLoadingView.Open(CreateLoadingOptions(), transform);
+            _loadingView.BringToFront();
+            _ = ComplianceConstants.CadpaAge12;
+            _ = ComplianceConstants.HealthGameNotice;
+            _ = CloudConfig.CopyrightOwner;
+            _ = AppVersionInfo.Display;
         }
 
         void OnDestroy()
@@ -105,20 +143,20 @@ namespace BlueDiver.Game
 
         public void SetLoadingProgressForInspect(float progress, string phaseLabel)
         {
-            float p = Mathf.Clamp01(progress);
-            if (_loadingRoot != null) _loadingRoot.SetActive(true);
-            if (_loadingFillMask != null) _loadingFillMask.anchorMax = new Vector2(Mathf.Max(0.04f, p), 1f);
-            if (_loadingHeadGlow != null)
-            {
-                _loadingHeadGlow.anchorMin = new Vector2(p, 0.5f);
-                _loadingHeadGlow.anchorMax = new Vector2(p, 0.5f);
-            }
-            if (_loadingTip != null) _loadingTip.text = phaseLabel;
+            _loadingAuditOverride = true;
+            if (_loadingView == null) OpenStudioLoadingView();
+            _loadingView.BringToFront();
+            _loadingView.SetProgressForInspect(progress, phaseLabel);
         }
 
         public void HideLoadingForAudit()
         {
-            if (_loadingRoot != null) _loadingRoot.SetActive(false);
+            _loadingAuditOverride = true;
+            if (_loadingView != null)
+            {
+                _loadingView.HideImmediate();
+                _loadingView = null;
+            }
         }
 
         public void ResetFreshProgress()
@@ -132,54 +170,6 @@ namespace BlueDiver.Game
         void Update()
         {
             PortraitViewport.Tick();
-            if (_loadingHeadGlow != null && _loadingRoot != null && _loadingRoot.activeSelf)
-            {
-                float s = 0.88f + 0.22f * Mathf.Sin(Time.unscaledTime * 5.2f);
-                _loadingHeadGlow.localScale = new Vector3(s, s, 1f);
-            }
-        }
-
-        void BuildLoadingScreen()
-        {
-            var root = UiKit.CreateRect("LoadingScreen", PortraitViewport.PhoneRoot);
-            UiKit.Stretch(root);
-            _loadingRoot = root.gameObject;
-
-            var coverSp = UiKit.LoadArtSprite("UI/loading_cover") ?? UiKit.LoadArtSprite("Bg/bg_loading");
-            var bg = UiKit.CreateImage("BgSplash", root, coverSp);
-            UiKit.Stretch(bg.rectTransform);
-            bg.preserveAspect = false;
-
-            var innerWindow = UiKit.CreateRect("BarWindow", root);
-            innerWindow.SetAnchors(0.222f, 0.192f, 0.778f, 0.204f);
-
-            _loadingFillMask = UiKit.CreateRect("FillMask", innerWindow);
-            _loadingFillMask.SetAnchors(0f, 0f, 0.08f, 1f);
-            _loadingFillMask.gameObject.AddComponent<RectMask2D>();
-
-            var fillSp = UiKit.LoadArtSprite("UI/loading_bar_fill") ?? UiKit.LoadArtSprite("UI/Studio/Loading/bar_fill_gold");
-            var fillImg = UiKit.CreateImage("BarFill", _loadingFillMask, fillSp);
-            fillImg.preserveAspect = false;
-            fillImg.raycastTarget = false;
-            UiKit.Stretch(fillImg.rectTransform);
-
-            var glowSp = UiKit.LoadArtSprite("UI/loading_bar_head") ?? UiKit.LoadArtSprite("UI/Studio/Loading/bar_head_glow");
-            var glowImg = UiKit.CreateImage("HeadGlow", innerWindow, glowSp);
-            glowImg.raycastTarget = false;
-            _loadingHeadGlow = glowImg.rectTransform;
-            _loadingHeadGlow.anchorMin = new Vector2(0.08f, 0.5f);
-            _loadingHeadGlow.anchorMax = new Vector2(0.08f, 0.5f);
-            _loadingHeadGlow.sizeDelta = new Vector2(68f, 68f);
-            _loadingHeadGlow.anchoredPosition = Vector2.zero;
-
-            _loadingTip = UiKit.CreateText("Tip", root, "正在校准探照灯与深海声呐... 0%", 26, new Color(0.96f, 0.96f, 0.90f),
-                TextAnchor.MiddleCenter, false, true);
-            _loadingTip.rectTransform.SetAnchors(0.12f, 0.212f, 0.88f, 0.252f);
-
-            _ = ComplianceConstants.CadpaAge12;
-            _ = ComplianceConstants.HealthGameNotice;
-            _ = CloudConfig.CopyrightOwner;
-            _ = AppVersionInfo.Display;
         }
 
         void BuildAdOverlay()
@@ -211,18 +201,22 @@ namespace BlueDiver.Game
 
         IEnumerator RunLoadingFlow()
         {
-            float t = 0f;
-            const float dur = 0.85f;
-            while (t < dur)
-            {
-                t += Time.unscaledDeltaTime;
-                float p = Mathf.Clamp01(t / dur);
-                SetLoadingProgressForInspect(p, $"正在驶入迷雾沉船海区... {(int)(p * 100)}%");
-                yield return null;
-            }
-            WxLoadingPage.Hide();
-            if (_loadingRoot != null) _loadingRoot.SetActive(false);
+            if (_loadingView != null)
+                yield return _loadingView.WaitMin();
+            if (_loadingAuditOverride) yield break;
+
             ShowHarborHub();
+            if (_loadingView != null)
+            {
+                _loadingView.SetFill(1f, "启航摸金");
+                var closing = _loadingView;
+                _loadingView = null;
+                yield return closing.FadeOut();
+            }
+            else
+            {
+                PublishLoadingView.HideWeChatCover();
+            }
         }
 
         public void ClearTransientFx()

@@ -13,7 +13,7 @@ namespace BlueDiver.EditorTools
     /// </summary>
     public sealed class ArtImporter : AssetPostprocessor
     {
-        public override uint GetVersion() => 8;
+        public override uint GetVersion() => 9;
 
         void OnPreprocessAudio()
         {
@@ -42,12 +42,14 @@ namespace BlueDiver.EditorTools
             ti.mipmapEnabled = false;
             ti.alphaIsTransparency = true;
             ti.filterMode = FilterMode.Bilinear;
-            ti.wrapMode = TextureWrapMode.Clamp;
+            string name = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
+            ti.wrapMode = (name == "bg_ocean_tile" || name == "ui_winch_chain")
+                ? TextureWrapMode.Repeat
+                : TextureWrapMode.Clamp;
             ti.npotScale = TextureImporterNPOTScale.None;
             ti.maxTextureSize = 2048;
 
             // 为全套 4× 超采样 9-Slice 皮肤与工作室通用套件精确配置 spriteBorder (L, B, R, T)
-            string name = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
             Vector4 border = ResolveNineSliceBorder(name);
             if (border.sqrMagnitude > 0.1f)
                 ti.spriteBorder = border;
@@ -68,6 +70,11 @@ namespace BlueDiver.EditorTools
                 case "ui_panel_maritime":
                 case "ui_panel_izakaya":
                     return new Vector4(70, 70, 70, 70);
+                case "ui_hud_dark_plate":
+                    return new Vector4(76, 72, 76, 72);
+                case "ui_cargo_slot":
+                case "ui_cargo_slot_gold":
+                    return new Vector4(44, 44, 44, 44);
                 case "ui_banner_ocean":
                 case "ui_banner_warm":
                 case "ui_banner_crimson":

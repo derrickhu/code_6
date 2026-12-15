@@ -166,7 +166,7 @@ namespace BlueDiver.TestHarness
 
         IEnumerator EnterLoading()
         {
-            App.SetLoadingProgressForInspect(0.72f, "正在校准探照灯与深海声呐... 72%");
+            App.SetLoadingProgressForInspect(0.72f, "正在校准探照灯与深海声呐...");
             yield return null;
         }
 
