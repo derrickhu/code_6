@@ -194,8 +194,8 @@ def make_loading_logo():
     f_main = ImageFont.truetype(font_path, 156)
     f_sub = ImageFont.truetype(font_path, 38)
 
-    title = "深蓝寿司屋"
-    sub = "潜海捕鱼 · 现切刺身"
+    title = "暗潮摸金船"
+    sub = "深海摸金 · 极限撤离"
 
     # 1. 柔和外发光
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))

@@ -3,643 +3,443 @@ using System.Collections.Generic;
 
 namespace BlueDiver.Sim
 {
-    public enum DayPhase
+    public enum LootRarity
     {
-        Morning = 0,
-        Afternoon = 1,
-        Evening = 2,
-    }
-
-    public enum DepthZone
-    {
-        Shallow = 0, // 0 - 40m
-        MidReef = 1, // 40 - 90m
-        Abyss = 2,   // 90 - 150m
-    }
-
-    public enum GearKind
-    {
-        OxygenTank = 0,
-        DivingSuit = 1,
-        CargoBox = 2,
-        Harpoon = 3,
-    }
-
-    public enum SecondaryWeaponKind
-    {
-        None = 0,
-        TranqRifle = 1,    // 催眠麻醉枪：催眠大鱼，游近鲜活三星捕捞(+额外肉份)
-        NetGun = 2,        // 钢丝捕鱼网：AoE 撒网一次三星活捉鱼群
-        ShockHarpoon = 3,  // 高压雷电枪：强穿透高压电击，专克暗礁鲨与巨齿白鲨
-    }
-
-    public sealed class FishDef
-    {
-        public string Id;
-        public string Name;
-        public string SpriteName;
-        public string DishName;
-        public string DishSprite;
-        public DepthZone Zone;
-        public float MinDepth;
-        public float MaxDepth;
-        public int MaxHp;
-        public float WeightKg;
-        public int BasePrice;
-        public float Speed;
-        public float VisualRadius;
-        public bool Aggressive;
-        public bool IsBoss;
-        public string Flavor;
-    }
-
-    public sealed class DivePerkDef
-    {
-        public string Id;
-        public string Name;
-        public string Desc;
-        public string Tag;
-    }
-
-    public sealed class CommissionDef
-    {
-        public int Id;
-        public string Title;
-        public string GoalText;
-        public int TargetCount;
-        public int RewardGold;
+        Common = 0,   // 绿·常见
+        Rare = 1,     // 蓝·古器
+        Epic = 2,     // 紫·珍奇
+        Mythic = 3,   // 红·传世大红
     }
 
     [Serializable]
-    public sealed class FishStockEntry
+    public struct GridCell : IEquatable<GridCell>
     {
-        public string FishId;
-        public int Count;
-        public int DishLevel = 1;
-        public int BestStars;
-        public int TotalCaught;
+        public int X;
+        public int Y;
+
+        public GridCell(int x, int y)
+        {
+            X = x;
+            Y = y;
+        }
+
+        public bool Equals(GridCell other) => X == other.X && Y == other.Y;
+        public override bool Equals(object obj) => obj is GridCell g && Equals(g);
+        public override int GetHashCode() => (X * 397) ^ Y;
     }
 
+    public sealed class LootDef
+    {
+        public string Id;
+        public string Name;
+        public string Subtitle;
+        public string SpriteName;
+        public LootRarity Rarity;
+        public GridCell[] BaseCells;
+        public int BaseValue;
+        public float DreadAdded;
+        public int MinZoneIndex;
+        public bool IsLockedChest;
+        public string ShapeLabel;
+    }
+
+    public sealed class SeaZoneDef
+    {
+        public int Index;
+        public string Id;
+        public string Name;
+        public string Subtitle;
+        public int UnlockCost;
+        public float ValueMultiplier;
+        public int WreckCount;
+        public float MythicChance;
+        public float EpicChance;
+        public float MonsterSpeed;
+        public float DreadRateMultiplier;
+        public float FogRadius;
+    }
+
+    public enum ShipUpgradeType
+    {
+        CargoHold = 0,
+        Engine = 1,
+        Winch = 2,
+        Hull = 3,
+        Sonar = 4,
+    }
+
+    [Serializable]
+    public sealed class CodexEntry
+    {
+        public string LootId;
+        public bool Discovered;
+        public int TotalExtracted;
+        public int BestValue;
+    }
+
+    /// <summary>
+    /// 《暗潮摸金船》持久化玩家存档（SchemaVersion = 3，兼容旧版 bluediver 槽位平滑迁移，绝不崩溃）。
+    /// </summary>
     [Serializable]
     public sealed class PlayerProgress
     {
-        public int SchemaVersion = 4;
-        public int Gold = 120;
-        public int Day = 1;
-        public int PhaseInt = 0; // DayPhase
-        public int CookstaLikes = 18;
-        public int O2Level = 1;
-        public int SuitLevel = 1;
+        public int SchemaVersion = 3;
+        public int Gold = 450;
+        public int VoyageCount = 0;
+        public int TotalExtractedCount = 0;
+        public int BestSingleHaul = 0;
+        public int TotalGoldEarned = 0;
+
+        public int UnlockedZoneMax = 0;
+        public int SelectedZoneIndex = 0;
+
+        // 五大船坞升级（1..5）
         public int CargoLevel = 1;
-        public int HarpoonLevel = 1;
-        public int PermanentServers = 0;
-        public int AdsWatchedToday = 0;
-        public int TotalAdsWatched = 0;
-        public int ClaimedMilestoneMask = 0;
+        public int EngineLevel = 1;
+        public int WinchLevel = 1;
+        public int HullLevel = 1;
+        public int SonarLevel = 1;
+
+        public bool TutorialCompleted = false;
         public bool BgmMuted = false;
         public bool SfxMuted = false;
-        public float BgmVolume = 0.85f;
-        public float SfxVolume = 0.90f;
-        public bool TutorialCompleted = false;
-        public int TutorialStep = 0;
+        public int DailySupplyClaimedVoyage = -1;
+        public int TotalAdsWatched = 0;
 
-        // v2.0.0 主动狩猎心流：默认手动精准瞄射（不再无脑自动放叉，设置中仍可按需开启辅助锁射）
-        public bool AutoAimFireEnabled = false;
-        public long LastFarmClaimUnixSec = 0;
-        public int PendingFarmHarvestDay = 0;
-        public int VipOrderFulfilledDay = 0;
-        public string SignatureDishFishId = "";
-
-        // iDiver 手机：永久武器工坊、海底调味料、船长委托链、剧情对话标记与 Cooksta 实时热搜流
-        public int CraftedWeaponMask = 0;
-        public int EquippedLoadoutWeaponInt = 0;
-        public int SeasoningStock = 0;
-        public int CommissionIndex = 0;
-        public int CommissionProgress = 0;
-        public int DialogueSeenMask = 0;
-        public List<string> CookstaFeed = new List<string>();
-        public List<FishStockEntry> Stocks = new List<FishStockEntry>();
-
-        public DayPhase Phase
-        {
-            get => (DayPhase)Math.Max(0, Math.Min(2, PhaseInt));
-            set => PhaseInt = (int)value;
-        }
-
-        public SecondaryWeaponKind EquippedLoadoutWeapon
-        {
-            get => (SecondaryWeaponKind)Math.Max(0, Math.Min(3, EquippedLoadoutWeaponInt));
-            set => EquippedLoadoutWeaponInt = (int)value;
-        }
-
-        public bool IsWeaponCrafted(SecondaryWeaponKind kind)
-        {
-            if (kind == SecondaryWeaponKind.None) return false;
-            return (CraftedWeaponMask & (1 << (int)kind)) != 0;
-        }
-
-        public bool CraftOrEquipWeapon(SecondaryWeaponKind kind)
-        {
-            if (kind == SecondaryWeaponKind.None) return false;
-            if (IsWeaponCrafted(kind))
-            {
-                EquippedLoadoutWeapon = kind;
-                return true;
-            }
-            int cost = GameDefs.GetWeaponCraftCost(kind);
-            if (cost <= 0 || Gold < cost) return false;
-            Gold -= cost;
-            CraftedWeaponMask |= (1 << (int)kind);
-            EquippedLoadoutWeapon = kind;
-            return true;
-        }
-
-        public void AddCookstaPost(string post)
-        {
-            if (string.IsNullOrEmpty(post)) return;
-            if (CookstaFeed == null) CookstaFeed = new List<string>();
-            CookstaFeed.Insert(0, post);
-            while (CookstaFeed.Count > 12) CookstaFeed.RemoveAt(CookstaFeed.Count - 1);
-        }
-
-        public void AdvanceCommission(int expectedId, int amount)
-        {
-            if (CommissionIndex != expectedId || amount <= 0) return;
-            var def = GameDefs.GetCommission(CommissionIndex);
-            if (def == null) return;
-            CommissionProgress = Math.Min(def.TargetCount, CommissionProgress + amount);
-        }
-
-        public bool CanClaimCommission()
-        {
-            var def = GameDefs.GetCommission(CommissionIndex);
-            return def != null && CommissionProgress >= def.TargetCount;
-        }
-
-        public int ClaimCurrentCommission()
-        {
-            var def = GameDefs.GetCommission(CommissionIndex);
-            if (def == null || CommissionProgress < def.TargetCount) return 0;
-            Gold += def.RewardGold;
-            CommissionIndex++;
-            CommissionProgress = 0;
-            return def.RewardGold;
-        }
-
-        public int GetGearLevel(GearKind kind)
-        {
-            switch (kind)
-            {
-                case GearKind.OxygenTank: return Math.Max(1, O2Level);
-                case GearKind.DivingSuit: return Math.Max(1, SuitLevel);
-                case GearKind.CargoBox: return Math.Max(1, CargoLevel);
-                default: return Math.Max(1, HarpoonLevel);
-            }
-        }
-
-        public void SetGearLevel(GearKind kind, int lv)
-        {
-            lv = Math.Max(1, Math.Min(GameDefs.MaxGearLevel, lv));
-            switch (kind)
-            {
-                case GearKind.OxygenTank: O2Level = lv; break;
-                case GearKind.DivingSuit: SuitLevel = lv; break;
-                case GearKind.CargoBox: CargoLevel = lv; break;
-                case GearKind.Harpoon: HarpoonLevel = lv; break;
-            }
-        }
-
-        public FishStockEntry GetOrCreateStock(string fishId)
-        {
-            for (int i = 0; i < Stocks.Count; i++)
-                if (Stocks[i].FishId == fishId) return Stocks[i];
-            var e = new FishStockEntry { FishId = fishId, Count = 0, DishLevel = 1, BestStars = 0, TotalCaught = 0 };
-            Stocks.Add(e);
-            return e;
-        }
-
-        public int TotalFishInFridge()
-        {
-            int sum = 0;
-            for (int i = 0; i < Stocks.Count; i++) sum += Math.Max(0, Stocks[i].Count);
-            return sum;
-        }
-
-        public int DiscoveredSpeciesCount()
-        {
-            int sum = 0;
-            for (int i = 0; i < Stocks.Count; i++)
-                if (Stocks[i].TotalCaught > 0) sum++;
-            return sum;
-        }
-
-        public bool CanAffordAnyGearUpgrade()
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                var k = (GearKind)i;
-                int c = GameDefs.GetGearUpgradeCost(k, GetGearLevel(k));
-                if (c > 0 && Gold >= c) return true;
-            }
-            return false;
-        }
-
-        public bool CanAffordAnyWeaponCraft()
-        {
-            SecondaryWeaponKind[] ws = { SecondaryWeaponKind.NetGun, SecondaryWeaponKind.TranqRifle, SecondaryWeaponKind.ShockHarpoon };
-            for (int i = 0; i < ws.Length; i++)
-            {
-                if (IsWeaponCrafted(ws[i])) continue;
-                int c = GameDefs.GetWeaponCraftCost(ws[i]);
-                if (c > 0 && Gold >= c) return true;
-            }
-            return false;
-        }
-
-        public List<FishDef> GetFarmBreedingSpecies()
-        {
-            var list = new List<FishDef>();
-            for (int i = 0; i < Stocks.Count; i++)
-            {
-                if (Stocks[i].BestStars >= 3)
-                    list.Add(GameDefs.FindFish(Stocks[i].FishId));
-            }
-            list.Sort((a, b) => b.BasePrice.CompareTo(a.BasePrice));
-            return list;
-        }
-
-        public int GetPendingFarmFishCount(long nowUnixSec)
-        {
-            var breeders = GetFarmBreedingSpecies();
-            if (breeders.Count == 0) return 0;
-            int offlineFish = 0;
-            if (LastFarmClaimUnixSec > 0 && nowUnixSec > LastFarmClaimUnixSec)
-                offlineFish = (int)Math.Min(12, (nowUnixSec - LastFarmClaimUnixSec) / 900L);
-            int dailyBonus = Day > PendingFarmHarvestDay ? Math.Min(6, 1 + breeders.Count) : 0;
-            return Math.Min(12, offlineFish + dailyBonus);
-        }
-
-        public int HarvestFishFarm(long nowUnixSec, int multiplier, out string summaryText)
-        {
-            summaryText = "";
-            var breeders = GetFarmBreedingSpecies();
-            int baseCount = GetPendingFarmFishCount(nowUnixSec);
-            if (breeders.Count == 0 || baseCount <= 0) return 0;
-
-            int total = baseCount * Math.Max(1, multiplier);
-            var pickedNames = new List<string>();
-            for (int i = 0; i < total; i++)
-            {
-                var def = breeders[i % Math.Min(3, breeders.Count)];
-                var st = GetOrCreateStock(def.Id);
-                st.Count++;
-                if (pickedNames.Count < 2 && !pickedNames.Contains(def.Name))
-                    pickedNames.Add(def.Name);
-            }
-            LastFarmClaimUnixSec = nowUnixSec;
-            PendingFarmHarvestDay = Day;
-            summaryText = string.Join("、", pickedNames) + $" 等共 {total} 份三星鲜鱼入仓！";
-            return total;
-        }
+        public List<CodexEntry> Codex = new List<CodexEntry>();
 
         public void MigrateIfNeeded()
         {
-            if (SchemaVersion < 4)
+            if (SchemaVersion < 3)
             {
-                AutoAimFireEnabled = false;
-                SchemaVersion = 4;
+                // 从旧版旧方向存档平滑切换为《暗潮摸金船》新档起点，保留静音设置
+                SchemaVersion = 3;
+                Gold = Math.Max(450, Gold);
+                VoyageCount = 0;
+                TotalExtractedCount = 0;
+                BestSingleHaul = 0;
+                UnlockedZoneMax = 0;
+                SelectedZoneIndex = 0;
+                CargoLevel = 1;
+                EngineLevel = 1;
+                WinchLevel = 1;
+                HullLevel = 1;
+                SonarLevel = 1;
+                TutorialCompleted = false;
+                Codex = new List<CodexEntry>();
+            }
+            if (Codex == null) Codex = new List<CodexEntry>();
+            CargoLevel = Math.Max(1, Math.Min(5, CargoLevel));
+            EngineLevel = Math.Max(1, Math.Min(5, EngineLevel));
+            WinchLevel = Math.Max(1, Math.Min(5, WinchLevel));
+            HullLevel = Math.Max(1, Math.Min(5, HullLevel));
+            SonarLevel = Math.Max(1, Math.Min(5, SonarLevel));
+            UnlockedZoneMax = Math.Max(0, Math.Min(GameDefs.SeaZones.Length - 1, UnlockedZoneMax));
+            SelectedZoneIndex = Math.Max(0, Math.Min(UnlockedZoneMax, SelectedZoneIndex));
+        }
+
+        public int GetUpgradeLevel(ShipUpgradeType type) => type switch
+        {
+            ShipUpgradeType.CargoHold => CargoLevel,
+            ShipUpgradeType.Engine => EngineLevel,
+            ShipUpgradeType.Winch => WinchLevel,
+            ShipUpgradeType.Hull => HullLevel,
+            ShipUpgradeType.Sonar => SonarLevel,
+            _ => 1,
+        };
+
+        public void SetUpgradeLevel(ShipUpgradeType type, int lv)
+        {
+            lv = Math.Max(1, Math.Min(5, lv));
+            switch (type)
+            {
+                case ShipUpgradeType.CargoHold: CargoLevel = lv; break;
+                case ShipUpgradeType.Engine: EngineLevel = lv; break;
+                case ShipUpgradeType.Winch: WinchLevel = lv; break;
+                case ShipUpgradeType.Hull: HullLevel = lv; break;
+                case ShipUpgradeType.Sonar: SonarLevel = lv; break;
             }
         }
 
-        public bool GetNextUpgradeHook(out string label, out int missingGold, out bool canAfford)
+        public CodexEntry GetOrCreateCodex(string lootId)
         {
-            GearKind bestKind = GearKind.Harpoon;
-            int bestCost = int.MaxValue;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < Codex.Count; i++)
+                if (Codex[i].LootId == lootId) return Codex[i];
+            var entry = new CodexEntry { LootId = lootId };
+            Codex.Add(entry);
+            return entry;
+        }
+
+        public int CountDiscoveredCodex()
+        {
+            int c = 0;
+            for (int i = 0; i < Codex.Count; i++)
+                if (Codex[i].Discovered) c++;
+            return c;
+        }
+
+        public bool TryBuyUpgrade(ShipUpgradeType type, out int cost, out int newLevel)
+        {
+            int cur = GetUpgradeLevel(type);
+            if (cur >= 5)
             {
-                var k = (GearKind)i;
-                int c = GameDefs.GetGearUpgradeCost(k, GetGearLevel(k));
-                if (c > 0 && c < bestCost)
-                {
-                    bestCost = c;
-                    bestKind = k;
-                }
-            }
-            if (bestCost == int.MaxValue)
-            {
-                label = "全套潜水装备已满级";
-                missingGold = 0;
-                canAfford = false;
+                cost = 0;
+                newLevel = cur;
                 return false;
             }
-            int nextLv = GetGearLevel(bestKind) + 1;
-            label = $"{GameDefs.GetGearTitle(bestKind)} Lv.{nextLv}";
-            canAfford = Gold >= bestCost;
-            missingGold = Math.Max(0, bestCost - Gold);
+            cost = GameDefs.GetUpgradeCost(type, cur);
+            if (Gold < cost)
+            {
+                newLevel = cur;
+                return false;
+            }
+            Gold -= cost;
+            newLevel = cur + 1;
+            SetUpgradeLevel(type, newLevel);
             return true;
         }
 
-        public int CookstaRankStars()
+        public bool TryUnlockZone(int zoneIndex, out int cost)
         {
-            if (CookstaLikes >= 600) return 5;
-            if (CookstaLikes >= 320) return 4;
-            if (CookstaLikes >= 160) return 3;
-            if (CookstaLikes >= 65) return 2;
-            return 1;
-        }
-
-        public string CookstaRankName()
-        {
-            switch (CookstaRankStars())
+            if (zoneIndex <= UnlockedZoneMax || zoneIndex < 0 || zoneIndex >= GameDefs.SeaZones.Length)
             {
-                case 5: return "黄金五星名店";
-                case 4: return "网红人气名店";
-                case 3: return "海岛口碑小馆";
-                case 2: return "渔港新晋好店";
-                default: return "海边无名小铺";
+                cost = 0;
+                return false;
             }
+            if (zoneIndex != UnlockedZoneMax + 1)
+            {
+                cost = GameDefs.SeaZones[zoneIndex].UnlockCost;
+                return false;
+            }
+            cost = GameDefs.SeaZones[zoneIndex].UnlockCost;
+            if (Gold < cost) return false;
+            Gold -= cost;
+            UnlockedZoneMax = zoneIndex;
+            SelectedZoneIndex = zoneIndex;
+            return true;
         }
     }
 
     public static class GameDefs
     {
-        public const int MaxGearLevel = 6;
-        public const int MaxDishLevel = 5;
-        public static readonly int[] AdMilestones = { 1, 3, 6, 9 };
-        public static readonly int[] AdMilestoneRewards = { 180, 320, 520, 880 };
-
-        public static readonly CommissionDef[] Commissions =
+        public static readonly SeaZoneDef[] SeaZones =
         {
-            new CommissionDef { Id = 0, Title = "船长首潜试水", GoalText = "潜海捕获 3 条鲜鱼", TargetCount = 3, RewardGold = 160 },
-            new CommissionDef { Id = 1, Title = "赤木秘制酱料", GoalText = "海底拾取 1 箱调味料", TargetCount = 1, RewardGold = 220 },
-            new CommissionDef { Id = 2, Title = "深夜食客满堂", GoalText = "晚市售出 4 盘寿司", TargetCount = 4, RewardGold = 280 },
-            new CommissionDef { Id = 3, Title = "金枪鱼祭典筹备", GoalText = "捕获 1 条蓝鳍金枪鱼", TargetCount = 1, RewardGold = 420 },
-            new CommissionDef { Id = 4, Title = "百米深海霸主", GoalText = "击败巨齿白鲨·铁颚", TargetCount = 1, RewardGold = 880 },
+            new SeaZoneDef
+            {
+                Index = 0, Id = "mist_shoals", Name = "迷雾浅礁", Subtitle = "近岸沉船 · 摸金首航",
+                UnlockCost = 0, ValueMultiplier = 1.0f, WreckCount = 7,
+                MythicChance = 0.16f, EpicChance = 0.34f, MonsterSpeed = 138f, DreadRateMultiplier = 1.0f, FogRadius = 430f
+            },
+            new SeaZoneDef
+            {
+                Index = 1, Id = "wreck_grave", Name = "沉船墓地", Subtitle = "古船残骸 · 王冠现世",
+                UnlockCost = 4200, ValueMultiplier = 1.65f, WreckCount = 9,
+                MythicChance = 0.25f, EpicChance = 0.40f, MonsterSpeed = 165f, DreadRateMultiplier = 1.18f, FogRadius = 390f
+            },
+            new SeaZoneDef
+            {
+                Index = 2, Id = "ghost_trench", Name = "幽灵海沟", Subtitle = "双怪巡猎 · 龙珠秘宝",
+                UnlockCost = 16000, ValueMultiplier = 2.55f, WreckCount = 10,
+                MythicChance = 0.34f, EpicChance = 0.42f, MonsterSpeed = 192f, DreadRateMultiplier = 1.35f, FogRadius = 360f
+            },
+            new SeaZoneDef
+            {
+                Index = 3, Id = "cthulhu_abyss", Name = "克苏鲁深渊", Subtitle = "十万大红 · 极限撤离",
+                UnlockCost = 58000, ValueMultiplier = 4.0f, WreckCount = 11,
+                MythicChance = 0.44f, EpicChance = 0.38f, MonsterSpeed = 216f, DreadRateMultiplier = 1.55f, FogRadius = 340f
+            },
         };
 
-        public static CommissionDef GetCommission(int index)
+        public static readonly LootDef[] Loots =
         {
-            if (index < 0 || index >= Commissions.Length) return null;
-            return Commissions[index];
-        }
-
-        public static string GetPartyName(int day)
-        {
-            int m = ((Math.Max(1, day) - 1) % 4);
-            switch (m)
+            new LootDef
             {
-                case 1: return "红鲷炙烤祭（红鲷1.35×）";
-                case 2: return "蓝鳍金枪鱼节（金枪1.35×）";
-                case 3: return "深海鲨鱼盛宴（鲨鱼1.35×）";
-                default: return "渔港迎新夜（口碑加速）";
-            }
-        }
-
-        public static string GetPartyFeaturedFishId(int day)
-        {
-            int m = ((Math.Max(1, day) - 1) % 4);
-            switch (m)
-            {
-                case 1: return "snapper";
-                case 2: return "tuna";
-                case 3: return "reefshark";
-                default: return "";
-            }
-        }
-
-        public static readonly FishDef[] FishCatalog =
-        {
-            new FishDef
-            {
-                Id = "clownfish", Name = "小丑鱼", SpriteName = "fish_clown",
-                DishName = "珊瑚小丑握寿司", DishSprite = "dish_nigiri",
-                Zone = DepthZone.Shallow, MinDepth = 6f, MaxDepth = 36f,
-                MaxHp = 18, WeightKg = 0.8f, BasePrice = 32, Speed = 2.0f, VisualRadius = 0.55f,
-                Aggressive = false, IsBoss = false, Flavor = "浅海阳光珊瑚间跃动的橙白精灵，肉质鲜甜弹嫩。"
+                Id = "pearl_shell", Name = "深海巨珠蚌", Subtitle = "1×1 填缝好货", SpriteName = "loot_pearl_shell",
+                Rarity = LootRarity.Common, ShapeLabel = "1×1",
+                BaseCells = new[] { new GridCell(0, 0) },
+                BaseValue = 420, DreadAdded = 5f, MinZoneIndex = 0
             },
-            new FishDef
+            new LootDef
             {
-                Id = "snapper", Name = "红鲷鱼", SpriteName = "fish_snapper",
-                DishName = "炙烤红鲷寿司", DishSprite = "dish_snapper",
-                Zone = DepthZone.Shallow, MinDepth = 10f, MaxDepth = 45f,
-                MaxHp = 26, WeightKg = 1.6f, BasePrice = 48, Speed = 2.4f, VisualRadius = 0.68f,
-                Aggressive = false, IsBoss = false, Flavor = "渔港最受欢迎的红金鲷鱼，炙烤鱼皮香气四溢。"
+                Id = "bronze_pocket", Name = "船长怀表罗盘", Subtitle = "古董航海计时器", SpriteName = "loot_compass",
+                Rarity = LootRarity.Common, ShapeLabel = "2×1",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(1, 0) },
+                BaseValue = 880, DreadAdded = 7f, MinZoneIndex = 0
             },
-            new FishDef
+            new LootDef
             {
-                Id = "jellyfish", Name = "荧光水母", SpriteName = "fish_jelly",
-                DishName = "冰镇翡翠水母丝", DishSprite = "dish_jelly",
-                Zone = DepthZone.Shallow, MinDepth = 18f, MaxDepth = 68f,
-                MaxHp = 22, WeightKg = 1.2f, BasePrice = 62, Speed = 1.15f, VisualRadius = 0.66f,
-                Aggressive = false, IsBoss = false, Flavor = "柔和粉光在深海漂浮，口感脆爽清凉，小心轻蛰。"
+                Id = "kelp_anchor", Name = "藻缠古铜锚", Subtitle = "旧船遗落的沉重锚铁", SpriteName = "loot_anchor",
+                Rarity = LootRarity.Rare, ShapeLabel = "1×2",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(0, 1) },
+                BaseValue = 1450, DreadAdded = 10f, MinZoneIndex = 0
             },
-            new FishDef
+            new LootDef
             {
-                Id = "lionfish", Name = "黄金狮鱼", SpriteName = "fish_lion",
-                DishName = "金鳞狮鱼薄造", DishSprite = "dish_lion",
-                Zone = DepthZone.MidReef, MinDepth = 36f, MaxDepth = 88f,
-                MaxHp = 42, WeightKg = 2.8f, BasePrice = 72, Speed = 2.3f, VisualRadius = 0.78f,
-                Aggressive = true, IsBoss = false, Flavor = "背鳍如金羽舒展的领地鱼王，处理毒刺后堪称极品。"
+                Id = "brass_sextant", Name = "镀金六分仪", Subtitle = "异形 L 格导航古器", SpriteName = "loot_sextant",
+                Rarity = LootRarity.Rare, ShapeLabel = "L型·3格",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(0, 1), new GridCell(1, 0) },
+                BaseValue = 2300, DreadAdded = 13f, MinZoneIndex = 0
             },
-            new FishDef
+            new LootDef
             {
-                Id = "tuna", Name = "蓝鳍金枪鱼", SpriteName = "fish_tuna",
-                DishName = "极上大腹金枪鱼", DishSprite = "dish_sashimi",
-                Zone = DepthZone.MidReef, MinDepth = 42f, MaxDepth = 105f,
-                MaxHp = 68, WeightKg = 5.4f, BasePrice = 108, Speed = 3.6f, VisualRadius = 1.05f,
-                Aggressive = false, IsBoss = false, Flavor = "深海疾驰的银蓝鱼雷！肥美油脂入口即化，食堂镇店之宝。"
+                Id = "coral_trident", Name = "海王青铜戟", Subtitle = "珊瑚包裹的深海长兵", SpriteName = "loot_trident",
+                Rarity = LootRarity.Rare, ShapeLabel = "1×3",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(0, 1), new GridCell(0, 2) },
+                BaseValue = 2750, DreadAdded = 15f, MinZoneIndex = 0
             },
-            new FishDef
+            new LootDef
             {
-                Id = "eel", Name = "深海电鳗", SpriteName = "fish_eel",
-                DishName = "炭火蒲烧电鳗", DishSprite = "dish_eel",
-                Zone = DepthZone.MidReef, MinDepth = 58f, MaxDepth = 128f,
-                MaxHp = 58, WeightKg = 3.8f, BasePrice = 98, Speed = 2.8f, VisualRadius = 0.92f,
-                Aggressive = true, IsBoss = false, Flavor = "盘踞幽暗海崖的雷电猎手，炭火刷酱后焦香爆汁。"
+                Id = "mutant_angler", Name = "异变金灯笼鱼", Subtitle = "荧光变异深海奇珍", SpriteName = "loot_angler",
+                Rarity = LootRarity.Epic, ShapeLabel = "2×2",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(1, 0), new GridCell(0, 1), new GridCell(1, 1) },
+                BaseValue = 4600, DreadAdded = 19f, MinZoneIndex = 0
             },
-            new FishDef
+            new LootDef
             {
-                Id = "reefshark", Name = "暗礁鲨", SpriteName = "fish_reefshark",
-                DishName = "秘制礁鲨鱼翅碗", DishSprite = "dish_reefshark",
-                Zone = DepthZone.Abyss, MinDepth = 72f, MaxDepth = 142f,
-                MaxHp = 110, WeightKg = 8.2f, BasePrice = 165, Speed = 3.5f, VisualRadius = 1.32f,
-                Aggressive = true, IsBoss = false, Flavor = "凶猛迅捷的深海猎手，发红光冲刺前务必闪避反击！"
+                Id = "cthulhu_idol", Name = "翡翠深渊权杖", Subtitle = "异形 T 格古神圣物", SpriteName = "loot_jade_idol",
+                Rarity = LootRarity.Epic, ShapeLabel = "T型·4格",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(1, 0), new GridCell(2, 0), new GridCell(1, 1) },
+                BaseValue = 6200, DreadAdded = 23f, MinZoneIndex = 0
             },
-            new FishDef
+            new LootDef
             {
-                Id = "boss_shark", Name = "巨齿白鲨·铁颚", SpriteName = "fish_boss_shark",
-                DishName = "传说白鲨皇刺身船", DishSprite = "dish_bossshark",
-                Zone = DepthZone.Abyss, MinDepth = 108f, MaxDepth = 144f,
-                MaxHp = 240, WeightKg = 12.0f, BasePrice = 360, Speed = 3.8f, VisualRadius = 1.85f,
-                Aggressive = true, IsBoss = true, Flavor = "称霸百米深海沉船海沟的传说巨兽！击败它今晚寿司屋必爆热搜。"
-            }
+                Id = "locked_chest", Name = "秘锁黑铁宝箱", Subtitle = "回港撬锁必出大红/珍奇", SpriteName = "loot_locked_chest",
+                Rarity = LootRarity.Epic, ShapeLabel = "2×2·秘箱",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(1, 0), new GridCell(0, 1), new GridCell(1, 1) },
+                BaseValue = 1600, DreadAdded = 21f, MinZoneIndex = 0, IsLockedChest = true
+            },
+            new LootDef
+            {
+                Id = "admiral_scepter", Name = "皇室海将权杖剑", Subtitle = "【传世大红】4 格长刃", SpriteName = "loot_scepter",
+                Rarity = LootRarity.Mythic, ShapeLabel = "1×4·大红",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(0, 1), new GridCell(0, 2), new GridCell(0, 3) },
+                BaseValue = 10800, DreadAdded = 28f, MinZoneIndex = 0
+            },
+            new LootDef
+            {
+                Id = "abyss_pearl", Name = "猩红深渊龙珠", Subtitle = "【传世大红】怨气涌动", SpriteName = "loot_dragon_pearl",
+                Rarity = LootRarity.Mythic, ShapeLabel = "2×2·大红",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(1, 0), new GridCell(0, 1), new GridCell(1, 1) },
+                BaseValue = 13800, DreadAdded = 32f, MinZoneIndex = 0
+            },
+            new LootDef
+            {
+                Id = "emperor_crown", Name = "沉船黄金王冠", Subtitle = "【传世大红】2×3 绝世巨宝", SpriteName = "loot_crown",
+                Rarity = LootRarity.Mythic, ShapeLabel = "2×3·大红",
+                BaseCells = new[]
+                {
+                    new GridCell(0, 0), new GridCell(1, 0),
+                    new GridCell(0, 1), new GridCell(1, 1),
+                    new GridCell(0, 2), new GridCell(1, 2),
+                },
+                BaseValue = 19800, DreadAdded = 38f, MinZoneIndex = 0
+            },
+            new LootDef
+            {
+                Id = "leviathan_heart", Name = "古神黄金圣匣", Subtitle = "【镇馆大红】异形 5 格秘宝", SpriteName = "loot_dragon_pearl",
+                Rarity = LootRarity.Mythic, ShapeLabel = "大L型·5格",
+                BaseCells = new[]
+                {
+                    new GridCell(0, 0), new GridCell(1, 0), new GridCell(2, 0),
+                    new GridCell(0, 1), new GridCell(0, 2),
+                },
+                BaseValue = 25800, DreadAdded = 42f, MinZoneIndex = 1
+            },
         };
 
-        public static readonly DivePerkDef[] DivePerks =
+        public static LootDef FindLoot(string id)
         {
-            new DivePerkDef { Id = "lightning", Name = "雷电麻痹叉", Desc = "鱼叉伤害 +45% 且命中减速麻痹 1.2 秒", Tag = "输出质变" },
-            new DivePerkDef { Id = "twin_bolt", Name = "双发连射叉", Desc = "每次发射追加 1 枚追踪副叉，极速收割鱼群", Tag = "群捕神技" },
-            new DivePerkDef { Id = "turbo_fin", Name = "涡轮喷射脚蹼", Desc = "游速 +30%，冲刺耐力恢复翻倍，轻松遛鲨鱼", Tag = "机动保命" },
-            new DivePerkDef { Id = "sonar_gold", Name = "深海声纳印记", Desc = "捕获全员必定三星品质且额外掉落深海珍珠金币", Tag = "暴富词条" },
-            new DivePerkDef { Id = "o2_boost", Name = "浓缩深海氧瓶", Desc = "立即恢复 50% 氧气且氧气消耗降低 25%", Tag = "续航神装" },
-            new DivePerkDef { Id = "iron_shield", Name = "合金防鲨护甲", Desc = "受到鲨鱼/电鳗撞击伤害减半并自动弹开敌人", Tag = "克制Boss" }
+            for (int i = 0; i < Loots.Length; i++)
+                if (Loots[i].Id == id) return Loots[i];
+            return Loots[0];
+        }
+
+        public static SeaZoneDef GetZone(int index)
+        {
+            int clamped = Math.Max(0, Math.Min(SeaZones.Length - 1, index));
+            return SeaZones[clamped];
+        }
+
+        public static void GetHoldDimensions(int cargoLevel, out int cols, out int rows)
+        {
+            switch (Math.Max(1, Math.Min(5, cargoLevel)))
+            {
+                case 1: cols = 4; rows = 4; break; // 16 格
+                case 2: cols = 5; rows = 4; break; // 20 格
+                case 3: cols = 5; rows = 5; break; // 25 格
+                case 4: cols = 6; rows = 5; break; // 30 格
+                default: cols = 6; rows = 6; break; // 36 格
+            }
+        }
+
+        public static float GetBoatCruiseSpeed(int engineLevel) => 225f + (engineLevel - 1) * 32f;
+        public static float GetBoatTurboSpeed(int engineLevel) => GetBoatCruiseSpeed(engineLevel) * 1.62f;
+        public static int GetEngineCellCount(int engineLevel) => engineLevel >= 3 ? 1 : 2;
+        public static int GetMaxHullHp(int hullLevel) => 3 + (hullLevel - 1);
+        public static float GetWinchCritHalfAngle(int winchLevel) => 17f + (winchLevel - 1) * 3.5f;
+        public static float GetWinchGoodHalfAngle(int winchLevel) => 36f + (winchLevel - 1) * 4.5f;
+        public static float GetWinchCritRarityBoost(int winchLevel) => 0.14f + (winchLevel - 1) * 0.06f;
+        public static float GetSonarCooldown(int sonarLevel) => Math.Max(6.0f, 11.0f - (sonarLevel - 1) * 1.15f);
+        public static float GetSonarStunDuration(int sonarLevel) => 2.4f + (sonarLevel - 1) * 0.45f;
+        public static float GetSonarRevealRadius(int sonarLevel) => 480f + (sonarLevel - 1) * 95f;
+
+        public static int GetUpgradeCost(ShipUpgradeType type, int currentLevel)
+        {
+            int idx = Math.Max(0, Math.Min(3, currentLevel - 1));
+            int[] table = type switch
+            {
+                ShipUpgradeType.CargoHold => new[] { 1200, 3600, 11000, 32000 },
+                ShipUpgradeType.Engine => new[] { 900, 2800, 8800, 26000 },
+                ShipUpgradeType.Winch => new[] { 850, 2600, 8200, 24000 },
+                ShipUpgradeType.Hull => new[] { 1000, 3000, 9500, 28000 },
+                ShipUpgradeType.Sonar => new[] { 1100, 3200, 10200, 30000 },
+                _ => new[] { 1000, 3000, 9000, 25000 },
+            };
+            return table[idx];
+        }
+
+        public static string GetUpgradeTitle(ShipUpgradeType type) => type switch
+        {
+            ShipUpgradeType.CargoHold => "扩建船舱",
+            ShipUpgradeType.Engine => "涡轮引擎",
+            ShipUpgradeType.Winch => "暴击绞盘",
+            ShipUpgradeType.Hull => "铆钉铁甲",
+            ShipUpgradeType.Sonar => "驱怪声呐",
+            _ => "改装",
         };
 
-        public static FishDef FindFish(string id)
+        public static string GetUpgradeBenefitDesc(ShipUpgradeType type, int lv) => type switch
         {
-            for (int i = 0; i < FishCatalog.Length; i++)
-                if (FishCatalog[i].Id == id) return FishCatalog[i];
-            return FishCatalog[0];
-        }
-
-        public static string GetSecondaryWeaponName(SecondaryWeaponKind kind)
-        {
-            switch (kind)
+            ShipUpgradeType.CargoHold => lv switch
             {
-                case SecondaryWeaponKind.TranqRifle: return "催眠麻醉枪";
-                case SecondaryWeaponKind.NetGun: return "钢丝捕鱼网";
-                case SecondaryWeaponKind.ShockHarpoon: return "高压雷电枪";
-                default: return "未拾取副武";
-            }
-        }
+                1 => "4×4 → 5×4 货舱（+4 宝物格）",
+                2 => "5×4 → 5×5 货舱（+5 宝物格）",
+                3 => "5×5 → 6×5 货舱（+5 宝物格）",
+                4 => "6×5 → 6×6 巨型货舱（+6 格）",
+                _ => "6×6 满级巨型船舱",
+            },
+            ShipUpgradeType.Engine => lv == 2
+                ? "航速大涨 + 引擎缩至 1 格（净腾 1 宝物格！）"
+                : (lv < 5 ? $"巡航速度 +{32} · 甩尾更稳" : "满级深渊双涡轮"),
+            ShipUpgradeType.Winch => lv < 5
+                ? "金色暴击区加宽 · 暴击出大红率 +6%"
+                : "满级神铸黄金绞盘",
+            ShipUpgradeType.Hull => lv < 5
+                ? $"船体耐久 {GetMaxHullHp(lv)} → {GetMaxHullHp(lv + 1)} 格"
+                : $"满级 {GetMaxHullHp(5)} 格深海钢甲",
+            ShipUpgradeType.Sonar => lv < 5
+                ? $"声呐震怪冷却 -{1.15f:0.0}s · 晕怪延长"
+                : "满级高压脉冲声呐",
+            _ => "",
+        };
 
-        public static string GetSecondaryWeaponShort(SecondaryWeaponKind kind)
+        public static string GetRarityName(LootRarity r) => r switch
         {
-            switch (kind)
-            {
-                case SecondaryWeaponKind.TranqRifle: return "麻醉枪";
-                case SecondaryWeaponKind.NetGun: return "钢网枪";
-                case SecondaryWeaponKind.ShockHarpoon: return "雷电枪";
-                default: return "副武器";
-            }
-        }
-
-        public static string GetSecondaryWeaponDesc(SecondaryWeaponKind kind)
-        {
-            switch (kind)
-            {
-                case SecondaryWeaponKind.NetGun: return "广域撒网活捉多鱼，必出双份三星刺身";
-                case SecondaryWeaponKind.TranqRifle: return "远距催眠大鱼，游近三星活捉双倍肉份";
-                case SecondaryWeaponKind.ShockHarpoon: return "高压电弧贯穿鲨鱼与霸主，伤害翻倍";
-                default: return "";
-            }
-        }
-
-        public static int GetWeaponCraftCost(SecondaryWeaponKind kind)
-        {
-            switch (kind)
-            {
-                case SecondaryWeaponKind.NetGun: return 240;
-                case SecondaryWeaponKind.TranqRifle: return 360;
-                case SecondaryWeaponKind.ShockHarpoon: return 540;
-                default: return 0;
-            }
-        }
-
-        public static int GetSecondaryWeaponMaxAmmo(SecondaryWeaponKind kind)
-        {
-            switch (kind)
-            {
-                case SecondaryWeaponKind.TranqRifle: return 5;
-                case SecondaryWeaponKind.NetGun: return 4;
-                case SecondaryWeaponKind.ShockHarpoon: return 6;
-                default: return 0;
-            }
-        }
-
-        public static float GetMaxOxygen(int lv) => 95f + (Math.Max(1, lv) - 1) * 38f;
-        public static float GetSafeDepth(int lv) => lv <= 1 ? 52f : lv == 2 ? 85f : lv == 3 ? 118f : 155f + (lv - 4) * 20f;
-        public static float GetMaxCargoKg(int lv) => 14f + (Math.Max(1, lv) - 1) * 8.5f;
-        public static int GetHarpoonDamage(int lv) => 22 + (Math.Max(1, lv) - 1) * 14;
-        public static int GetKnifeDamage(int lv) => 16 + (Math.Max(1, lv) - 1) * 6;
-
-        public static int GetGearUpgradeCost(GearKind kind, int currentLv)
-        {
-            if (currentLv >= MaxGearLevel) return 0;
-            int baseCost = kind == GearKind.DivingSuit ? 140 : kind == GearKind.Harpoon ? 120 : 100;
-            return (int)Math.Round(baseCost * Math.Pow(2.55, currentLv - 1));
-        }
-
-        public static string GetGearTitle(GearKind kind)
-        {
-            switch (kind)
-            {
-                case GearKind.OxygenTank: return "深海氧气瓶";
-                case GearKind.DivingSuit: return "抗压潜水服";
-                case GearKind.CargoBox: return "防水鱼获箱";
-                default: return "机械鱼叉枪";
-            }
-        }
-
-        public static string GetGearStatText(GearKind kind, int lv)
-        {
-            switch (kind)
-            {
-                case GearKind.OxygenTank: return $"最大氧气 {GetMaxOxygen(lv):F0} O2";
-                case GearKind.DivingSuit: return $"安全水深 {GetSafeDepth(lv):F0}m";
-                case GearKind.CargoBox: return $"货箱上限 {GetMaxCargoKg(lv):F1}kg";
-                default: return $"鱼叉威力 {GetHarpoonDamage(lv)}";
-            }
-        }
-
-        public static int GetDishPrice(FishDef fish, int dishLevel)
-        {
-            int lv = Math.Max(1, Math.Min(MaxDishLevel, dishLevel));
-            return (int)Math.Round(fish.BasePrice * (1.0 + (lv - 1) * 0.30));
-        }
-
-        public static int GetDishUpgradeCost(FishDef fish, int currentDishLv)
-        {
-            if (currentDishLv >= MaxDishLevel) return 0;
-            return (int)Math.Round(fish.BasePrice * 2.9 * Math.Pow(2.15, currentDishLv - 1));
-        }
-
-        public const int VipWantedBonusGold = 120;
-        public const int VipWantedBonusLikes = 30;
-
-        public static string GetVipWantedFishId(int day, int suitLevel)
-        {
-            int d = Math.Max(1, day);
-            if (d == 1) return "snapper";
-            if (d == 2) return suitLevel >= 2 ? "tuna" : "snapper";
-            if (d == 3) return suitLevel >= 2 ? "tuna" : "lionfish";
-            if (d == 4) return suitLevel >= 3 ? "eel" : "tuna";
-            int m = (d - 5) % 4;
-            if (m == 0) return suitLevel >= 3 ? "reefshark" : "tuna";
-            if (m == 1) return suitLevel >= 3 ? "boss_shark" : "eel";
-            if (m == 2) return "tuna";
-            return suitLevel >= 2 ? "lionfish" : "snapper";
-        }
-
-        public static int GetPermanentServerCost(int currentServers)
-        {
-            if (currentServers >= 2) return 0;
-            // 首位 160 金兼职小学徒：第 1 晚结束即可雇佣，立刻释放擦桌+磨芥末减负爽点！
-            return currentServers == 0 ? 160 : 880;
-        }
-
-        public static string GetPermanentServerTitle(int currentServers)
-        {
-            if (currentServers == 0) return "热心小学徒";
-            if (currentServers == 1) return "金牌主堂帮手";
-            return "满编明星服务团";
-        }
-
-        public static DepthZone GetDepthZone(float depth)
-        {
-            if (depth < 40f) return DepthZone.Shallow;
-            if (depth < 90f) return DepthZone.MidReef;
-            return DepthZone.Abyss;
-        }
-
-        public static string GetDepthZoneName(float depth)
-        {
-            switch (GetDepthZone(depth))
-            {
-                case DepthZone.Shallow: return "阳光浅海";
-                case DepthZone.MidReef: return "珊瑚中层";
-                default: return "深海遗迹";
-            }
-        }
+            LootRarity.Common => "常见",
+            LootRarity.Rare => "古器",
+            LootRarity.Epic => "珍奇",
+            LootRarity.Mythic => "传世大红",
+            _ => "常见",
+        };
     }
 }

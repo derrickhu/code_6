@@ -1,0 +1,291 @@
+using System;
+using System.Collections;
+using BlueDiver.Platform;
+using BlueDiver.Sim;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BlueDiver.Game
+{
+    /// <summary>
+    /// 《暗潮摸金船》回港黑市大红上秤鉴宝台（10 秒极致爽感收口，彻底替代无聊点上菜！）：
+    /// - 战利品逐件弹跳上秤鉴定，传世大红触发金红炸屏词条（皇室御印 ×1.5 / 深渊神迹 ×1.8）与藏馆首获金奖；
+    /// - 秘锁黑铁箱现场震动，支持看视频【当场撬锁】72% 直接开出传世大红（IAA 钩子 #4A）；
+    /// - 底部一键【黑市双倍竞拍】（IAA 钩子 #4B）或【收钱回港改船】！
+    /// </summary>
+    public sealed class AppraisalModalView : MonoBehaviour
+    {
+        BlueDiverApp _app;
+        VoyageSim _sim;
+        AppraisalReport _report;
+
+        RectTransform _listContent;
+        Text _subtitleText;
+        Text _totalGoldText;
+        Button _doubleBtn;
+        Button _collectBtn;
+        Text _doubleBtnLabel;
+
+        bool _committed;
+
+        public static AppraisalModalView Create(Transform parent, BlueDiverApp app)
+        {
+            var rt = UiKit.CreateRect("AppraisalModalView", parent);
+            UiKit.Stretch(rt);
+            var view = rt.gameObject.AddComponent<AppraisalModalView>();
+            view.Build(app);
+            return view;
+        }
+
+        void Build(BlueDiverApp app)
+        {
+            _app = app;
+
+            var bg = UiKit.CreatePanel("Backdrop", transform, new Color(0.03f, 0.08f, 0.13f, 0.90f), false);
+            UiKit.Stretch(bg.rectTransform);
+
+            var card = UiKit.CreateSkinPanel("Card", transform, "UI/ui_panel_maritime", Color.white, true);
+            card.rectTransform.SetAnchors(0.05f, 0.08f, 0.95f, 0.91f);
+            UiKit.AttachModalPop(card.gameObject);
+
+            UiKit.CreateRibbonHeader(card.transform, "码 头 黑 市 鉴 宝 估 价", "UI/ui_banner_warm");
+
+            _subtitleText = UiKit.CreateText("Sub", card.transform, "满舱安全撤离！宝物逐件上秤鉴定中...", 26,
+                UiKit.InkCaramel, TextAnchor.MiddleCenter, true, false);
+            _subtitleText.rectTransform.SetAnchors(0.05f, 0.855f, 0.95f, 0.91f);
+
+            // 滚动鉴宝清单区
+            var scrollPanel = UiKit.CreatePanel("ListBg", card.transform, new Color(0.14f, 0.11f, 0.08f, 0.14f), true);
+            scrollPanel.rectTransform.SetAnchors(0.05f, 0.28f, 0.95f, 0.845f);
+            var sr = scrollPanel.gameObject.AddComponent<ScrollRect>();
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Elastic;
+
+            var vp = UiKit.CreateRect("Viewport", scrollPanel.transform);
+            UiKit.Stretch(vp, 6f, 6f, 6f, 6f);
+            vp.gameObject.AddComponent<RectMask2D>();
+            sr.viewport = vp;
+
+            _listContent = UiKit.CreateRect("Content", vp);
+            _listContent.anchorMin = new Vector2(0f, 1f);
+            _listContent.anchorMax = new Vector2(1f, 1f);
+            _listContent.pivot = new Vector2(0.5f, 1f);
+            _listContent.sizeDelta = new Vector2(0f, 400f);
+            sr.content = _listContent;
+
+            // 总计大字面板
+            var totBox = UiKit.CreateSkinPanel("TotalBox", card.transform, "UI/ui_card_gold", Color.white, true);
+            totBox.rectTransform.SetAnchors(0.05f, 0.175f, 0.95f, 0.265f);
+
+            var totLbl = UiKit.CreateText("Lbl", totBox.transform, "本次撤离净赚", 28, UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
+            totLbl.rectTransform.SetAnchors(0.05f, 0.10f, 0.42f, 0.90f);
+
+            _totalGoldText = UiKit.CreateText("Val", totBox.transform, "¥0", 42, new Color(0.76f, 0.16f, 0.10f),
+                TextAnchor.MiddleRight, true, false);
+            _totalGoldText.rectTransform.SetAnchors(0.42f, 0.06f, 0.95f, 0.94f);
+
+            // 底部双按钮：黑市双倍竞拍 (IAA #4B) + 收钱回港改船
+            _doubleBtn = UiKit.CreateAdButton("DoubleBtn", card.transform, "黑市双倍竞拍卖出", true, 30, OnClickDoubleSell);
+            _doubleBtn.GetComponent<RectTransform>().SetAnchors(0.05f, 0.088f, 0.95f, 0.162f);
+            _doubleBtnLabel = _doubleBtn.GetComponentInChildren<Text>();
+
+            _collectBtn = UiKit.CreateSkinButton("CollectBtn", card.transform, "UI/ui_btn_jade", "收钱回港 · 改装战船",
+                Color.white, 30, OnClickCollect);
+            _collectBtn.GetComponent<RectTransform>().SetAnchors(0.05f, 0.018f, 0.95f, 0.080f);
+        }
+
+        public void SetVisible(bool visible)
+        {
+            gameObject.SetActive(visible);
+        }
+
+        public void OpenForVoyage(VoyageSim sim)
+        {
+            _sim = sim;
+            _committed = false;
+            _report = sim.BuildAppraisalReport();
+            SetVisible(true);
+            RebuildLines();
+            StartCoroutine(PlayAppraisalCadence());
+        }
+
+        public void OpenLostAtSea(VoyageSim sim)
+        {
+            _sim = sim;
+            _committed = false;
+            _report = null;
+            SetVisible(true);
+            ClearLines();
+            _subtitleText.text = "船毁沉海，满舱战利品未能带回... 码头发放保险救济金";
+            _totalGoldText.text = "+¥300 救济金";
+            _doubleBtn.gameObject.SetActive(false);
+
+            var row = UiKit.CreateSkinPanel("LostRow", _listContent, "UI/ui_card_cream", Color.white, true);
+            row.rectTransform.anchorMin = new Vector2(0.02f, 1f);
+            row.rectTransform.anchorMax = new Vector2(0.98f, 1f);
+            row.rectTransform.pivot = new Vector2(0.5f, 1f);
+            row.rectTransform.sizeDelta = new Vector2(0f, 160f);
+            row.rectTransform.anchoredPosition = new Vector2(0f, -14f);
+            var txt = UiKit.CreateText("T", row.transform,
+                "别灰心！下次怨气飙红时果断用【声呐震怪】+【涡轮】冲回灯塔，\n或者船毁时激活【救生涡轮护金撤离】保住全舱大红！",
+                26, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
+            UiKit.Stretch(txt.rectTransform, 18f, 12f, 18f, 12f);
+            _listContent.sizeDelta = new Vector2(0f, 200f);
+        }
+
+        void ClearLines()
+        {
+            for (int i = _listContent.childCount - 1; i >= 0; i--)
+                Destroy(_listContent.GetChild(i).gameObject);
+        }
+
+        void RebuildLines()
+        {
+            ClearLines();
+            if (_report == null) return;
+
+            bool hasRed = false;
+            for (int i = 0; i < _report.Lines.Count; i++)
+                if (_report.Lines[i].Def.Rarity == LootRarity.Mythic || (_report.Lines[i].PriedLootDef != null && _report.Lines[i].PriedLootDef.Rarity == LootRarity.Mythic))
+                    hasRed = true;
+
+            string rescueTag = _report.WasRescueExtracted ? "【救生涡轮护金成功！】" : "【灯塔安全撤离！】";
+            string codexTag = _report.NewCodexCount > 0 ? $" · 新解锁 { _report.NewCodexCount} 件藏馆 (+¥{_report.NewCodexBonusGold:N0})" : "";
+            _subtitleText.text = rescueTag + (hasRed ? " 出传世大红啦！" : " 黑市估价完成") + codexTag;
+
+            float itemH = 132f;
+            float gap = 12f;
+            float y = -10f;
+
+            for (int i = 0; i < _report.Lines.Count; i++)
+            {
+                int idx = i;
+                var line = _report.Lines[i];
+                var shownDef = line.ChestPriedOpen && line.PriedLootDef != null ? line.PriedLootDef : line.Def;
+                bool isMythic = shownDef.Rarity == LootRarity.Mythic;
+
+                var row = UiKit.CreateSkinPanel("Line_" + i, _listContent,
+                    isMythic ? "UI/ui_card_gold" : "UI/ui_card_cream", Color.white, true);
+                row.rectTransform.anchorMin = new Vector2(0.01f, 1f);
+                row.rectTransform.anchorMax = new Vector2(0.99f, 1f);
+                row.rectTransform.pivot = new Vector2(0.5f, 1f);
+                row.rectTransform.sizeDelta = new Vector2(0f, itemH);
+                row.rectTransform.anchoredPosition = new Vector2(0f, y);
+                y -= (itemH + gap);
+
+                var ic = UiKit.CreateImage("Icon", row.transform, UiKit.LoadArtSprite("Sprites/" + shownDef.SpriteName));
+                ic.raycastTarget = false;
+                ic.rectTransform.SetAnchors(0.02f, 0.10f, 0.20f, 0.90f);
+
+                string newTag = line.IsNewCodex ? " [NEW!]" : "";
+                var nameTxt = UiKit.CreateText("Name", row.transform,
+                    $"{shownDef.Name}{newTag}", 28,
+                    isMythic ? new Color(0.76f, 0.12f, 0.08f) : UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
+                nameTxt.rectTransform.SetAnchors(0.22f, 0.50f, 0.68f, 0.90f);
+
+                var traitTxt = UiKit.CreateText("Trait", row.transform,
+                    $"{GameDefs.GetRarityName(shownDef.Rarity)} · {line.TraitLabel}", 25,
+                    HarborHubView.GetRarityColor(shownDef.Rarity), TextAnchor.MiddleLeft, true, false);
+                traitTxt.rectTransform.SetAnchors(0.22f, 0.12f, 0.68f, 0.50f);
+
+                if (line.IsLockedChest && !line.ChestPriedOpen)
+                {
+                    // IAA 钩子 #4A：当场撬开秘锁黑铁箱！
+                    var pryBtn = UiKit.CreateAdButton("PryBtn", row.transform, "当场撬锁", false, 24, () => OnClickPryChest(idx));
+                    pryBtn.GetComponent<RectTransform>().SetAnchors(0.67f, 0.16f, 0.97f, 0.84f);
+                }
+                else
+                {
+                    var valTxt = UiKit.CreateText("Val", row.transform, $"¥{line.FinalValue:N0}", 32,
+                        isMythic ? new Color(0.78f, 0.14f, 0.08f) : UiKit.InkCaramel, TextAnchor.MiddleRight, true, false);
+                    valTxt.rectTransform.SetAnchors(0.67f, 0.14f, 0.96f, 0.86f);
+                }
+            }
+
+            _listContent.sizeDelta = new Vector2(0f, Mathf.Max(220f, -y + 20f));
+            RefreshTotals();
+        }
+
+        void RefreshTotals()
+        {
+            if (_report == null) return;
+            _totalGoldText.text = $"¥{_report.FinalPayout:N0}";
+            bool showDouble = !_report.DoubledByAd && _report.FinalPayout > 0;
+            _doubleBtn.gameObject.SetActive(showDouble);
+            if (showDouble && _doubleBtnLabel != null)
+                _doubleBtnLabel.text = $"黑市双倍竞拍（实得 ¥{_report.FinalPayout * 2:N0}！）";
+        }
+
+        IEnumerator PlayAppraisalCadence()
+        {
+            if (_report == null) yield break;
+            bool playedBig = false;
+            for (int i = 0; i < _report.Lines.Count; i++)
+            {
+                var def = _report.Lines[i].Def;
+                if (def.Rarity == LootRarity.Mythic)
+                {
+                    playedBig = true;
+                    AudioManager.Instance?.PlayHighReward("sfx_crit_burst", 0.95f);
+                    PlatformService.VibrateMedium();
+                    VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_starburst", new Vector2(0f, 160f), 320f,
+                        new Color(1f, 0.86f, 0.36f, 0.98f), 0.65f, 0.35f, 1.45f, 0f, 80f);
+                }
+                else
+                {
+                    AudioManager.Instance?.PlayCoinCombo(0.84f);
+                }
+                yield return new WaitForSecondsRealtime(0.14f);
+            }
+            if (playedBig) AudioManager.Instance?.PlayHighReward("sfx_fanfare", 0.90f);
+        }
+
+        void OnClickPryChest(int lineIdx)
+        {
+            if (_report == null || _sim == null) return;
+            _app.RequestRewardedAd("chest_pry", "黑市铁匠正在强撬深渊黑铁箱...", () =>
+            {
+                if (_sim.PryOpenLockedChest(_report, lineIdx))
+                {
+                    var line = _report.Lines[lineIdx];
+                    AudioManager.Instance?.PlaySfx("sfx_chest_open", 0.96f);
+                    AudioManager.Instance?.PlayHighReward("sfx_crit_burst", 0.95f);
+                    PlatformService.VibrateMedium();
+                    VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_starburst", new Vector2(0f, 100f), 340f,
+                        new Color(1f, 0.38f, 0.28f, 0.98f), 0.7f, 0.3f, 1.5f, 0f, 95f);
+                    UiKit.SpawnFloatingToast($"撬箱炸出【{line.PriedLootDef.Name}】¥{line.FinalValue:N0}！",
+                        new Vector2(0f, 220f), new Color(1f, 0.92f, 0.42f), 34);
+                    RebuildLines();
+                }
+            });
+        }
+
+        void OnClickDoubleSell()
+        {
+            if (_report == null || _report.DoubledByAd) return;
+            _app.RequestRewardedAd("appraise_double", "黑市神秘富商正在竞价加倍收购...", () =>
+            {
+                _report.DoubledByAd = true;
+                AudioManager.Instance?.PlayHighReward("sfx_fanfare", 0.96f);
+                PlatformService.VibrateMedium();
+                RefreshTotals();
+                UiKit.SpawnFloatingToast($"黑市竞拍翻倍！净赚 ¥{_report.FinalPayout:N0}！",
+                    new Vector2(0f, 200f), new Color(1f, 0.94f, 0.45f), 36);
+            });
+        }
+
+        void OnClickCollect()
+        {
+            if (_committed) return;
+            _committed = true;
+            int paid = _sim != null ? _sim.CommitAppraisalToProgress(_report) : 300;
+            AudioManager.Instance?.PlayCoinCombo(0.92f);
+            _app.Save();
+            SetVisible(false);
+            _app.ShowHarborHub();
+            UiKit.SpawnFloatingToast($"资金入账 +¥{paid:N0}！快去船坞扩舱升级！",
+                new Vector2(0f, 180f), new Color(1f, 0.92f, 0.46f), 34);
+        }
+    }
+}

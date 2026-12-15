@@ -1,16 +1,16 @@
 {
-  "gameName": "深蓝寿司屋",
-  "theme": "jade_gold",
+  "gameName": "暗潮摸金船",
+  "theme": "gold",
   "ageRating": "12+",
   "kvPath": "Assets/Resources/Art/Bg/bg_loading.png",
   "logoPath": "Assets/Resources/Art/UI/loading_logo.png",
   "logoLayout": {
-    "maxWidth": 740,
-    "maxHeight": 244,
+    "maxWidth": 760,
+    "maxHeight": 248,
     "centerY": 310,
-    "glowColor": [255, 244, 212],
-    "glowOpacity": 0.34,
-    "shadowOpacity": 0.42
+    "glowColor": [255, 224, 152],
+    "glowOpacity": 0.36,
+    "shadowOpacity": 0.56
   },
   "badgeLayout": {
     "left": 146,
@@ -24,9 +24,9 @@
     "barH": 12,
     "barBottom": 246,
     "textH": 22,
-    "barFillHex": "#2ED6D8",
+    "barFillHex": "#E8B84B",
     "textColorHex": "#F5ECD6",
-    "completeText": "潜入深蓝"
+    "completeText": "启航摸金"
   },
   "compliance": {
     "copyrightOwner": "深圳幸运呱科技有限公司",

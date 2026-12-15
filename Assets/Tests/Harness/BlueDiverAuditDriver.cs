@@ -9,10 +9,9 @@ using UnityEngine;
 namespace BlueDiver.TestHarness
 {
     /// <summary>
-    /// 《深蓝寿司屋》(code_6) 行业顶级 4 层实机审美 + 动态活力 + 全流程 TDD 体检驱动：
-    /// 覆盖启动封面、旗舰主城（首日FTUE）、四大弹窗（装备/图鉴/补给/纯净个人中心）、
-    /// 白天潜海（多帧踢水+礁石+逃生舱+武器箱+360°鱼叉+小刀+副武）、夜晚排菜单、实时跑堂冲刺与打烊报表共 10 屏！
-    /// 仅在 STUDIO_TEST_HARNESS 宏与 -studio-audit 命令行开启时运行，正式包零污染。
+    /// 《暗潮摸金船》(code_6) 4 层实机审美 + 动态活力 + 全流程 TDD 体检驱动：
+    /// 覆盖启动封面、迷雾码头主城、船坞改装、百宝藏馆、探照雾海航行、环形指针暴击打捞、
+    /// 俄罗斯方块船舱拼格（含传世大红待入舱）、码头黑市大红鉴宝台共 8 大实机核心屏！
     /// </summary>
     public sealed class BlueDiverAuditDriver : IAestheticAuditDriver
     {
@@ -24,26 +23,26 @@ namespace BlueDiver.TestHarness
             DualResAuditRunner.StartAudit(new BlueDiverAuditDriver(), outDir, profile, capsule);
         }
 
-        public string ProjectName => "深蓝寿司屋 (code_6)";
+        public string ProjectName => "暗潮摸金船 (code_6)";
         public float DesignWidth => PortraitViewport.DesignW;
         public float DesignHeight => PortraitViewport.DesignH;
 
         public ArtStyleProfile GetArtStyleProfile() => new ArtStyleProfile
         {
-            styleName = "ghibli_maritime_izakaya",
-            description = "吉卜力晴朗海岛水粉 × 温暖和风寿司屋：冷调海蓝底景配暖金/珊瑚焦前景，羊皮纸奶油窗体，严禁刺眼纯白与霓虹过曝。",
-            maxPureWhiteRatio = 0.22f,
-            maxNeonGlareRatio = 0.12f,
-            minStageLuminanceSpan = 0.34f,
-            minStageFigureGroundSep = 0.05f,
+            styleName = "dredge_dark_maritime_extraction",
+            description = "《渔帆暗涌》深海油彩微恐摸金：冷靛黑雾海洋对比暖琥珀探照灯与猩红/耀金传世大红，低噪暗金铜艺面板，严禁刺眼大面积纯白。",
+            maxPureWhiteRatio = 0.20f,
+            maxNeonGlareRatio = 0.14f,
+            minStageLuminanceSpan = 0.28f,
+            minStageFigureGroundSep = 0.04f,
             enforceTextContrast = true,
-            minReadableFontDesignPx = 26f,
+            minReadableFontDesignPx = 24f,
         };
 
         public IEnumerator WaitUntilGameReady()
         {
             int guard = 0;
-            while ((BlueDiverApp.Instance == null || BlueDiverApp.Instance.BoatHub == null || PortraitViewport.PhoneRoot == null) && guard < 180)
+            while ((BlueDiverApp.Instance == null || BlueDiverApp.Instance.HarborHub == null || PortraitViewport.PhoneRoot == null) && guard < 180)
             {
                 guard++;
                 yield return null;
@@ -64,27 +63,20 @@ namespace BlueDiver.TestHarness
         void SeedShowcaseProgress()
         {
             var p = App.Progress;
-            p.Gold = 680;
-            p.Day = 2;
-            p.CookstaLikes = 88;
-            p.Phase = DayPhase.Morning;
+            p.Gold = 12800;
+            p.VoyageCount = 2;
+            p.BestSingleHaul = 24600;
+            p.CargoLevel = 2;
+            p.EngineLevel = 2;
+            p.UnlockedZoneMax = 1;
+            p.SelectedZoneIndex = 0;
             p.TutorialCompleted = true;
-            p.TutorialStep = 4;
-            p.DialogueSeenMask = 3;
-            p.SeasoningStock = 2;
-            p.CommissionIndex = 0;
-            p.CommissionProgress = 2;
-            if (p.CookstaFeed == null || p.CookstaFeed.Count == 0)
+            foreach (var id in new[] { "pearl_shell", "bronze_pocket", "brass_sextant", "mutant_angler", "emperor_crown" })
             {
-                p.AddCookstaPost("第1夜 · ★美食评委：「极上大腹金枪鱼太绝了！」♥+22");
-                p.AddCookstaPost("第1夜 · 探店达人酥酥：「炙烤红鲷寿司入口即化！」♥+11");
-            }
-            foreach (var fid in new[] { "tuna", "snapper", "clownfish", "lionfish", "eel" })
-            {
-                var st = p.GetOrCreateStock(fid);
-                st.Count = 5;
-                st.TotalCaught = 5;
-                st.BestStars = 3;
+                var c = p.GetOrCreateCodex(id);
+                c.Discovered = true;
+                c.TotalExtracted = 2;
+                c.BestValue = GameDefs.FindLoot(id).BaseValue;
             }
         }
 
@@ -93,7 +85,7 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "00_loading_screen",
-                Label = "统一合规启动封面（v2.0 套件+CADPA 12+）",
+                Label = "统一合规启动封面（暗潮摸金船 + CADPA 12+）",
                 IsLoadingScreen = true,
                 SettleFrames = 6,
                 ExtraWaitSec = 0.10f,
@@ -102,122 +94,79 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "01_boat_hub_main",
-                Label = "渔船海湾旗舰主城（纯通透吉卜力天海+水中阿海+暖象牙胶囊）",
+                Id = "01_harbor_hub",
+                Label = "迷雾码头主城（实景泊港摸金船 + 暖灯海湾 + 极简操控坞）",
                 IsGameplayStage = true,
                 IsFtueStart = true,
                 CheckMotionVitality = true,
-                StageViewportBox = new NormalizedRect { x = 0.04f, y = 0.44f, w = 0.92f, h = 0.38f },
+                StageViewportBox = new NormalizedRect { x = 0.10f, y = 0.34f, w = 0.80f, h = 0.34f },
                 SettleFrames = 8,
                 ExtraWaitSec = 0.20f,
-                EnterRoutine = EnterBoatHub,
+                EnterRoutine = EnterHarborHub,
             },
             new AuditScenario
             {
-                Id = "01b_boat_hub_day1_ftue",
-                Label = "首日新档主城引导（聚焦核心三步玩法+脉冲箭头直指纵身潜海）",
-                IsGameplayStage = true,
-                StageViewportBox = new NormalizedRect { x = 0.04f, y = 0.44f, w = 0.92f, h = 0.36f },
+                Id = "02_shipyard_upgrade",
+                Label = "船坞实战改装弹窗（扩舱/缩引擎/暴击绞盘/声呐）",
+                IsGameplayStage = false,
                 SettleFrames = 6,
                 ExtraWaitSec = 0.15f,
-                EnterRoutine = EnterBoatHubDay1Ftue,
+                EnterRoutine = EnterShipyardModal,
             },
             new AuditScenario
             {
-                Id = "02_idiver_phone",
-                Label = "蓝洞手机·武器锻造工坊（永久副武器+调味料+四合一标签）",
+                Id = "03_codex_museum",
+                Label = "深海百宝藏馆（12 件异形珍宝图鉴）",
+                IsGameplayStage = false,
                 SettleFrames = 6,
-                ExtraWaitSec = 0.10f,
-                EnterRoutine = () => EnterBoatModal(() => App.BoatHub.OpenPhoneWeaponsForQa()),
-                ExitRoutine = CloseBoatModal,
+                ExtraWaitSec = 0.15f,
+                EnterRoutine = EnterCodexModal,
             },
             new AuditScenario
             {
-                Id = "03_gear_modal",
-                Label = "蓝洞手机·潜水装备升级（4大装备+服务员）",
-                SettleFrames = 6,
-                ExtraWaitSec = 0.10f,
-                EnterRoutine = () => EnterBoatModal(() => App.BoatHub.OpenGearForQa()),
-                ExitRoutine = CloseBoatModal,
-            },
-            new AuditScenario
-            {
-                Id = "04_marinca_modal",
-                Label = "蓝洞手机·海洋鱼类图鉴（8种鱼与8道菜）",
-                SettleFrames = 6,
-                ExtraWaitSec = 0.10f,
-                EnterRoutine = () => EnterBoatModal(() => App.BoatHub.OpenMarincaForQa()),
-                ExitRoutine = CloseBoatModal,
-            },
-            new AuditScenario
-            {
-                Id = "05_supply_modal",
-                Label = "每日海上补给与里程碑宝箱弹窗",
-                SettleFrames = 6,
-                ExtraWaitSec = 0.10f,
-                EnterRoutine = () => EnterBoatModal(() => App.BoatHub.OpenSupplyForQa()),
-                ExitRoutine = CloseBoatModal,
-            },
-            new AuditScenario
-            {
-                Id = "06_profile_modal",
-                Label = "纯净个人中心弹窗（零Debug/GM外露）",
-                SettleFrames = 6,
-                ExtraWaitSec = 0.10f,
-                EnterRoutine = () => EnterBoatModal(() => App.BoatHub.OpenProfileForQa()),
-                ExitRoutine = CloseBoatModal,
-            },
-            new AuditScenario
-            {
-                Id = "07_diving_ocean",
-                Label = "白天深海蓝洞潜猎实机（英雄潜水员+锁鱼准星+毛玻璃战斗圆轮+海草礁石）",
+                Id = "04_voyage_sea_sailing",
+                Label = "探照雾海实机航行（探照灯光束 + 发光沉船 + 触手海怪追击）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
-                SettleFrames = 10,
-                ExtraWaitSec = 0.25f,
-                EnterRoutine = EnterDivingOcean,
-            },
-            new AuditScenario
-            {
-                Id = "07b_diving_day1_ftue",
-                Label = "首日潜海交互教学（左手滑屏幽灵摇杆+捕鱼0/3目标+智能锁鱼）",
-                IsGameplayStage = true,
+                StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.25f, w = 0.90f, h = 0.50f },
                 SettleFrames = 8,
-                ExtraWaitSec = 0.18f,
-                EnterRoutine = EnterDivingDay1Ftue,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterSeaSailing,
             },
             new AuditScenario
             {
-                Id = "08_sushi_prep",
-                Label = "夜晚寿司屋排菜单弹窗（主题祭典+调味料增幅+份数微调）",
-                SettleFrames = 6,
-                ExtraWaitSec = 0.10f,
-                EnterRoutine = EnterSushiPrep,
-            },
-            new AuditScenario
-            {
-                Id = "09_sushi_rush",
-                Label = "夜晚寿司屋高能营业实机（4凳像素对齐+厨台遮挡赤木+洁净奔跑阿海）",
+                Id = "05_salvage_dial",
+                Label = "环形指针暴击打捞盘（绿区/金暴击区/红礁区与旋转指针）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
-                StageViewportBox = new NormalizedRect { x = 0.04f, y = 0.34f, w = 0.92f, h = 0.54f },
+                StageViewportBox = new NormalizedRect { x = 0.12f, y = 0.08f, w = 0.76f, h = 0.48f },
                 SettleFrames = 6,
-                ExtraWaitSec = 0.08f,
-                EnterRoutine = EnterSushiRush,
+                ExtraWaitSec = 0.15f,
+                EnterRoutine = EnterSalvageDial,
             },
             new AuditScenario
             {
-                Id = "10_sushi_report",
-                Label = "夜晚打烊营业报表与热搜翻倍结算窗",
+                Id = "06_cargo_tetris_packing",
+                Label = "俄罗斯方块船舱拼格（大红黄金王冠待入舱 + 上半屏实时雾海）",
+                IsGameplayStage = true,
                 SettleFrames = 6,
-                ExtraWaitSec = 0.10f,
-                EnterRoutine = EnterSushiReport,
+                ExtraWaitSec = 0.18f,
+                EnterRoutine = EnterCargoPacking,
+            },
+            new AuditScenario
+            {
+                Id = "07_blackmarket_appraisal",
+                Label = "码头黑市大红上秤鉴宝台（传世词条 + 秘箱撬锁 + 双倍竞拍）",
+                IsGameplayStage = false,
+                SettleFrames = 8,
+                ExtraWaitSec = 0.22f,
+                EnterRoutine = EnterAppraisal,
             },
         };
 
         IEnumerator EnterLoading()
         {
-            App.SetLoadingProgressForInspect(0.76f, "正在探测阳光深海洋流... 76%");
+            App.SetLoadingProgressForInspect(0.72f, "正在校准探照灯与深海声呐... 72%");
             yield return null;
         }
 
@@ -227,94 +176,101 @@ namespace BlueDiver.TestHarness
             yield return null;
         }
 
-        IEnumerator EnterBoatHub()
+        IEnumerator EnterHarborHub()
         {
             App.HideLoadingForAudit();
             SeedShowcaseProgress();
-            App.ClearPendingHaulSummary();
-            App.ShowBoatHub();
-            App.BoatHub.CloseModalForQa();
+            App.ShowHarborHub();
+            App.HarborHub.CloseModal();
             yield return null;
         }
 
-        IEnumerator EnterBoatHubDay1Ftue()
+        IEnumerator EnterShipyardModal()
         {
-            App.HideLoadingForAudit();
-            App.ClearPendingHaulSummary();
-            var p = App.Progress;
-            p.Day = 1;
-            p.Phase = DayPhase.Morning;
-            p.Gold = 120;
-            p.CookstaLikes = 18;
-            p.CommissionIndex = 0;
-            p.CommissionProgress = 0;
-            p.TutorialCompleted = false;
-            p.TutorialStep = 0;
-            p.Stocks.Clear();
-            App.ShowBoatHub();
-            App.BoatHub.CloseModalForQa();
+            App.ShowHarborHub();
+            App.HarborHub.OpenModal("upgrade");
             yield return null;
         }
 
-        IEnumerator EnterDivingDay1Ftue()
+        IEnumerator EnterCodexModal()
         {
-            App.HideLoadingForAudit();
-            var p = App.Progress;
-            p.Day = 1;
-            p.Phase = DayPhase.Morning;
-            p.TutorialCompleted = false;
-            p.TutorialStep = 0;
-            p.Stocks.Clear();
-            App.StartDiveSession();
+            App.ShowHarborHub();
+            App.HarborHub.OpenModal("codex");
             yield return null;
         }
 
-        IEnumerator EnterBoatModal(System.Action opener)
+        IEnumerator EnterSeaSailing()
         {
             App.HideLoadingForAudit();
             SeedShowcaseProgress();
-            App.ShowBoatHub();
-            opener?.Invoke();
+            App.StartVoyage();
+            var sim = App.VoyageView.ActiveSim;
+            // 推船向前靠近首座沉船，并放一只活跃海怪入镜展示强画面张力
+            for (int i = 0; i < 30; i++)
+                sim.Step(0.05f, 0f, 1f, out _, out _);
+            sim.Krakens[0].Active = true;
+            sim.Krakens[0].X = sim.BoatX + 190f;
+            sim.Krakens[0].Y = sim.BoatY + 260f;
             yield return null;
         }
 
-        IEnumerator CloseBoatModal()
+        IEnumerator EnterSalvageDial()
         {
-            App.BoatHub.CloseModalForQa();
+            var sim = App.VoyageView.ActiveSim;
+            if (sim == null)
+            {
+                App.StartVoyage();
+                sim = App.VoyageView.ActiveSim;
+            }
+            var w = sim.Wrecks[0];
+            for (int i = 0; i < 90 && sim.NearbyWreckId != w.Id; i++)
+                sim.Step(0.05f, w.X - sim.BoatX, w.Y - sim.BoatY, out _, out _);
+            sim.TryStartSalvage(w.Id);
             yield return null;
         }
 
-        IEnumerator EnterDivingOcean()
+        IEnumerator EnterCargoPacking()
         {
-            App.HideLoadingForAudit();
-            SeedShowcaseProgress();
-            App.StartDiveSession();
+            var sim = App.VoyageView.ActiveSim;
+            if (sim == null)
+            {
+                App.StartVoyage();
+                sim = App.VoyageView.ActiveSim;
+            }
+            sim.CancelSalvage();
+            sim.Hold.ClearAll();
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("brass_sextant"), 2300, false));
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("mutant_angler"), 4600, false));
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("locked_chest"), 1600, false));
+            // 触发打捞出一件 2x3 传世黄金王冠待塞入舱
+            var w = sim.Wrecks[0];
+            w.Tier = LootRarity.Mythic;
+            w.Salvaged = false;
+            for (int i = 0; i < 90 && sim.NearbyWreckId != w.Id; i++)
+                sim.Step(0.05f, w.X - sim.BoatX, w.Y - sim.BoatY, out _, out _);
+            sim.TryStartSalvage(w.Id);
+            if (sim.Dial != null)
+            {
+                sim.Dial.Progress = 0.9f;
+                sim.Dial.NeedleDeg = sim.Dial.CritZoneDeg;
+                sim.TapSalvageDial(out _);
+            }
             yield return null;
         }
 
-        IEnumerator EnterSushiPrep()
+        IEnumerator EnterAppraisal()
         {
-            App.HideLoadingForAudit();
-            SeedShowcaseProgress();
-            App.StartSushiNight();
-            yield return null;
-        }
-
-        IEnumerator EnterSushiRush()
-        {
-            App.HideLoadingForAudit();
-            SeedShowcaseProgress();
-            App.StartSushiNight();
-            App.SushiView.ForceStartRushForQa();
-            yield return null;
-        }
-
-        IEnumerator EnterSushiReport()
-        {
-            App.HideLoadingForAudit();
-            SeedShowcaseProgress();
-            App.StartSushiNight();
-            App.SushiView.ForceFinishReportForQa();
+            var sim = App.VoyageView.ActiveSim;
+            if (sim == null)
+            {
+                App.StartVoyage();
+                sim = App.VoyageView.ActiveSim;
+            }
+            sim.Hold.ClearAll();
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, true));
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("locked_chest"), 1600, false));
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("brass_sextant"), 2300, false));
+            App.OnVoyageExtracted(sim);
             yield return null;
         }
     }

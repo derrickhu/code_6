@@ -1,92 +1,26 @@
 {
-  "generatedAt": "2026-12-14T23:56:41",
+  "generatedAt": "2026-12-15T21:40:39",
   "project": "code_6",
   "engine": "unity",
   "gateStatus": "GREEN",
   "p0Failures": 0,
-  "p1Warnings": 1,
-  "passedChecks": 32,
-  "totalChecks": 33,
+  "p1Warnings": 4,
+  "passedChecks": 28,
+  "totalChecks": 32,
   "wechat": {
     "ready": true,
     "wxDir": "/Users/huyi/dk_proj/code_6/wechat-minigame/minigame",
-    "checkOutput": "=== 微信小游戏自动上传预检 (bluediver) ===\n  AppID        : wxd46805667e880a5e (miniGame)\n  导出目录     : /Users/huyi/dk_proj/code_6/wechat-minigame/minigame\n  目标版本     : 1.5.1 | 备注: fe69dba feat(aaa): v1.3.4 AAA Dave-the-Diver vis (2026-12-14 23:56)\n  代码包体     : 主包 1.18 MB (64 文件) | 分包 wasmcode 3.27 MB | 合计 4.45 MB | 已忽略 5.71 MB\n  首包 CDN     : ✅ HTTP 200 → e823da4a9c51e4ba.webgl.data.unityweb.bin.txt\n  DevTools HTTP: ✅ 端口 14982 已登录\n\n✅ 本地自动上传通道已就绪，可直接运行 node tools/upload_wx.mjs 上传版本！",
+    "checkOutput": "=== 微信小游戏自动上传预检 (bluediver) ===\n  AppID        : wxd46805667e880a5e (miniGame)\n  导出目录     : /Users/huyi/dk_proj/code_6/wechat-minigame/minigame\n  目标版本     : 3.0.1 | 备注: 1b6c94d feat(core): v2.0.0 flow & craft overhaul (2026-12-15 21:40)\n  代码包体     : 主包 1.54 MB (64 文件) | 分包 wasmcode 3.24 MB | 合计 4.78 MB | 已忽略 5.69 MB\n  首包 CDN     : ✅ HTTP 200 → 2fcc12a906442151.webgl.data.unityweb.bin.txt\n  DevTools HTTP: ✅ 端口 14065 已登录\n\n✅ 本地自动上传通道已就绪，可直接运行 node tools/upload_wx.mjs 上传版本！",
     "appid": "wxd46805667e880a5e",
-    "nextVersion": "1.5.1",
-    "pkgSummary": "主包 1.18 MB (64 文件) | 分包 wasmcode 3.27 MB | 合计 4.45 MB | 已忽略 5.71 MB",
-    "cdnSummary": "✅ HTTP 200 → e823da4a9c51e4ba.webgl.data.unityweb.bin.txt",
-    "portSummary": "✅ 端口 14982 已登录"
+    "nextVersion": "3.0.1",
+    "pkgSummary": "主包 1.54 MB (64 文件) | 分包 wasmcode 3.24 MB | 合计 4.78 MB | 已忽略 5.69 MB",
+    "cdnSummary": "✅ HTTP 200 → 2fcc12a906442151.webgl.data.unityweb.bin.txt",
+    "portSummary": "✅ 端口 14065 已登录"
   },
   "uiSummary": {
-    "totalScreens": 22,
+    "totalScreens": 16,
     "motionChecked": 6,
-    "maxAvgFrameMs": 16.8,
-    "uxReview": {
-      "project": "蓝洞食堂 (code_6)",
-      "reviewedAt": "2026-12-10",
-      "scope": "10 屏双分辨率全量实机（std_9x16 720x1280 + tall_195_wx 585x1266 含微信胶囊，覆盖启动封面、主城、四大弹窗、白天深海潜猎、夜晚排菜、高能跑堂冲刺与打烊报表）",
-      "dimensions": [
-        {
-          "name": "1. 视觉焦距与层级",
-          "before": 3.0,
-          "after": 4.7,
-          "comment": "弹窗开启时底层主城/吧台 HUD 自动隐退彻底杜绝穿层按钮干扰；无框 3D 翼钮与珊瑚峡谷冷暖分层让阿海、鱼群与食客视觉焦点一目了然。"
-        },
-        {
-          "name": "2. 美学构图与对比可读",
-          "before": 3.2,
-          "after": 4.6,
-          "comment": "吉卜力水粉海湾+暖木和纸居酒屋双主题高度统一；正片字号全部 >=26px、珊瑚礁石等比零拉伸、灯笼暖光与海湾微风流云拉升前背景反差。"
-        },
-        {
-          "name": "3. 核心玩法反馈与可读性",
-          "before": 2.6,
-          "after": 4.7,
-          "comment": "1:1 补全按住 360° 自由瞄准（0.78x 缓时）、近战潜水刀、麻醉/钢网/雷电副武箱、实体礁石/洋流/逃生舱与物理跑堂耐力条，配合 8 枚手绘 VFX、顿帧震屏、贝塞尔飞金币与 5/5 动词族 15 条零迟滞 SFX 反馈扎实上头。"
-        },
-        {
-          "name": "4. 信息架构与认知负荷",
-          "before": 3.0,
-          "after": 4.6,
-          "comment": "全 8 种鱼对应 8 道独立手绘料理，夜晚排菜支持 -/+ 份数微调与升星；Day-1 三步 FTUE 引导丝带清晰指路且首日后自动隐退；个人中心纯净四区零 Debug/GM 外露。"
-        },
-        {
-          "name": "5. 操作可达与多屏适配",
-          "before": 3.1,
-          "after": 4.7,
-          "comment": "修复吧台座位热区穿透根因（整座热区 100% 灵敏可点）；9:16 与 19.5:9 全面屏微信胶囊安全区全量零侵入、零文本截断、单手拇指热区顺手。"
-        },
-        {
-          "name": "6. 玩家情绪价值与亮点打磨",
-          "before": 2.9,
-          "after": 4.6,
-          "comment": "多帧踢水/跑堂/切鱼动画+缺芥末赤木发飙表现+Cooksta 爱心喷泉+统一 CADPA 12+ 书法启动封面+11/11 工作室底座云存档与真机多槽激励视频闭环，整体达到商业精品体验。"
-        }
-      ],
-      "constructiveProposals": [
-        {
-          "priority": "P0 体验硬伤",
-          "scope": "SushiBarView 吧台座位热区与全工程弹窗层级",
-          "painPoint": "吧台座位透明间隙点击穿透至背景；弹窗打开后底层 HUD 按钮仍处于激活态产生视觉与射线冲突。",
-          "proposal": "为每个吧台座位添加整座透明热区底板并关闭头像子图拦截；主城与寿司屋弹窗开启时统一切隐底层 HUD 容器。",
-          "status": "已落地并实机验真"
-        },
-        {
-          "priority": "P0 体验硬伤",
-          "scope": "核心玩法对标度与底座合规",
-          "painPoint": "初版缺少自由瞄准、潜水刀、副武器箱、逃生舱、排菜份数与真实跑堂耐力，且基础底座仅 3/11。",
-          "proposal": "1:1 完整重构 DiveSim/SushiSim 仿真、8 道专属料理、多帧角色动画、8 枚手绘 VFX、5/5 动词族 SFX 并接入 11/11 统一发行底座。",
-          "status": "已落地并实机验真"
-        },
-        {
-          "priority": "P1 显著提质",
-          "scope": "BoatHubView 活体氛围 & DivingView 珊瑚礁石等比",
-          "painPoint": "主城中景海湾静态感偏强（0.35s 像素变化 0%）；竖向珊瑚岩柱未开启等比导致 1.37x 拉伸。",
-          "proposal": "主城海湾加入流云与水面金光闪烁+多帧浮动阿海；珊瑚礁石全部启用 preserveAspect=true 按原图比例渲染。",
-          "status": "已落地并实机验真"
-        }
-      ]
-    }
+    "maxAvgFrameMs": 17.0
   },
   "uploadResult": null,
   "items": [
@@ -105,7 +39,7 @@
       "title": "Unity 包名四处对齐与版本号",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "bundleId=com.xingyungua.bluediver (company=XingYunGua, product=\"\\u84DD\\u6D1E\\u98DF\\u5802\", bundleVersion=1.5.1)",
+      "evidence": "bundleId=com.xingyungua.bluediver (company=XingYunGua, product=BlueDiver, bundleVersion=3.0.0)",
       "fix_hint": ""
     },
     {
@@ -150,7 +84,7 @@
       "title": "循环背景音乐（BGM）覆盖",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "已配置 2 首循环 BGM：bgm_ocean_day.mp3(30.8s), bgm_sushi_night.mp3(30.8s)",
+      "evidence": "已配置 1 首循环 BGM：bgm_ocean_day.mp3(30.8s)（仅 1 首主 BGM，后续可增配独立 Boss/局外曲）",
       "fix_hint": ""
     },
     {
@@ -159,7 +93,7 @@
       "title": "核心游戏动词音效覆盖（5大动词族）",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "5/5 核心动词族全部覆盖（共 15 条实采样 SFX）",
+      "evidence": "5/5 核心动词族全部覆盖（共 16 条实采样 SFX）",
       "fix_hint": ""
     },
     {
@@ -177,7 +111,7 @@
       "title": "短音效首部零死静音（防手感迟滞）",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "全部 15 条短 SFX 前导静音达标（实测最大 2.1ms <= 35ms）",
+      "evidence": "全部 16 条短 SFX 前导静音达标（实测最大 12.9ms <= 35ms）",
       "fix_hint": ""
     },
     {
@@ -186,7 +120,7 @@
       "title": "小游戏音频编码与包体规范",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "音频编码规范，总计 17 轨 / 814.0 KB（无未压缩大 WAV）",
+      "evidence": "音频编码规范，总计 17 轨 / 551.0 KB（无未压缩大 WAV）",
       "fix_hint": ""
     },
     {
@@ -231,7 +165,7 @@
       "title": "中文字库资产就绪（防微信真机缺字）",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "随包字体 4 套：Heavy.ttf(384KB), Bold.ttf(383KB), Brush.ttf(828KB), Number.ttf(10KB)",
+      "evidence": "随包字体 4 套：Heavy.ttf(353KB), Bold.ttf(353KB), Brush.ttf(742KB), Number.ttf(10KB)",
       "fix_hint": ""
     },
     {
@@ -239,8 +173,8 @@
       "code": "V4_ART_ANIM_ASSETS",
       "title": "角色/怪物/场景美术与动作帧资产完整度",
       "severity": "P1",
-      "status": "PASS",
-      "evidence": "美术贴图共 131 张，其中角色/怪物/动作序列相关贴图 14 张",
+      "status": "WARN",
+      "evidence": "美术贴图 106 张（角色/动作相关仅 0 张），请确认主角与怪物均有真实移动/攻击动画",
       "fix_hint": ""
     },
     {
@@ -258,7 +192,7 @@
       "title": "微信随包启动封面与 5:4 分享图",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "启动封面=loading_cover.jpg(177KB)，分享图=share_card.jpg(93KB)",
+      "evidence": "启动封面=loading_cover.jpg(490KB)，分享图=share_card.jpg(154KB)",
       "fix_hint": ""
     },
     {
@@ -267,7 +201,7 @@
       "title": "L1+L2 实机 0 P0 与 0 Console 报错",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "P0=0, consoleErr=0（账本龄 95.8h，harness=2.3.0）",
+      "evidence": "P0=0, consoleErr=0（账本龄 0.1h，harness=2.3.0）",
       "fix_hint": ""
     },
     {
@@ -275,18 +209,9 @@
       "code": "U3_UI_AESTHETIC",
       "title": "L2 审美/对比度/微碰撞（0 P1 & 审美分>=90）",
       "severity": "P1",
-      "status": "PASS",
-      "evidence": "P1=0, P2=0（avgAesthetic=100.0 / min=100.0）",
-      "fix_hint": ""
-    },
-    {
-      "pillar": "D4 4层UI审美与双分辨率实机",
-      "code": "U1_FRESHNESS",
-      "title": "实机体检账本时效性（<=72h）",
-      "severity": "P1",
       "status": "WARN",
-      "evidence": "issue_ledger.json 距今已 95.8 小时，建议发版前重跑确认未引入回归",
-      "fix_hint": ""
+      "evidence": "P1=4, P2=2, avgAesthetic=97.8, minAesthetic=92.0",
+      "fix_hint": "清零全部 P1 审美与适配警告，拉升综合审美遥测均分至 >=90"
     },
     {
       "pillar": "D5 核心玩法、FTUE 与手感",
@@ -302,18 +227,18 @@
       "code": "U5_UX_CRITIC",
       "title": "L4 玩家视角 6 维体验评审（/30）",
       "severity": "P1",
-      "status": "PASS",
-      "evidence": "6 维总分 17.8 -> 27.9/30（+10.1，最低单项 4.6/5，来源 ux_review.json）",
-      "fix_hint": ""
+      "status": "WARN",
+      "evidence": "未提供 ux_review.json（L4 6 维玩家体验评分卡）",
+      "fix_hint": "按 game-tdd-test-agent/references/ux-critic-rubric.md 产出 docs/ux_review.json（总分 >=25/30）"
     },
     {
       "pillar": "D5 核心玩法、FTUE 与手感",
       "code": "G3_JUICE_HOOKS",
       "title": "核心操作与打击手感反馈体系（Juice）",
       "severity": "P1",
-      "status": "PASS",
-      "evidence": "已实现 4/4 类手感机制：按钮按压弹动、震屏/顿帧、受击闪白/飘字、连击升调/反馈",
-      "fix_hint": ""
+      "status": "WARN",
+      "evidence": "仅检出 2/4 类手感机制（按钮按压弹动、震屏/顿帧）",
+      "fix_hint": "参考 gameplay-feel-juice 补齐按钮按压弹动、震屏/顿帧、受击闪白与飘字反馈"
     },
     {
       "pillar": "D6 工程健康、单测与性能",
@@ -339,7 +264,7 @@
       "title": "自动化单元测试全通过",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "8/8 Passed, 0 Failed (code6_editmode_v135.xml)",
+      "evidence": "6/6 Passed, 0 Failed (code6_editmode_final.xml)",
       "fix_hint": ""
     },
     {
@@ -348,7 +273,7 @@
       "title": "实机帧耗时预算（<=20ms）",
       "severity": "P1",
       "status": "PASS",
-      "evidence": "全部 22 屏实机最高均帧耗时 16.8ms <= 20ms",
+      "evidence": "全部 16 屏实机最高均帧耗时 17.0ms <= 20ms",
       "fix_hint": ""
     },
     {
@@ -384,11 +309,25 @@
       "title": "微信导出包体、首包 CDN HTTP 200 与上传通道",
       "severity": "P0",
       "status": "PASS",
-      "evidence": "AppID=wxd46805667e880a5e | 主包 1.18 MB (64 文件) | 分包 wasmcode 3.27 MB | 合计 4.45 MB | 已忽略 5.71 MB | ✅ HTTP 200 → e823da4a9c51e4ba.webgl.data.unityweb.bin.txt | ✅ 端口 14982 已登录",
+      "evidence": "AppID=wxd46805667e880a5e | 主包 1.54 MB (64 文件) | 分包 wasmcode 3.24 MB | 合计 4.78 MB | 已忽略 5.69 MB | ✅ HTTP 200 → 2fcc12a906442151.webgl.data.unityweb.bin.txt | ✅ 端口 14065 已登录",
       "fix_hint": ""
     }
   ],
   "audioMetrics": [
+    {
+      "file": "amb_abyss_deep.mp3",
+      "kind": "sfx",
+      "size_kb": 78.6,
+      "duration_s": 10.0,
+      "sample_rate": 44100,
+      "channels": 1,
+      "bitrate_kbps": 64,
+      "lead_silence_ms": 12.9,
+      "peak_db": -13.6,
+      "rms_db": -19.5,
+      "crest_db": 5.9,
+      "flags": []
+    },
     {
       "file": "bgm_ocean_day.mp3",
       "kind": "bgm",
@@ -397,38 +336,24 @@
       "sample_rate": 44100,
       "channels": 2,
       "bitrate_kbps": 96,
-      "lead_silence_ms": 6.0,
-      "peak_db": -2.6,
-      "rms_db": -19.0,
-      "crest_db": 16.4,
-      "flags": []
-    },
-    {
-      "file": "bgm_sushi_night.mp3",
-      "kind": "bgm",
-      "size_kb": 361.3,
-      "duration_s": 30.77,
-      "sample_rate": 44100,
-      "channels": 2,
-      "bitrate_kbps": 96,
-      "lead_silence_ms": 5.9,
-      "peak_db": -2.3,
-      "rms_db": -18.0,
-      "crest_db": 15.8,
+      "lead_silence_ms": 17.9,
+      "peak_db": -3.4,
+      "rms_db": -18.9,
+      "crest_db": 15.5,
       "flags": []
     },
     {
       "file": "sfx_chest_open.mp3",
       "kind": "sfx",
-      "size_kb": 8.9,
+      "size_kb": 8.6,
       "duration_s": 0.68,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 107,
+      "bitrate_kbps": 104,
       "lead_silence_ms": 1.5,
-      "peak_db": -2.2,
-      "rms_db": -15.1,
-      "crest_db": 12.8,
+      "peak_db": -2.3,
+      "rms_db": -14.6,
+      "crest_db": 12.4,
       "flags": []
     },
     {
@@ -438,53 +363,53 @@
       "duration_s": 0.14,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 145,
+      "bitrate_kbps": 148,
       "lead_silence_ms": 1.5,
-      "peak_db": -2.2,
-      "rms_db": -16.1,
-      "crest_db": 13.9,
+      "peak_db": -2.7,
+      "rms_db": -17.0,
+      "crest_db": 14.3,
       "flags": []
     },
     {
       "file": "sfx_coin.mp3",
       "kind": "sfx",
-      "size_kb": 4.9,
-      "duration_s": 0.34,
+      "size_kb": 4.6,
+      "duration_s": 0.32,
       "sample_rate": 44100,
       "channels": 1,
       "bitrate_kbps": 118,
-      "lead_silence_ms": 1.5,
-      "peak_db": -2.4,
-      "rms_db": -15.3,
-      "crest_db": 12.9,
+      "lead_silence_ms": 0.0,
+      "peak_db": -3.8,
+      "rms_db": -16.9,
+      "crest_db": 13.1,
       "flags": []
     },
     {
       "file": "sfx_crit_burst.mp3",
       "kind": "sfx",
-      "size_kb": 4.9,
-      "duration_s": 0.36,
+      "size_kb": 6.5,
+      "duration_s": 0.48,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 112,
+      "bitrate_kbps": 110,
       "lead_silence_ms": 0.0,
-      "peak_db": -0.2,
-      "rms_db": -12.0,
+      "peak_db": -6.4,
+      "rms_db": -18.2,
       "crest_db": 11.8,
       "flags": []
     },
     {
       "file": "sfx_dive_splash.mp3",
       "kind": "sfx",
-      "size_kb": 8.3,
-      "duration_s": 0.65,
+      "size_kb": 6.5,
+      "duration_s": 0.5,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 104,
+      "bitrate_kbps": 107,
       "lead_silence_ms": 0.0,
-      "peak_db": -2.7,
-      "rms_db": -16.5,
-      "crest_db": 13.8,
+      "peak_db": -1.9,
+      "rms_db": -16.0,
+      "crest_db": 14.1,
       "flags": []
     },
     {
@@ -496,65 +421,79 @@
       "channels": 1,
       "bitrate_kbps": 103,
       "lead_silence_ms": 1.6,
-      "peak_db": -2.4,
+      "peak_db": -2.2,
       "rms_db": -17.0,
-      "crest_db": 14.6,
+      "crest_db": 14.8,
       "flags": []
     },
     {
       "file": "sfx_fish_catch.mp3",
       "kind": "sfx",
-      "size_kb": 6.8,
-      "duration_s": 0.52,
+      "size_kb": 5.9,
+      "duration_s": 0.42,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 106,
-      "lead_silence_ms": 1.5,
-      "peak_db": -2.1,
-      "rms_db": -14.0,
-      "crest_db": 11.9,
+      "bitrate_kbps": 114,
+      "lead_silence_ms": 0.2,
+      "peak_db": -1.9,
+      "rms_db": -15.3,
+      "crest_db": 13.4,
       "flags": []
     },
     {
       "file": "sfx_fish_hit.mp3",
       "kind": "sfx",
-      "size_kb": 3.7,
-      "duration_s": 0.24,
+      "size_kb": 1.9,
+      "duration_s": 0.09,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 126,
-      "lead_silence_ms": 0.0,
-      "peak_db": -2.6,
-      "rms_db": -16.8,
-      "crest_db": 14.2,
+      "bitrate_kbps": 170,
+      "lead_silence_ms": 0.2,
+      "peak_db": -2.5,
+      "rms_db": -16.1,
+      "crest_db": 13.6,
       "flags": []
     },
     {
-      "file": "sfx_harpoon_fire.mp3",
+      "file": "sfx_foghorn_extract.mp3",
+      "kind": "sfx",
+      "size_kb": 19.6,
+      "duration_s": 1.6,
+      "sample_rate": 44100,
+      "channels": 1,
+      "bitrate_kbps": 100,
+      "lead_silence_ms": 0.0,
+      "peak_db": -0.4,
+      "rms_db": -9.9,
+      "crest_db": 9.5,
+      "flags": []
+    },
+    {
+      "file": "sfx_grid_rotate.mp3",
       "kind": "sfx",
       "size_kb": 4.3,
       "duration_s": 0.3,
       "sample_rate": 44100,
       "channels": 1,
       "bitrate_kbps": 118,
-      "lead_silence_ms": 0.2,
-      "peak_db": -2.2,
-      "rms_db": -15.0,
-      "crest_db": 12.7,
+      "lead_silence_ms": 0.5,
+      "peak_db": -6.1,
+      "rms_db": -23.9,
+      "crest_db": 17.9,
       "flags": []
     },
     {
-      "file": "sfx_knife_slash.mp3",
+      "file": "sfx_grid_snap.mp3",
       "kind": "sfx",
-      "size_kb": 3.7,
-      "duration_s": 0.24,
+      "size_kb": 2.5,
+      "duration_s": 0.14,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 126,
-      "lead_silence_ms": 0.0,
-      "peak_db": -1.5,
-      "rms_db": -16.8,
-      "crest_db": 15.3,
+      "bitrate_kbps": 148,
+      "lead_silence_ms": 0.1,
+      "peak_db": -6.3,
+      "rms_db": -22.5,
+      "crest_db": 16.3,
       "flags": []
     },
     {
@@ -565,66 +504,52 @@
       "sample_rate": 44100,
       "channels": 1,
       "bitrate_kbps": 103,
-      "lead_silence_ms": 2.1,
-      "peak_db": -2.1,
-      "rms_db": -13.4,
-      "crest_db": 11.3,
+      "lead_silence_ms": 2.4,
+      "peak_db": -2.5,
+      "rms_db": -17.1,
+      "crest_db": 14.6,
       "flags": []
     },
     {
-      "file": "sfx_sushi_chop.mp3",
+      "file": "sfx_sonar_ping.mp3",
       "kind": "sfx",
-      "size_kb": 4.0,
-      "duration_s": 0.28,
+      "size_kb": 8.9,
+      "duration_s": 0.7,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 117,
+      "bitrate_kbps": 103,
       "lead_silence_ms": 0.1,
-      "peak_db": -3.5,
-      "rms_db": -19.0,
-      "crest_db": 15.4,
-      "flags": []
-    },
-    {
-      "file": "sfx_tea_pour.mp3",
-      "kind": "sfx",
-      "size_kb": 6.2,
-      "duration_s": 0.45,
-      "sample_rate": 44100,
-      "channels": 1,
-      "bitrate_kbps": 112,
-      "lead_silence_ms": 1.5,
-      "peak_db": -2.3,
-      "rms_db": -14.7,
-      "crest_db": 12.4,
+      "peak_db": -0.4,
+      "rms_db": -7.3,
+      "crest_db": 6.9,
       "flags": []
     },
     {
       "file": "sfx_upgrade_levelup.mp3",
       "kind": "sfx",
-      "size_kb": 6.5,
-      "duration_s": 0.48,
+      "size_kb": 9.2,
+      "duration_s": 0.72,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 110,
-      "lead_silence_ms": 2.0,
-      "peak_db": -0.4,
-      "rms_db": -8.9,
-      "crest_db": 8.4,
+      "bitrate_kbps": 104,
+      "lead_silence_ms": 0.2,
+      "peak_db": -2.2,
+      "rms_db": -11.7,
+      "crest_db": 9.5,
       "flags": []
     },
     {
-      "file": "sfx_wasabi_grind.mp3",
+      "file": "sfx_winch_crit.mp3",
       "kind": "sfx",
-      "size_kb": 4.9,
-      "duration_s": 0.34,
+      "size_kb": 8.3,
+      "duration_s": 0.64,
       "sample_rate": 44100,
       "channels": 1,
-      "bitrate_kbps": 118,
-      "lead_silence_ms": 0.4,
-      "peak_db": -8.9,
-      "rms_db": -22.9,
-      "crest_db": 14.1,
+      "bitrate_kbps": 106,
+      "lead_silence_ms": 0.1,
+      "peak_db": -0.6,
+      "rms_db": -12.6,
+      "crest_db": 12.0,
       "flags": []
     }
   ]
