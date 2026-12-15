@@ -38,6 +38,10 @@ namespace BlueDiver.Game
         readonly List<RectTransform> _waterGlints = new List<RectTransform>();
         readonly List<Vector2> _waterGlintOrigins = new List<Vector2>();
         readonly List<Image> _lanternGlows = new List<Image>();
+        readonly List<RectTransform> _skyClouds = new List<RectTransform>();
+        readonly List<RectTransform> _gullRoots = new List<RectTransform>();
+        readonly List<RectTransform> _gullLeftWings = new List<RectTransform>();
+        readonly List<RectTransform> _gullRightWings = new List<RectTransform>();
 
         Text _avatarDayTxt;
         Text _goldTxt;
@@ -114,6 +118,53 @@ namespace BlueDiver.Game
             _tintOverlay = UiKit.CreatePanel("TimeTint", root, new Color(0f, 0f, 0f, 0f), false);
             UiKit.Stretch(_tintOverlay.rectTransform);
             _tintOverlay.raycastTarget = false;
+
+            // 1b. 轻柔漂浮的高空淡云缕 + 2 只远景滑翔海鸥（零 HUD 遮挡，纯吉卜力海湾生命力）
+            float[] cloudYs = { 0.72f, 0.79f, 0.85f };
+            float[] cloudWs = { 240f, 300f, 210f };
+            float[] cloudXs = { -260f, 180f, -40f };
+            for (int i = 0; i < cloudYs.Length; i++)
+            {
+                var cl = UiKit.CreateImage("SkyCloud_" + i, root, UiKit.SoftAuraSprite, new Color(1f, 0.99f, 0.95f, 0.18f));
+                cl.raycastTarget = false;
+                var crt = cl.rectTransform;
+                crt.anchorMin = new Vector2(0.5f, cloudYs[i]);
+                crt.anchorMax = new Vector2(0.5f, cloudYs[i]);
+                crt.sizeDelta = new Vector2(cloudWs[i], cloudWs[i] * 0.22f);
+                crt.anchoredPosition = new Vector2(cloudXs[i], 0f);
+                _skyClouds.Add(crt);
+            }
+
+            float[] gullYs = { 0.555f, 0.618f };
+            float[] gullXs = { -190f, 260f };
+            for (int i = 0; i < gullYs.Length; i++)
+            {
+                var gr = UiKit.CreateRect("BayGull_" + i, root);
+                gr.anchorMin = new Vector2(0.5f, gullYs[i]);
+                gr.anchorMax = new Vector2(0.5f, gullYs[i]);
+                gr.sizeDelta = new Vector2(36f, 14f);
+                gr.anchoredPosition = new Vector2(gullXs[i], 0f);
+                float wingW = i == 0 ? 15f : 12f;
+                var lw = UiKit.CreateImage("LW", gr, UiKit.RoundedSprite, new Color(0.99f, 0.99f, 1f, 0.82f));
+                lw.raycastTarget = false;
+                lw.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                lw.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                lw.rectTransform.pivot = new Vector2(1f, 0.5f);
+                lw.rectTransform.sizeDelta = new Vector2(wingW, 3.4f);
+                lw.rectTransform.anchoredPosition = Vector2.zero;
+
+                var rw = UiKit.CreateImage("RW", gr, UiKit.RoundedSprite, new Color(0.99f, 0.99f, 1f, 0.82f));
+                rw.raycastTarget = false;
+                rw.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                rw.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                rw.rectTransform.pivot = new Vector2(0f, 0.5f);
+                rw.rectTransform.sizeDelta = new Vector2(wingW, 3.4f);
+                rw.rectTransform.anchoredPosition = Vector2.zero;
+
+                _gullRoots.Add(gr);
+                _gullLeftWings.Add(lw.rectTransform);
+                _gullRightWings.Add(rw.rectTransform);
+            }
 
             // 2. 精准落位在水面通道 (y=0.22..0.42) 的精致日光水平波光（贴合原画笔触，零污染天空）
             var glintAnchors = new[]
@@ -260,6 +311,7 @@ namespace BlueDiver.Game
             _ctaRt = ctaBtn.GetComponent<RectTransform>();
             _ctaRt.SetAnchors(0.13f, 0.054f, 0.87f, 0.156f);
             _ctaBgImg = ctaBtn.GetComponent<Image>();
+            UiKit.AttachSheenSweep(_ctaRt);
 
             _ctaIconImg = UiKit.CreateImage("CtaIcon", ctaBtn.transform, UiKit.LoadArtSprite("UI/Icons/icon_harpoon_gold"));
             _ctaIconImg.raycastTarget = false;
@@ -293,6 +345,7 @@ namespace BlueDiver.Game
 
             var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
             card.rectTransform.SetAnchors(0.06f, 0.21f, 0.94f, 0.79f);
+            UiKit.AttachModalPop(card.gameObject);
             UiKit.CreateRibbonHeader(card.transform, "本 趟 渔 获 装 箱 结 算", "UI/ui_banner_warm");
 
             var showcase = UiKit.CreateSkinPanel("FishWell", card.transform, "UI/ui_card_gold", Color.white, true);
@@ -399,6 +452,7 @@ namespace BlueDiver.Game
 
             var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
             card.rectTransform.SetAnchors(0.055f, 0.100f, 0.945f, 0.870f);
+            UiKit.AttachModalPop(card.gameObject);
 
             _modalTitle = UiKit.CreateRibbonHeader(card.transform, "蓝洞手机", "UI/ui_banner_ocean");
             _modalBannerImg = _modalTitle.transform.parent.GetComponent<Image>();
@@ -461,6 +515,26 @@ namespace BlueDiver.Game
         void Update()
         {
             float t = Time.time;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+
+            // 高空日光云缕与远景海鸥缓慢巡游，赋予港湾吉卜力活景生命力
+            for (int i = 0; i < _skyClouds.Count; i++)
+            {
+                Vector2 cp = _skyClouds[i].anchoredPosition + new Vector2((11f + i * 3.5f) * dt, 0f);
+                if (cp.x > 680f) cp.x = -680f;
+                _skyClouds[i].anchoredPosition = cp;
+            }
+            for (int i = 0; i < _gullRoots.Count; i++)
+            {
+                float spd = i == 0 ? 30f : -24f;
+                Vector2 gp = _gullRoots[i].anchoredPosition + new Vector2(spd * dt, Mathf.Sin(t * 2.1f + i * 2.3f) * 8f * dt);
+                if (gp.x > 640f) gp.x = -640f;
+                if (gp.x < -640f) gp.x = 640f;
+                _gullRoots[i].anchoredPosition = gp;
+                float flap = 8f + Mathf.Sin(t * 5.6f + i * 2.2f) * 20f;
+                _gullLeftWings[i].localRotation = Quaternion.Euler(0f, 0f, -flap);
+                _gullRightWings[i].localRotation = Quaternion.Euler(0f, 0f, flap);
+            }
 
             // 水面日光波光轻颤（严格在水面通道内，保持吉卜力通透观感与自然生命力）
             for (int i = 0; i < _waterGlints.Count; i++)

@@ -263,6 +263,7 @@ namespace BlueDiver.Game
 
             var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
             card.rectTransform.SetAnchors(0.07f, 0.34f, 0.93f, 0.66f);
+            UiKit.AttachModalPop(card.gameObject);
 
             UiKit.CreateRibbonHeader(card.transform, "海 上 补 给 通 道", "UI/ui_banner_warm");
 
@@ -308,6 +309,8 @@ namespace BlueDiver.Game
 
         public void ClearTransientFx()
         {
+            AudioManager.Instance?.SetBgmTempoPitch(1.0f);
+            AudioManager.Instance?.UpdateTeaPourLoop(false, 0f);
             VfxOverlay.Instance?.ClearAll();
             if (PortraitViewport.FloatLayer != null)
             {

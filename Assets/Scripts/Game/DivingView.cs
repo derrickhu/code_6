@@ -50,6 +50,8 @@ namespace BlueDiver.Game
         Image _secShotImg;
         float _harpoonRecoilTimer;
         float _dashTipCooldown;
+        float _swimBubbleTimer;
+        Image _dodgeVignette;
 
         readonly List<RectTransform> _bubbles = new List<RectTransform>();
         readonly List<Vector2> _bubbleSpeeds = new List<Vector2>();
@@ -142,6 +144,7 @@ namespace BlueDiver.Game
             public GameObject AlertObj;
             public GameObject SleepObj;
             public RectTransform DangerLane;
+            public float VisualFlipX;
         }
 
         public static DivingView Create(Transform parent, BlueDiverApp app)
@@ -309,6 +312,13 @@ namespace BlueDiver.Game
             _joyKnob = jk.rectTransform;
             _joyKnob.sizeDelta = new Vector2(74f, 74f);
             _joyBase.gameObject.SetActive(false);
+
+            // 极限闪避子弹时间全屏青金边缘光晕（平时关闭零像素开销）
+            _dodgeVignette = UiKit.CreateImage("DodgeVignette", root, UiKit.RingSprite, new Color(0.45f, 0.96f, 1f, 0f));
+            _dodgeVignette.preserveAspect = false;
+            _dodgeVignette.raycastTarget = false;
+            _dodgeVignette.rectTransform.SetAnchors(-0.18f, -0.18f, 1.18f, 1.18f);
+            _dodgeVignette.gameObject.SetActive(false);
 
             // 独立 HUD 层：神兵三选一或濒死救援弹窗出现时自动隐退，保证界面零杂乱
             var hudRt = UiKit.CreateRect("DiveHudLayer", root);
@@ -597,6 +607,7 @@ namespace BlueDiver.Game
 
             var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
             card.rectTransform.SetAnchors(0.06f, 0.25f, 0.94f, 0.75f);
+            UiKit.AttachModalPop(card.gameObject);
             UiKit.CreateRibbonHeader(card.transform, "紧 急 上 浮 确 认", "UI/ui_banner_warm");
 
             _retreatBodyTxt = UiKit.CreateText("Body", card.transform, "", 28, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
@@ -722,6 +733,7 @@ namespace BlueDiver.Game
 
             var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
             card.rectTransform.SetAnchors(0.055f, 0.15f, 0.945f, 0.84f);
+            UiKit.AttachModalPop(card.gameObject);
 
             UiKit.CreateRibbonHeader(card.transform, "沉 船 神 兵（3 选 1）", "UI/ui_banner_warm");
 
@@ -752,6 +764,7 @@ namespace BlueDiver.Game
 
             var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
             card.rectTransform.SetAnchors(0.055f, 0.22f, 0.945f, 0.79f);
+            UiKit.AttachModalPop(card.gameObject);
 
             UiKit.CreateRibbonHeader(card.transform, "氧 气 告 急 ！", "UI/ui_banner_crimson");
 
@@ -948,6 +961,7 @@ namespace BlueDiver.Game
                     AlertObj = alert.gameObject,
                     SleepObj = sleep.gameObject,
                     DangerLane = dangerLane,
+                    VisualFlipX = f.FacingRight ? 1f : -1f,
                 };
             }
 
@@ -1024,8 +1038,9 @@ namespace BlueDiver.Game
                     case "hit":
                         AudioManager.Instance?.Play("sfx_fish_hit", 0.85f);
                         TriggerShake(0.08f, 6f);
-                        VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_splash", uiPos, 118f, new Color(0.85f, 0.98f, 1f, 0.85f), 0.26f, 0.4f, 1.1f);
-                        UiKit.SpawnFloatingToast(ev.Label, uiPos + new Vector2(0, 40f), new Color(1f, 0.92f, 0.44f), 28);
+                        VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_splash", uiPos, 132f, new Color(0.92f, 0.99f, 1f, 0.92f), 0.26f, 0.42f, 1.18f);
+                        VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_starburst", uiPos, 92f, new Color(1f, 0.96f, 0.72f, 0.95f), 0.20f, 0.35f, 1.05f, 0f, 120f);
+                        UiKit.SpawnFloatingToast(ev.Label, SafeToastAboveDiver(uiPos, 54f), new Color(1f, 0.92f, 0.44f), 28);
                         break;
                     case "knife_slash":
                         VfxOverlay.Instance?.SpawnKnifeSlash(uiPos, _sim.DiverFacingRight);
@@ -1037,8 +1052,14 @@ namespace BlueDiver.Game
                         PlatformService.VibrateMedium();
                         TriggerShake(0.14f, isThreeStar ? 12f : 9f);
                         VfxOverlay.Instance?.SpawnCatchSplash(uiPos, isThreeStar);
-                        UiKit.SpawnFloatingToast(ev.Label, uiPos + new Vector2(0, 128f), isThreeStar ? new Color(1f, 0.94f, 0.44f) : new Color(0.56f, 1f, 0.76f), 34);
+                        UiKit.SpawnFloatingToast(ev.Label, SafeToastAboveDiver(uiPos, 135f), isThreeStar ? new Color(1f, 0.94f, 0.44f) : new Color(0.56f, 1f, 0.76f), 34);
                         ShowCatchDiscoveryCard();
+                        if (_sim.Bag.Count > 0)
+                        {
+                            var latestDef = GameDefs.FindFish(_sim.Bag[_sim.Bag.Count - 1].FishId);
+                            if (latestDef != null)
+                                VfxOverlay.Instance?.SpawnFlyingSprite("Sprites/" + latestDef.SpriteName, uiPos, new Vector2(-300f, -810f), 88f, 0.54f);
+                        }
                         break;
                     case "net_burst":
                         AudioManager.Instance?.Play("sfx_crit_burst", 0.92f, 1.08f);
@@ -1222,6 +1243,29 @@ namespace BlueDiver.Game
             _diverImg.color = (_sim.InvulnTimer > 0f && ((int)(Time.time * 14f) % 2 == 0))
                 ? new Color(1f, 0.62f, 0.62f, 0.72f) : Color.white;
 
+            // 脚蹼踢水气泡尾流 + 极限闪避子弹时间青金边缘晕与 BGM 慢放调速
+            bool slowMo = _sim.DodgeSlowMoTimer > 0f;
+            AudioManager.Instance?.SetBgmTempoPitch(slowMo ? 0.86f : 1.0f);
+            if (_dodgeVignette != null)
+            {
+                _dodgeVignette.gameObject.SetActive(slowMo);
+                if (slowMo)
+                    _dodgeVignette.color = new Color(0.45f, 0.96f, 1f, Mathf.Clamp01(_sim.DodgeSlowMoTimer / 0.65f) * 0.44f);
+            }
+            if (_sim.Outcome == DiveOutcome.Running && _sim.DiverSpeedNorm > 0.16f)
+            {
+                _swimBubbleTimer -= dt;
+                if (_swimBubbleTimer <= 0f)
+                {
+                    _swimBubbleTimer = _sim.DiverSpeedNorm > 0.85f ? 0.08f : 0.16f;
+                    Vector2 finPos = WorldToScreenOffset(_sim.DiverX - (_sim.DiverFacingRight ? 1.12f : -1.12f), _sim.DiverDepth + 0.12f);
+                    Vector2 jitter = new Vector2(UnityEngine.Random.Range(-14f, 14f), UnityEngine.Random.Range(-10f, 10f));
+                    VfxOverlay.Instance?.SpawnSpriteBurst("Vfx/fx_bubble_glow", finPos + jitter,
+                        UnityEngine.Random.Range(18f, 30f), new Color(0.88f, 0.99f, 1f, 0.72f),
+                        0.55f, 0.55f, 1.15f, 0f, 0f, new Vector2(UnityEngine.Random.Range(-18f, 18f), 78f));
+                }
+            }
+
             // 智能锁鱼高亮准星环（牢牢套在即将命中的鱼体上！）
             var locked = _sim.LockedTargetFish;
             bool showLock = locked != null && locked.Alive && _sim.StrugglingFishId < 0;
@@ -1306,12 +1350,18 @@ namespace BlueDiver.Game
                 if (!f.Alive) continue;
 
                 fv.Root.anchoredPosition = new Vector2(f.X * PixelsPerUnit, -f.Depth * PixelsPerUnit);
-                float flip = f.FacingRight ? 1f : -1f;
-                float wiggle = f.SleepTimer > 0f ? 1f : (1f + Mathf.Sin(f.SwimPhase * 2f) * 0.055f);
-                fv.Body.rectTransform.localScale = new Vector3(flip * wiggle, 1f / wiggle, 1f);
+                fv.VisualFlipX = Mathf.MoveTowards(fv.VisualFlipX, f.FacingRight ? 1f : -1f, dt * 11f);
+                float renderFlip = Mathf.Abs(fv.VisualFlipX) < 0.14f ? (f.FacingRight ? 0.14f : -0.14f) : fv.VisualFlipX;
+                bool isJelly = f.Def.Id == "jellyfish";
+                float wiggle = f.SleepTimer > 0f ? 1f : (1f + Mathf.Sin(f.SwimPhase * (isJelly ? 2.4f : 2.0f)) * (isJelly ? 0.085f : 0.055f));
+                float hitSquashX = f.HitFlashTimer > 0f ? 1.18f : 1f;
+                float hitSquashY = f.HitFlashTimer > 0f ? 0.84f : 1f;
+                fv.Body.rectTransform.localScale = new Vector3(renderFlip * wiggle * hitSquashX, (1f / wiggle) * hitSquashY, 1f);
+                float swimTilt = f.SleepTimer > 0f ? 0f : Mathf.Sin(f.SwimPhase * 1.5f) * (isJelly ? 4.5f : 6.0f);
+                fv.Body.rectTransform.localRotation = Quaternion.Euler(0f, 0f, swimTilt);
 
                 if (f.SleepTimer > 0f) fv.Body.color = new Color(0.72f, 0.88f, 1f, 0.92f);
-                else if (f.HitFlashTimer > 0f) fv.Body.color = new Color(1f, 0.55f, 0.50f, 1f);
+                else if (f.HitFlashTimer > 0f) fv.Body.color = new Color(1f, 0.84f, 0.56f, 1f);
                 else if (f.StunTimer > 0f) fv.Body.color = new Color(0.55f, 0.90f, 1f, 1f);
                 else if (f.TelegraphTimer > 0f) fv.Body.color = new Color(1f, 0.36f, 0.30f, 1f);
                 else fv.Body.color = Color.white;
@@ -1499,6 +1549,16 @@ namespace BlueDiver.Game
         }
 
         Vector2 WorldToScreenOffset(float wx, float depth) => new Vector2(wx * PixelsPerUnit, (_camDepth - depth) * PixelsPerUnit);
+
+        Vector2 SafeToastAboveDiver(Vector2 uiPos, float yOffset)
+        {
+            Vector2 p = uiPos + new Vector2(0f, yOffset);
+            Vector2 diverPos = WorldToScreenOffset(_sim.DiverX, _sim.DiverDepth);
+            if (Mathf.Abs(p.x - diverPos.x) < 220f && p.y > diverPos.y - 130f && p.y < diverPos.y + 165f)
+                p.y = diverPos.y + 172f;
+            return p;
+        }
+
         void TriggerShake(float dur, float mag) { _shakeTimer = Mathf.Max(_shakeTimer, dur); _shakeMag = Mathf.Max(_shakeMag, mag); }
 
         void OnOceanPointerDown(BaseEventData data)

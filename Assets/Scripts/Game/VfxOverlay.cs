@@ -122,23 +122,48 @@ namespace BlueDiver.Game
         {
             TriggerHitStop(0.042f);
             float baseRot = facingRight ? 0f : 180f;
-            SpawnSpriteBurst("Vfx/fx_slash_arc", pos, 230f, new Color(0.75f, 0.98f, 1f, 0.96f), 0.24f, 0.55f, 1.28f, baseRot, facingRight ? -45f : 45f);
-            SpawnSpriteBurst("Vfx/fx_splash", pos, 145f, new Color(0.82f, 0.98f, 1f, 0.85f), 0.28f, 0.45f, 1.15f);
+            SpawnSpriteBurst("Vfx/fx_slash_arc", pos, 260f, new Color(0.88f, 1f, 1f, 0.98f), 0.26f, 0.55f, 1.32f, baseRot, facingRight ? -42f : 42f);
+            SpawnSpriteBurst("Vfx/fx_splash", pos, 168f, new Color(0.90f, 1f, 1f, 0.86f), 0.30f, 0.45f, 1.22f);
         }
 
         public void SpawnCatchSplash(Vector2 pos, bool threeStar)
         {
             if (threeStar) TriggerHitStop(0.048f);
-            SpawnSpriteBurst("Vfx/fx_splash", pos, 196f, new Color(0.84f, 0.98f, 1f, 0.92f), 0.42f, 0.40f, 1.38f);
+            SpawnSpriteBurst("Vfx/fx_splash", pos, 224f, new Color(0.94f, 1f, 1f, 0.96f), 0.44f, 0.40f, 1.42f);
             if (threeStar)
-                SpawnSpriteBurst("Vfx/fx_starburst", pos, 210f, new Color(1f, 0.92f, 0.42f, 0.96f), 0.46f, 0.35f, 1.35f, 0f, 120f);
-            for (int i = 0; i < 4; i++)
+                SpawnSpriteBurst("Vfx/fx_starburst", pos, 236f, new Color(1f, 0.96f, 0.68f, 0.98f), 0.48f, 0.35f, 1.38f, 0f, 92f);
+            for (int i = 0; i < 5; i++)
             {
-                float vx = UnityEngine.Random.Range(-110f, 110f);
-                float vy = UnityEngine.Random.Range(90f, 220f);
-                SpawnSpriteBurst("Vfx/fx_bubble_glow", pos, UnityEngine.Random.Range(34f, 54f),
-                    new Color(0.88f, 0.99f, 1f, 0.90f), 0.65f, 0.5f, 1.15f, 0f, 0f, new Vector2(vx, vy));
+                float vx = UnityEngine.Random.Range(-115f, 115f);
+                float vy = UnityEngine.Random.Range(90f, 225f);
+                SpawnSpriteBurst("Vfx/fx_bubble_glow", pos, UnityEngine.Random.Range(32f, 52f),
+                    new Color(0.95f, 1f, 1f, 0.92f), 0.65f, 0.5f, 1.15f, 0f, 0f, new Vector2(vx, vy));
             }
+        }
+
+        /// <summary>捕鱼瞬间让刚抓到的鲜鱼缩影沿弧线飞入左下角渔获箱，强感知收获正反馈！</summary>
+        public void SpawnFlyingSprite(string artPath, Vector2 fromPos, Vector2 toPos, float size = 82f, float life = 0.56f)
+        {
+            var sp = UiKit.LoadArtSprite(artPath);
+            if (sp == null) return;
+            var p = Acquire();
+            p.Active = true;
+            p.IsBezier = true;
+            p.Age = 0f;
+            p.Life = Mathf.Max(0.25f, life);
+            p.StartPos = fromPos;
+            p.EndPos = toPos;
+            p.CtrlPos = Vector2.Lerp(fromPos, toPos, 0.42f) + new Vector2(-120f, 180f);
+            p.StartScale = 1.05f;
+            p.EndScale = 0.48f;
+            p.BaseRot = 0f;
+            p.RotSpeed = -260f;
+            p.BaseColor = Color.white;
+            p.Img.sprite = sp;
+            p.Img.color = Color.white;
+            p.Rt.sizeDelta = new Vector2(size, size);
+            p.Rt.anchoredPosition = fromPos;
+            p.Img.gameObject.SetActive(true);
         }
 
         public void SpawnNetExpand(Vector2 pos)

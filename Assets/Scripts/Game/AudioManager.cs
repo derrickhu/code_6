@@ -19,8 +19,17 @@ namespace BlueDiver.Game
         const string KeyBgmVol = "bluediver_bgm_vol";
         const string KeySfxVol = "bluediver_sfx_vol";
 
-        AudioSource _bgm;
-        AudioSource _sfx;
+        AudioSource _bgmA;
+        AudioSource _bgmB;
+        bool _useBgmA = true;
+        float _bgmCrossfade = 1f;
+        float _bgmTargetPitch = 1f;
+        const int SfxPoolSize = 6;
+        readonly AudioSource[] _sfxPool = new AudioSource[SfxPoolSize];
+        int _sfxCursor;
+        AudioSource _teaLoopSrc;
+        bool _teaLoopActive;
+
         readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         readonly Dictionary<string, float> _lastPlayTime = new Dictionary<string, float>();
         string _currentBgm = "";
@@ -56,13 +65,27 @@ namespace BlueDiver.Game
             _bgmVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(KeyBgmVol, 0.88f));
             _sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(KeySfxVol, 0.92f));
 
-            _bgm = gameObject.AddComponent<AudioSource>();
-            _bgm.loop = true;
-            _bgm.playOnAwake = false;
+            _bgmA = gameObject.AddComponent<AudioSource>();
+            _bgmA.loop = true;
+            _bgmA.playOnAwake = false;
 
-            _sfx = gameObject.AddComponent<AudioSource>();
-            _sfx.loop = false;
-            _sfx.playOnAwake = false;
+            _bgmB = gameObject.AddComponent<AudioSource>();
+            _bgmB.loop = true;
+            _bgmB.playOnAwake = false;
+
+            // 6 通道独立 SFX 池：连击金币升调、主厨切鱼、鱼叉与水花彻底零音高互踩！
+            for (int i = 0; i < SfxPoolSize; i++)
+            {
+                var src = gameObject.AddComponent<AudioSource>();
+                src.loop = false;
+                src.playOnAwake = false;
+                _sfxPool[i] = src;
+            }
+
+            // 独立连续倒绿茶循环声道（按住倒茶期间随液位升高平滑升调 0.88 → 1.32！）
+            _teaLoopSrc = gameObject.AddComponent<AudioSource>();
+            _teaLoopSrc.loop = true;
+            _teaLoopSrc.playOnAwake = false;
 
             string[] names =
             {
@@ -104,27 +127,81 @@ namespace BlueDiver.Game
 
         void Update()
         {
-            if (_bgm == null) return;
+            if (_bgmA == null || _bgmB == null) return;
+            float dt = Time.unscaledDeltaTime;
             if (_duckTimer > 0f)
             {
-                _duckTimer -= Time.unscaledDeltaTime;
-                _duckFactor = Mathf.Lerp(_duckFactor, 0.35f, Time.unscaledDeltaTime * 10f);
+                _duckTimer -= dt;
+                _duckFactor = Mathf.Lerp(_duckFactor, 0.35f, dt * 10f);
             }
             else
             {
-                _duckFactor = Mathf.Lerp(_duckFactor, 1f, Time.unscaledDeltaTime * 3.5f);
+                _duckFactor = Mathf.Lerp(_duckFactor, 1f, dt * 3.5f);
             }
-            _bgm.volume = _bgmMuted ? 0f : _bgmBaseVol * _bgmVolume * _duckFactor;
+
+            if (_bgmCrossfade < 1f)
+                _bgmCrossfade = Mathf.Min(1f, _bgmCrossfade + dt / 0.45f);
+
+            float master = _bgmMuted ? 0f : _bgmBaseVol * _bgmVolume * _duckFactor;
+            AudioSource active = _useBgmA ? _bgmA : _bgmB;
+            AudioSource prev = _useBgmA ? _bgmB : _bgmA;
+            active.volume = master * _bgmCrossfade;
+            active.pitch = Mathf.Lerp(active.pitch, _bgmTargetPitch, dt * 5f);
+            prev.volume = master * (1f - _bgmCrossfade);
+            if (_bgmCrossfade >= 1f && prev.isPlaying) prev.Stop();
+        }
+
+        public void SetBgmTempoPitch(float targetPitch)
+        {
+            _bgmTargetPitch = Mathf.Clamp(targetPitch, 0.78f, 1.18f);
+        }
+
+        public void UpdateTeaPourLoop(bool pouring, float fill01)
+        {
+            if (_teaLoopSrc == null) return;
+            bool shouldPlay = pouring && !_sfxMuted;
+            if (shouldPlay)
+            {
+                if (!_teaLoopActive)
+                {
+                    if (_clips.TryGetValue("sfx_tea_pour", out var clip) && clip != null)
+                    {
+                        _teaLoopSrc.clip = clip;
+                        _teaLoopSrc.volume = 0.76f * _sfxVolume;
+                        _teaLoopSrc.pitch = 0.88f;
+                        _teaLoopSrc.Play();
+                        _teaLoopActive = true;
+                    }
+                }
+                else
+                {
+                    _teaLoopSrc.volume = 0.76f * _sfxVolume;
+                    _teaLoopSrc.pitch = Mathf.Lerp(0.88f, 1.32f, Mathf.Clamp01(fill01));
+                }
+            }
+            else if (_teaLoopActive)
+            {
+                _teaLoopSrc.Stop();
+                _teaLoopActive = false;
+            }
         }
 
         public void PlayBgm(string trackName)
         {
-            if (_bgm == null || _currentBgm == trackName) return;
+            if (_bgmA == null || _currentBgm == trackName) return;
             if (!_clips.TryGetValue(trackName, out var clip) || clip == null) return;
             _currentBgm = trackName;
-            _bgm.clip = clip;
-            _bgm.volume = _bgmMuted ? 0f : _bgmBaseVol * _bgmVolume;
-            _bgm.Play();
+            _bgmTargetPitch = 1f;
+            _useBgmA = !_useBgmA;
+            var next = _useBgmA ? _bgmA : _bgmB;
+            var prev = _useBgmA ? _bgmB : _bgmA;
+            next.clip = clip;
+            next.pitch = 1f;
+            next.volume = 0f;
+            next.Play();
+            _bgmCrossfade = prev.isPlaying ? 0f : 1f;
+            if (_bgmCrossfade >= 1f)
+                next.volume = _bgmMuted ? 0f : _bgmBaseVol * _bgmVolume * _duckFactor;
         }
 
         public void SetBgmMuted(bool muted)
@@ -132,7 +209,7 @@ namespace BlueDiver.Game
             _bgmMuted = muted;
             PlayerPrefs.SetInt(KeyBgmMuted, muted ? 1 : 0);
             PlayerPrefs.Save();
-            if (_bgm != null) _bgm.volume = muted ? 0f : _bgmBaseVol * _bgmVolume * _duckFactor;
+            if (_bgmA != null && muted) { _bgmA.volume = 0f; _bgmB.volume = 0f; }
         }
 
         public void SetSfxMuted(bool muted)
@@ -140,6 +217,7 @@ namespace BlueDiver.Game
             _sfxMuted = muted;
             PlayerPrefs.SetInt(KeySfxMuted, muted ? 1 : 0);
             PlayerPrefs.Save();
+            if (muted) UpdateTeaPourLoop(false, 0f);
         }
 
         public void SetBgmVolume(float vol)
@@ -160,14 +238,20 @@ namespace BlueDiver.Game
 
         public void Play(string name, float vol = 0.85f, float pitch = 1f, float minGap = 0.045f)
         {
-            if (_sfxMuted || _sfx == null) return;
+            if (_sfxMuted) return;
             if (!_clips.TryGetValue(name, out var clip) || clip == null) return;
             float now = Time.unscaledTime;
             if (minGap > 0f && _lastPlayTime.TryGetValue(name, out float last) && now - last < minGap)
                 return;
             _lastPlayTime[name] = now;
-            _sfx.pitch = Mathf.Clamp(pitch, 0.72f, 1.45f);
-            _sfx.PlayOneShot(clip, vol * _sfxVolume);
+            var src = _sfxPool[_sfxCursor];
+            _sfxCursor = (_sfxCursor + 1) % SfxPoolSize;
+            if (src == null) return;
+            src.Stop();
+            src.clip = clip;
+            src.pitch = Mathf.Clamp(pitch, 0.72f, 1.45f);
+            src.volume = Mathf.Clamp01(vol * _sfxVolume);
+            src.Play();
         }
 
         public void PlayClick() => Play("sfx_click", 0.78f, Random.Range(0.97f, 1.04f), 0.03f);
@@ -188,13 +272,16 @@ namespace BlueDiver.Game
 
         void OnPauseAudio()
         {
-            if (_bgm != null && _bgm.isPlaying) _bgm.Pause();
+            if (_bgmA != null && _bgmA.isPlaying) _bgmA.Pause();
+            if (_bgmB != null && _bgmB.isPlaying) _bgmB.Pause();
+            UpdateTeaPourLoop(false, 0f);
         }
 
         void OnResumeAudio()
         {
-            if (_bgm != null && !_bgmMuted && _bgm.clip != null && !_bgm.isPlaying)
-                _bgm.UnPause();
+            var active = _useBgmA ? _bgmA : _bgmB;
+            if (active != null && !_bgmMuted && active.clip != null && !active.isPlaying)
+                active.UnPause();
         }
     }
 }

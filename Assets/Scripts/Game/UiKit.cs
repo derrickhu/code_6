@@ -410,6 +410,87 @@ namespace BlueDiver.Game
             var fx = t.gameObject.AddComponent<FloatingToastFx>();
             fx.Init(t, clamped);
         }
+        public static void AttachModalPop(GameObject cardObj)
+        {
+            if (cardObj == null) return;
+            if (cardObj.GetComponent<ModalPopFx>() == null)
+                cardObj.AddComponent<ModalPopFx>();
+        }
+
+        public static void AttachSheenSweep(RectTransform btnRt)
+        {
+            if (btnRt == null) return;
+            var maskGo = CreateRect("SheenMask", btnRt);
+            Stretch(maskGo, 6f, 6f, 6f, 6f);
+            maskGo.gameObject.AddComponent<RectMask2D>();
+
+            var sheen = CreateImage("SheenBar", maskGo, SoftAuraSprite, new Color(1f, 0.99f, 0.88f, 0.34f));
+            sheen.raycastTarget = false;
+            sheen.preserveAspect = false;
+            var srt = sheen.rectTransform;
+            srt.anchorMin = new Vector2(0.5f, 0.5f);
+            srt.anchorMax = new Vector2(0.5f, 0.5f);
+            srt.sizeDelta = new Vector2(150f, 340f);
+            srt.localRotation = Quaternion.Euler(0f, 0f, -22f);
+            var fx = sheen.gameObject.AddComponent<SheenSweepFx>();
+            fx.Init(srt);
+        }
+    }
+
+    public sealed class ModalPopFx : MonoBehaviour
+    {
+        float _t;
+        const float Dur = 0.16f;
+        CanvasGroup _cg;
+
+        void OnEnable()
+        {
+            _t = 0f;
+            _cg = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+            _cg.alpha = 0.01f;
+            transform.localScale = Vector3.one * 0.90f;
+        }
+
+        void Update()
+        {
+            if (_t >= Dur) return;
+            _t = Mathf.Min(Dur, _t + Time.unscaledDeltaTime);
+            float u = _t / Dur;
+            // EaseOutBack 轻弹性入场（0.16s 稳收于 1.00，零拖沓！）
+            float c1 = 1.70158f;
+            float c3 = c1 + 1f;
+            float eased = 1f + c3 * Mathf.Pow(u - 1f, 3f) + c1 * Mathf.Pow(u - 1f, 2f);
+            float sc = Mathf.LerpUnclamped(0.90f, 1.0f, eased);
+            transform.localScale = Vector3.one * sc;
+            if (_cg != null) _cg.alpha = Mathf.Clamp01(u * 1.4f);
+            if (_t >= Dur)
+            {
+                transform.localScale = Vector3.one;
+                if (_cg != null) _cg.alpha = 1f;
+            }
+        }
+    }
+
+    public sealed class SheenSweepFx : MonoBehaviour
+    {
+        RectTransform _rt;
+        public void Init(RectTransform rt) => _rt = rt;
+
+        void Update()
+        {
+            if (_rt == null) return;
+            float cycle = Time.unscaledTime % 3.4f;
+            if (cycle < 0.75f)
+            {
+                float u = cycle / 0.75f;
+                float x = Mathf.Lerp(-520f, 520f, u);
+                _rt.anchoredPosition = new Vector2(x, 0f);
+            }
+            else
+            {
+                _rt.anchoredPosition = new Vector2(-900f, 0f);
+            }
+        }
     }
 
     public sealed class PressBounceFx : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
