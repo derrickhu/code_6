@@ -193,12 +193,12 @@ namespace BlueDiver.Sim
             }
 
             // 生成阶梯式沉船点：
-            // 1) 首座近岸沉船 100% 放在船头正前方 260m 内（开局 3 秒立刻发现，绝不冷场！）
+            // 1) 首座近岸沉船 100% 放在船头正前方 215m（开局 0 秒直接被探照灯照亮，一眼看懂目标！）
             Wrecks.Add(new WreckNode
             {
                 Id = 1,
-                X = (float)(_rng.NextDouble() * 160.0 - 80.0),
-                Y = BoatY + 235f,
+                X = (float)(_rng.NextDouble() * 60.0 - 30.0),
+                Y = BoatY + 215f,
                 Tier = LootRarity.Rare,
                 Revealed = true,
                 PulseSeed = 0.2f,
@@ -480,6 +480,18 @@ namespace BlueDiver.Sim
             for (int i = 0; i < Wrecks.Count; i++)
                 if (Wrecks[i].Id == id) return Wrecks[i];
             return null;
+        }
+
+        public CargoLootItem GetCheapestPlacedItem()
+        {
+            CargoLootItem best = null;
+            for (int i = 0; i < Hold.Items.Count; i++)
+            {
+                var it = Hold.Items[i];
+                if (best == null || it.EstimatedValue < best.EstimatedValue)
+                    best = it;
+            }
+            return best;
         }
 
         public bool TryStartSalvage(int wreckId)
