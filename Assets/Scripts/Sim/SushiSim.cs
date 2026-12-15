@@ -120,6 +120,7 @@ namespace BlueDiver.Sim
         public bool IsHelperMoving { get; private set; }
         public bool TempHelperHiredViaAd { get; private set; }
         public int ServeCombo { get; private set; }
+        public float ComboWindowTimer { get; private set; }
 
         public int NightGoldEarned { get; private set; }
         public int NightLikesEarned { get; private set; }
@@ -276,6 +277,7 @@ namespace BlueDiver.Sim
             Wasabi = 100f;
             ServerStamina = 1.0f;
             ServeCombo = 0;
+            ComboWindowTimer = 0f;
             // 自动启用白天打捞的海底调味料（最多3瓶，每瓶提升今晚菜品售价+12%）
             SeasoningsUsedTonight = Math.Min(3, Math.Max(0, _progress.SeasoningStock));
             _progress.SeasoningStock = Math.Max(0, _progress.SeasoningStock - SeasoningsUsedTonight);
@@ -331,6 +333,66 @@ namespace BlueDiver.Sim
             TeaHolding = holding;
         }
 
+        public void BoostWasabiRub(float delta)
+        {
+            if (!RushStarted || RushFinished || delta <= 0f) return;
+            Wasabi = Math.Min(100f, Wasabi + delta);
+            if (Wasabi > 30f) _wasabiAlertSent = false;
+        }
+
+        public bool HasReadyDishForSeat(int seatIndex)
+        {
+            if (seatIndex < 0 || seatIndex >= SeatCount) return false;
+            var st = Seats[seatIndex];
+            if (st.State != SeatState.WaitingDish) return false;
+            if (!string.IsNullOrEmpty(CarryingFishId) && CarryingFishId == st.OrderedFishId) return true;
+            for (int i = 0; i < KitchenQueue.Count; i++)
+                if (KitchenQueue[i].Ready && KitchenQueue[i].FishId == st.OrderedFishId) return true;
+            return false;
+        }
+
+        /// <summary>直点/划动桧木出餐台上的具体寿司盘：立刻派阿海冲向出餐口端起该菜，直奔目标食客（支持拖到指定座位）！</summary>
+        public bool TapPassOrder(int queueIndex, int preferredSeat = -1)
+        {
+            if (!RushStarted || RushFinished) return false;
+            if (queueIndex < 0 || queueIndex >= KitchenQueue.Count) return false;
+            var ord = KitchenQueue[queueIndex];
+            if (!ord.Ready) return false;
+
+            BarSeat target = null;
+            if (preferredSeat >= 0 && preferredSeat < SeatCount
+                && Seats[preferredSeat].State == SeatState.WaitingDish
+                && Seats[preferredSeat].OrderedFishId == ord.FishId)
+            {
+                target = Seats[preferredSeat];
+            }
+            if (target == null) target = FindMostUrgentSeatFor(ord.FishId);
+            if (target == null) return false;
+
+            // 若手里已经端着其它菜且目标正好要它，直接冲去送；否则直接换端当前点击的就绪料理（零卡手！）
+            if (!string.IsNullOrEmpty(CarryingFishId) && CarryingFishId == target.OrderedFishId)
+            {
+                CarryingForSeat = target.SeatIndex;
+                PendingTaskSeat = target.SeatIndex;
+                CurrentTask = ServerTaskKind.DeliverToSeat;
+                ServerTargetX = SeatNormX(target.SeatIndex);
+                if (Math.Abs(ServerX - ServerTargetX) <= 0.085f) ServeDishToSeat(target);
+                return true;
+            }
+
+            // 立刻端起该就绪盘冲向目标食客（拖放传菜零延迟卡顿，保留阿海高速奔跑送达仪式感！）
+            KitchenQueue.RemoveAt(queueIndex);
+            CarryingFishId = ord.FishId;
+            CarryingForSeat = target.SeatIndex;
+            PendingTaskSeat = target.SeatIndex;
+            CurrentTask = ServerTaskKind.DeliverToSeat;
+            ServerTargetX = SeatNormX(target.SeatIndex);
+            var def = GameDefs.FindFish(ord.FishId);
+            FrameEvents.Add(new SushiEvent { Kind = "pickup_dish", SeatIndex = target.SeatIndex, Label = "端起 " + def.DishName });
+            if (Math.Abs(ServerX - ServerTargetX) <= 0.085f) ServeDishToSeat(target);
+            return true;
+        }
+
         public float GetSeatCookingProgress(int seatIndex)
         {
             if (seatIndex < 0 || seatIndex >= SeatCount) return -1f;
@@ -366,7 +428,12 @@ namespace BlueDiver.Sim
 
             NightGoldEarned += tip;
             NightLikesEarned += likes;
-            if (perfect) PerfectTeas++;
+            if (perfect)
+            {
+                PerfectTeas++;
+                ServeCombo++;
+                ComboWindowTimer = 5.8f;
+            }
 
             FrameEvents.Add(new SushiEvent
             {
@@ -568,14 +635,19 @@ namespace BlueDiver.Sim
             }
 
             if (TiredLockTimer > 0f) TiredLockTimer = Math.Max(0f, TiredLockTimer - dt);
+            if (ComboWindowTimer > 0f)
+            {
+                ComboWindowTimer = Math.Max(0f, ComboWindowTimer - dt);
+                if (ComboWindowTimer <= 0f) ServeCombo = 0;
+            }
 
             // 1. 实体跑堂阿海物理移动 + 冲刺耐力机制
             UpdateServerMovement(dt);
 
-            // 2. 磨芥末
-            if (IsGrindingWasabi && Math.Abs(ServerX - WasabiStationX) <= 0.22f)
+            // 2. 现场磨芥末（直接按住/搓磨木板即刻现磨 0ms 响应，阿海同步跑位配合！）
+            if (IsGrindingWasabi)
             {
-                Wasabi = Math.Min(100f, Wasabi + dt * 82f);
+                Wasabi = Math.Min(100f, Wasabi + dt * 88f);
                 if (Wasabi > 30f) _wasabiAlertSent = false;
             }
 
@@ -911,10 +983,11 @@ namespace BlueDiver.Sim
                 if (st.Count > 0) st.Count--;
             }
 
-            if (seat.Patience >= 0.45f) ServeCombo++;
+            if (seat.Patience >= 0.35f || ComboWindowTimer > 0f) ServeCombo++;
             else ServeCombo = 1;
+            ComboWindowTimer = 5.8f;
 
-            // 多维收益加成采用加法叠加（防 14 天中后期指数通膨，同时保留每次爆单爽感！）
+            // 多维收益加成采用加法叠加（防 14 天中后期指数通膨，同时保留每次连击爆单爽感！）
             float bonusAdd = 0f;
             bonusAdd += Math.Min(4, Math.Max(0, ServeCombo - 1)) * 0.03f;
             if (seat.Patience >= 0.55f) bonusAdd += 0.12f;

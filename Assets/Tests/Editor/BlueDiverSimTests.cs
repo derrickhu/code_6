@@ -447,8 +447,17 @@ namespace BlueDiver.Tests
         [Test]
         public void FlowV160_SingleHandAutoFire_FeverRush_SignatureDish_And_OfflineFishFarm_WorkCleanly()
         {
-            // 1. 单手自动锁射（首潜正前方必有小丑鱼，停顿 0.65s 内自动锁射命中！）
+            // 1. v2.0.0 默认关闭自动射叉（主动狩猎），手动开启辅助锁射后才自动射叉！
             var p = new PlayerProgress();
+            var diveDefault = new DiveSim(p, seed: 160);
+            Assert.IsFalse(diveDefault.AutoFireEnabled, "v2.0.0 默认必须为手动主动狩猎，绝不无脑自动打鱼");
+            for (int step = 0; step < 30; step++)
+            {
+                diveDefault.Step(0.05f, 0f, 0f, false);
+                for (int e = 0; e < diveDefault.FrameEvents.Count; e++)
+                    Assert.AreNotEqual("auto_fire", diveDefault.FrameEvents[e].Kind, "关闭辅助锁射时严禁自动发射鱼叉");
+            }
+            p.AutoAimFireEnabled = true;
             var dive = new DiveSim(p, seed: 160);
             Assert.IsTrue(dive.AutoFireEnabled);
             bool sawAutoFire = false;
@@ -458,7 +467,7 @@ namespace BlueDiver.Tests
                 for (int e = 0; e < dive.FrameEvents.Count; e++)
                     if (dive.FrameEvents[e].Kind == "auto_fire") sawAutoFire = true;
             }
-            Assert.IsTrue(sawAutoFire, "单手心流模式停顿在锁鱼范围内应自动发射鱼叉");
+            Assert.IsTrue(sawAutoFire, "手动开启辅助锁射后停顿在锁鱼范围内应自动发射鱼叉");
 
             // 2. 离线海湾养鱼场：三星鱼留种 → 次日/离线自动产出鲜鱼并可双倍收获
             var tuna = p.GetOrCreateStock("tuna");
@@ -565,6 +574,76 @@ namespace BlueDiver.Tests
             }
             Assert.IsTrue(sawFever);
             Assert.GreaterOrEqual(wasabiAtFever, 28f, "狂热启动必须自动补足芥末保证最后 15 秒高潮不卡停");
+        }
+
+        [Test]
+        public void FlowV200_TapSnipe_RadarTarget_LowO2Alert_DirectPassServe_And_WasabiRub_WorkCleanly()
+        {
+            // 1. 存档 SchemaVersion 3 -> 4 自动迁移关闭无脑自动打鱼
+            var legacy = new PlayerProgress { SchemaVersion = 3, AutoAimFireEnabled = true };
+            legacy.MigrateIfNeeded();
+            Assert.IsFalse(legacy.AutoAimFireEnabled, "旧档迁移到 v2.0.0 应切回手动主动狩猎默认模式");
+            Assert.AreEqual(4, legacy.SchemaVersion);
+
+            // 2. 直接点鱼发射 + 空间雷达指引 + 低氧清晰警报事件
+            var p = new PlayerProgress { Day = 2, Gold = 100 };
+            var dive = new DiveSim(p, seed: 200);
+            Assert.IsFalse(dive.AutoFireEnabled);
+            Assert.IsTrue(dive.FindRadarTarget(out string radarLbl, out _, out _, out bool urgent, out _), "潜海应始终有清晰空间雷达目标指引");
+            Assert.IsFalse(string.IsNullOrEmpty(radarLbl));
+            Assert.IsFalse(urgent, "满氧空箱时雷达应指向高价值猎物或宝箱");
+
+            var target = dive.FindNearestAimTarget(8f);
+            Assert.IsNotNull(target);
+            Assert.IsTrue(dive.TryTapFireAtWorldPos(target.X + 0.3f, target.Depth - 0.2f), "点击鱼体附近应自动吸附并主动发射鱼叉");
+
+            // 持续消耗氧气直到触发 low_o2 警报且雷达切换为救命撤退模式
+            bool sawLowO2 = false;
+            for (int s = 0; s < 1600 && !sawLowO2 && dive.Outcome == DiveOutcome.Running; s++)
+            {
+                if (dive.Outcome == DiveOutcome.WaitingChestPick) dive.PickOneChestPerk(0);
+                dive.Step(0.05f, 0f, 0.2f, true);
+                for (int e = 0; e < dive.FrameEvents.Count; e++)
+                    if (dive.FrameEvents[e].Kind == "low_o2") sawLowO2 = true;
+            }
+            Assert.IsTrue(sawLowO2, "氧气低于 30% 时必须发出明确 low_o2 警示事件杜绝无声暴毙");
+            Assert.IsTrue(dive.FindRadarTarget(out _, out _, out _, out bool urgentSave, out _));
+            Assert.IsTrue(urgentSave, "低氧状态下空间雷达必须自动切换为指向氧贝/逃生舱/水面救命指引");
+
+            // 3. 寿司屋桧木出餐台直点传菜 + 即时搓磨山葵板（0ms响应） + 升级牵引计算
+            var p2 = new PlayerProgress { Day = 2, Gold = 350 };
+            var st = p2.GetOrCreateStock("snapper");
+            st.Count = 8;
+            st.TotalCaught = 8;
+            Assert.IsTrue(p2.GetNextUpgradeHook(out string upLbl, out int missGold, out bool canAfford));
+            Assert.IsFalse(string.IsNullOrEmpty(upLbl));
+            Assert.IsTrue(canAfford && missGold == 0, "350 金币应可明确提示可升级下级装备");
+
+            var sushi = new SushiSim(p2, seed: 200);
+            sushi.StartNightRush();
+            bool servedViaPass = false;
+            for (int s = 0; s < 600 && !servedViaPass; s++)
+            {
+                sushi.Step(0.05f);
+                for (int q = 0; q < sushi.KitchenQueue.Count; q++)
+                {
+                    if (sushi.KitchenQueue[q].Ready)
+                    {
+                        Assert.IsTrue(sushi.TapPassOrder(q), "直点出餐台就绪盘应立即端菜冲向匹配食客");
+                        servedViaPass = true;
+                        break;
+                    }
+                }
+            }
+            Assert.IsTrue(servedViaPass, "应能通过直点桧木出餐台槽位完成端菜分发");
+            for (int s = 0; s < 40; s++) sushi.Step(0.05f);
+            Assert.GreaterOrEqual(sushi.DishesServed, 1);
+            Assert.Greater(sushi.ComboWindowTimer, 0f, "上菜后应激活连击时间窗");
+
+            // 即时搓磨山葵板立刻补充芥末（无需等待小人先走过去！）
+            float beforeW = sushi.Wasabi;
+            sushi.BoostWasabiRub(15f);
+            Assert.Greater(sushi.Wasabi, beforeW, "搓磨山葵擦板应即时恢复芥末余量");
         }
 
         [Test]

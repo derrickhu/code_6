@@ -161,8 +161,8 @@ namespace BlueDiver.Sim
         public FishEntity LockedTargetFish { get; private set; }
         public OceanProp NearEscapePod { get; private set; }
 
-        // v1.6.0/v1.6.3 心流核心：单手自动锁射 + 单手急甩极限闪避慢动作反杀 + 连捕连击 + 三层地貌抵达播报
-        public bool AutoFireEnabled { get; set; } = true;
+        // v2.0.0 主动狩猎心流：默认手动精准瞄射 + 极限闪避子弹时间 + 连捕连击 + 低氧/深水预警 + 空间雷达目标
+        public bool AutoFireEnabled { get; set; } = false;
         public float AutoFireCharge01 { get; private set; }
         public float DodgeSlowMoTimer { get; private set; }
         public bool CounterCritReady { get; private set; }
@@ -173,6 +173,9 @@ namespace BlueDiver.Sim
         float _dodgeCooldown;
         float _evadeBoostTimer;
         DepthZone _deepestAnnouncedZone = DepthZone.Shallow;
+        bool _lowO2Warned;
+        bool _critO2Warned;
+        bool _pressureWarned;
 
         public float InvulnTimer { get; private set; }
         public float DiveElapsed { get; private set; }
@@ -598,7 +601,44 @@ namespace BlueDiver.Sim
             bool ok = FireHarpoon(dx, dy);
             if (ok)
                 FrameEvents.Add(new DiveEvent { Kind = "auto_fire", X = DiverX, Depth = DiverDepth, Label = "", Value = 0 });
+            // 单手/双手点鱼即射：点击水域某点时自动轻度吸附附近 2.3m 活鱼并主动发射鱼叉！
             return ok;
+        }
+
+        public bool TryTapFireAtWorldPos(float worldX, float worldDepth)
+        {
+            if (Outcome != DiveOutcome.Running) return false;
+            if (StrugglingFishId >= 0)
+            {
+                YankStrugglingFish();
+                return true;
+            }
+            if (MainBolt.Active || HarpoonCooldown > 0f) return false;
+
+            // 吸附点击点 2.35m 范围内的最近活鱼，保证触屏指哪打哪零误空！
+            FishEntity best = null;
+            float bestDistSq = 2.35f * 2.35f;
+            for (int i = 0; i < Fishes.Count; i++)
+            {
+                var f = Fishes[i];
+                if (!f.Alive || f.SleepTimer > 0f) continue;
+                float fx = f.X - worldX;
+                float fy = f.Depth - worldDepth;
+                float dSq = fx * fx + fy * fy;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    best = f;
+                }
+            }
+            float aimX = best != null ? (best.X - DiverX) : (worldX - DiverX);
+            float aimY = best != null ? (best.Depth - DiverDepth) : (worldDepth - DiverDepth);
+            if (aimX * aimX + aimY * aimY < 0.04f)
+            {
+                aimX = DiverFacingRight ? 1f : -1f;
+                aimY = 0f;
+            }
+            return FireHarpoon(aimX, aimY);
         }
 
         /// <summary>近战潜水刀斩击：瞬间劈开附近武器箱/氧贝，击退冲锋鲨鱼并近战杀鱼（1~2星品质）！</summary>
@@ -799,16 +839,50 @@ namespace BlueDiver.Sim
                 }
             }
 
-            // 2. 氧气消耗（深水压强加倍消耗 + 冲刺微增）
+            // 2. 氧气消耗（深水压强加倍消耗 + 冲刺微增 + 分级清晰警报，彻底杜绝无声突然暴毙！）
             PressureWarning = DiverDepth > SafeDepth;
-            float o2Drain = 1.60f;
-            if (DiverDepth > 40f) o2Drain += 0.35f;
-            if (DiverDepth > 90f) o2Drain += 0.55f;
-            if (PressureWarning) o2Drain *= 1.85f;
-            if (IsDashing) o2Drain += 0.90f;
+            if (PressureWarning && !_pressureWarned)
+            {
+                _pressureWarned = true;
+                FrameEvents.Add(new DiveEvent
+                {
+                    Kind = "pressure_warn",
+                    X = DiverX,
+                    Depth = DiverDepth,
+                    Label = $"超过安全水深 {SafeDepth:F0}m！耗氧加倍，小心深水！",
+                    Value = (int)SafeDepth,
+                });
+            }
+            else if (!PressureWarning && DiverDepth < SafeDepth - 3f)
+            {
+                _pressureWarned = false;
+            }
+
+            float o2Drain = 1.48f;
+            if (DiverDepth > 40f) o2Drain += 0.32f;
+            if (DiverDepth > 90f) o2Drain += 0.50f;
+            if (PressureWarning) o2Drain *= 1.75f;
+            if (IsDashing) o2Drain += 0.85f;
             if (HasO2Boost) o2Drain *= 0.75f;
 
             Oxygen = Math.Max(0f, Oxygen - o2Drain * simDt);
+            float o2Pct = Oxygen / Math.Max(1f, MaxOxygen);
+            if (o2Pct <= 0.30f && !_lowO2Warned)
+            {
+                _lowO2Warned = true;
+                FrameEvents.Add(new DiveEvent { Kind = "low_o2", X = DiverX, Depth = DiverDepth, Label = "氧气低于 30%！沿指针找氧气贝或准备上浮！", Value = 30 });
+            }
+            else if (o2Pct <= 0.16f && !_critO2Warned)
+            {
+                _critO2Warned = true;
+                FrameEvents.Add(new DiveEvent { Kind = "low_o2", X = DiverX, Depth = DiverDepth, Label = "氧气告急！立刻上浮保住渔获！", Value = 16 });
+            }
+            else if (o2Pct >= 0.45f)
+            {
+                _lowO2Warned = false;
+                _critO2Warned = false;
+            }
+
             if (Oxygen <= 0f)
             {
                 StrugglingFishId = -1;
@@ -1138,7 +1212,7 @@ namespace BlueDiver.Sim
 
             if (f.Hp <= 0)
             {
-                if (!b.IsSubBolt && f.Def.WeightKg >= 4.5f && StrugglingFishId < 0)
+                if (!b.IsSubBolt && f.Def.WeightKg >= 3.2f && StrugglingFishId < 0)
                 {
                     f.Hp = 1;
                     StrugglingFishId = f.InstanceId;
@@ -1303,15 +1377,15 @@ namespace BlueDiver.Sim
                         float dmgO2 = f.Def.IsBoss ? 28f : (f.Def.Id == "reefshark" ? 20f : 13f);
                         if (HasIronShield) dmgO2 *= 0.5f;
                         Oxygen = Math.Max(0f, Oxygen - dmgO2);
-                        InvulnTimer = 1.25f;
+                        InvulnTimer = 2.0f;
                         f.ChargeTimer = 0f;
                         float kb = Math.Max(0.1f, dist);
-                        float nx = DiverX + (dx / kb) * 1.4f;
-                        float nd = DiverDepth + (dy / kb) * 1.1f;
+                        float nx = DiverX + (dx / kb) * 1.65f;
+                        float nd = DiverDepth + (dy / kb) * 1.25f;
                         ResolveReefCollision(ref nx, ref nd, DiverRadius);
                         DiverX = Math.Max(-WorldHalfWidth, Math.Min(WorldHalfWidth, nx));
                         DiverDepth = Math.Max(MinDepth, Math.Min(MaxDepth, nd));
-                        FrameEvents.Add(new DiveEvent { Kind = "hurt", X = DiverX, Depth = DiverDepth, Label = $"-{dmgO2:F0} O2!", Value = (int)dmgO2 });
+                        FrameEvents.Add(new DiveEvent { Kind = "hurt", X = DiverX, Depth = DiverDepth, Label = $"受袭 -{dmgO2:F0} 氧气!", Value = (int)dmgO2 });
                     }
                 }
                 else
@@ -1571,6 +1645,147 @@ namespace BlueDiver.Sim
             for (int i = 0; i < Fishes.Count; i++)
                 if (Fishes[i].Alive && Fishes[i].Def.IsBoss) return Fishes[i];
             return null;
+        }
+
+        /// <summary>
+        /// 空间雷达目标指引：每时每刻告诉玩家“下一个最值得拼的目标在哪、值多少钱，或者该去哪救命撤退”！
+        /// </summary>
+        public bool FindRadarTarget(out string label, out float tx, out float td, out bool isUrgentSave, out bool isTreasure)
+        {
+            label = "";
+            tx = DiverX;
+            td = MinDepth;
+            isUrgentSave = false;
+            isTreasure = false;
+
+            float o2Pct = Oxygen / Math.Max(1f, MaxOxygen);
+            // 1. 低氧保命优先级最高：先指最近氧贝（20m内），否则指最近逃生舱或水面！
+            if (o2Pct <= 0.32f)
+            {
+                isUrgentSave = true;
+                OceanProp bestSave = null;
+                float bestDist = float.MaxValue;
+                for (int i = 0; i < Props.Count; i++)
+                {
+                    var p = Props[i];
+                    if (p.Collected) continue;
+                    if (p.Kind != OceanPropKind.OxygenClam && p.Kind != OceanPropKind.EscapePod) continue;
+                    float dist = (float)Math.Sqrt((p.X - DiverX) * (p.X - DiverX) + (p.Depth - DiverDepth) * (p.Depth - DiverDepth));
+                    if (dist < bestDist && dist < 24f)
+                    {
+                        bestDist = dist;
+                        bestSave = p;
+                    }
+                }
+                if (bestSave != null)
+                {
+                    tx = bestSave.X;
+                    td = bestSave.Depth;
+                    label = bestSave.Kind == OceanPropKind.OxygenClam
+                        ? $"救命氧贝 {bestDist:F0}m"
+                        : $"逃生舱撤离 {bestDist:F0}m";
+                    return true;
+                }
+                tx = DiverX;
+                td = MinDepth;
+                label = $"上浮回船 {Math.Max(1f, DiverDepth - MinDepth):F0}m";
+                return true;
+            }
+
+            // 2. 货箱快满或超重（或首潜抓够3条）：指向最近逃生舱/水面提示“保住巨款返航”！
+            if (NearFullCargo || Overweight || (IsFirstDayTutorial && Bag.Count >= 3))
+            {
+                isUrgentSave = true;
+                OceanProp bestPod = null;
+                float bestPodDist = DiverDepth - MinDepth;
+                for (int i = 0; i < Props.Count; i++)
+                {
+                    var p = Props[i];
+                    if (p.Collected || p.Kind != OceanPropKind.EscapePod) continue;
+                    float dist = (float)Math.Sqrt((p.X - DiverX) * (p.X - DiverX) + (p.Depth - DiverDepth) * (p.Depth - DiverDepth));
+                    if (dist < bestPodDist) { bestPodDist = dist; bestPod = p; }
+                }
+                if (bestPod != null)
+                {
+                    tx = bestPod.X;
+                    td = bestPod.Depth;
+                    label = $"满载 {EstimateBagValue()}金 · 逃生舱 {bestPodDist:F0}m";
+                }
+                else
+                {
+                    tx = DiverX;
+                    td = MinDepth;
+                    label = $"满载 {EstimateBagValue()}金 · 回水面开店";
+                }
+                return true;
+            }
+
+            // 3. 优先指向安全深度范围内尚未抓到的 VIP 悬赏鱼
+            if (!CaughtVipWantedThisDive && !string.IsNullOrEmpty(VipWantedFishId))
+            {
+                FishEntity bestVip = null;
+                float bestDist = float.MaxValue;
+                for (int i = 0; i < Fishes.Count; i++)
+                {
+                    var f = Fishes[i];
+                    if (!f.Alive || f.Def.Id != VipWantedFishId) continue;
+                    if (f.Depth > SafeDepth + 14f) continue;
+                    float dist = (float)Math.Sqrt((f.X - DiverX) * (f.X - DiverX) + (f.Depth - DiverDepth) * (f.Depth - DiverDepth));
+                    if (dist < bestDist) { bestDist = dist; bestVip = f; }
+                }
+                if (bestVip != null && bestDist > 4.2f)
+                {
+                    tx = bestVip.X;
+                    td = bestVip.Depth;
+                    label = $"悬赏 {bestVip.Def.Name} {bestDist:F0}m";
+                    return true;
+                }
+            }
+
+            // 4. 其次指向安全水深内的沉船神兵金箱 / 武器箱
+            OceanProp bestChest = null;
+            float bestChestDist = float.MaxValue;
+            for (int i = 0; i < Props.Count; i++)
+            {
+                var p = Props[i];
+                if (p.Collected) continue;
+                if (p.Kind != OceanPropKind.PerkChest && p.Kind != OceanPropKind.WeaponCrate) continue;
+                if (p.Depth > SafeDepth + 8f) continue;
+                float dist = (float)Math.Sqrt((p.X - DiverX) * (p.X - DiverX) + (p.Depth - DiverDepth) * (p.Depth - DiverDepth));
+                if (dist > 3.5f && dist < bestChestDist) { bestChestDist = dist; bestChest = p; }
+            }
+            if (bestChest != null && bestChestDist < 34f)
+            {
+                tx = bestChest.X;
+                td = bestChest.Depth;
+                isTreasure = true;
+                label = bestChest.Kind == OceanPropKind.PerkChest
+                    ? $"沉船神兵箱 {bestChestDist:F0}m"
+                    : $"战术武器箱 {bestChestDist:F0}m";
+                return true;
+            }
+
+            // 5. 指向安全深度内最值钱的稀有大鱼
+            FishEntity prized = null;
+            float bestScore = -1f;
+            for (int i = 0; i < Fishes.Count; i++)
+            {
+                var f = Fishes[i];
+                if (!f.Alive || f.Depth > SafeDepth + 10f) continue;
+                float dist = (float)Math.Sqrt((f.X - DiverX) * (f.X - DiverX) + (f.Depth - DiverDepth) * (f.Depth - DiverDepth));
+                if (dist < 4.0f || dist > 38f) continue;
+                float score = f.Def.BasePrice / (4f + dist * 0.45f);
+                if (score > bestScore) { bestScore = score; prized = f; }
+            }
+            if (prized != null)
+            {
+                float dist = (float)Math.Sqrt((prized.X - DiverX) * (prized.X - DiverX) + (prized.Depth - DiverDepth) * (prized.Depth - DiverDepth));
+                tx = prized.X;
+                td = prized.Depth;
+                label = $"{prized.Def.Name}({prized.Def.BasePrice}金) {dist:F0}m";
+                return true;
+            }
+            return false;
         }
     }
 }

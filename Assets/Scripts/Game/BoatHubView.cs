@@ -55,8 +55,9 @@ namespace BlueDiver.Game
         GameObject _gearRedDot;
         GameObject _commissionRedDot;
 
-        // 首日~次日步进式新手教学横幅与脉冲指引气泡（通关引导后自动隐退，保证老手主城零遮挡！）
+        // 顶栏渔港悬赏 / 下一级装备升级牵引木牌（彻底替代枯燥的说教“玩法①②③”横幅！）
         GameObject _tutorialBannerObj;
+        Image _bountyFishImg;
         Text _tutorialBannerTxt;
         RectTransform _guidePointerRt;
         Text _guidePointerTxt;
@@ -264,16 +265,32 @@ namespace BlueDiver.Game
             earlySushiWing.GetComponent<RectTransform>().SetAnchors(0.828f, 0.542f, 0.975f, 0.648f);
             _earlySushiWingObj = earlySushiWing.gameObject;
 
-            // === 新手核心循环步进提示横幅 + 脉冲指引箭标（完成前3步引导后自动隐藏！）===
-            var tutBar = UiKit.CreateSkinPanel("TutorialGuideBanner", hudRt, "UI/ui_pill_nautical", Color.white, true);
-            tutBar.raycastTarget = false;
-            tutBar.rectTransform.SetAnchors(0.055f, 0.808f, 0.945f, 0.870f);
+            // === 渔港悬赏与下级装备成长牵引木牌（实绘焦烤杉木牌 + 目标鱼立绘，告别说教式规则条！）===
+            var tutBar = UiKit.CreateSkinPanel("BountyHookCard", hudRt, "UI/ui_wood_sign", Color.white, true);
+            tutBar.rectTransform.SetAnchors(0.055f, 0.804f, 0.945f, 0.870f);
+            var tutBtn = tutBar.gameObject.AddComponent<Button>();
+            tutBtn.targetGraphic = tutBar;
+            tutBar.gameObject.AddComponent<PressBounceFx>();
+            tutBtn.onClick.AddListener(() =>
+            {
+                AudioManager.Instance?.PlayClick();
+                if (_app.Progress.CanAffordAnyGearUpgrade() && _app.Progress.TutorialStep >= 3)
+                    OpenPhoneModal(PhoneTab.Gear);
+                else if (_app.Progress.Phase == DayPhase.Evening)
+                    _app.StartSushiNight();
+                else
+                    _app.StartDiveSession();
+            });
+            _bountyFishImg = UiKit.CreateImage("BountyFish", tutBar.transform, UiKit.LoadArtSprite("Sprites/fish_snapper"));
+            _bountyFishImg.preserveAspect = true;
+            _bountyFishImg.raycastTarget = false;
+            _bountyFishImg.rectTransform.SetAnchors(0.025f, 0.10f, 0.135f, 0.90f);
             _tutorialBannerTxt = UiKit.CreateText("TutTxt", tutBar.transform,
-                "玩法：白天潜海捕鱼 → 晚上开寿司店赚钱 → 升级装备下潜深海！",
-                UiKit.FontMin, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
-            _tutorialBannerTxt.rectTransform.SetAnchors(0.04f, 0.06f, 0.96f, 0.94f);
+                "今日悬赏：潜海捕 3 条鲜鱼 · 赏 160 金",
+                UiKit.FontMin, new Color(1f, 0.96f, 0.86f), TextAnchor.MiddleLeft, true, true, UiKit.WarmOutline);
+            _tutorialBannerTxt.rectTransform.SetAnchors(0.145f, 0.08f, 0.965f, 0.92f);
             _tutorialBannerObj = tutBar.gameObject;
-            _tutorialBannerObj.SetActive(false);
+            _tutorialBannerObj.SetActive(true);
 
             var ptrBg = UiKit.CreateSkinPanel("GuidePointer", hudRt, "UI/Studio/Pills/pill_gold", Color.white, true);
             ptrBg.raycastTarget = false;
@@ -662,44 +679,71 @@ namespace BlueDiver.Game
             // 首潜前隐藏重复静态委托条，让海湾底部留出清爽吉卜力呼吸感（避免三层大条叠罗汉）
             if (_commissionStripBg != null) _commissionStripBg.gameObject.SetActive(!lockWingsForFirstDive);
 
-            // 未完成教学时收起旧电台长对白，改用高清晰无遮挡顶部步进指引条+脉冲箭标
+            // 顶部渔港悬赏 & 下一级装备升级牵引木牌（每一天都给明确的目标猎物与升级诱因！）
             _dialogueBarObj.SetActive(false);
-            if (showFtue && _tutorialBannerObj != null && _guidePointerRt != null)
+            if (_tutorialBannerObj != null)
             {
                 _tutorialBannerObj.SetActive(true);
-                _guidePointerRt.gameObject.SetActive(true);
-                if (p.TutorialStep <= 1)
+                if (showFtue && _guidePointerRt != null)
                 {
-                    _tutorialBannerTxt.text = "玩法：①白天潜海抓鱼 → ②晚上开寿司店卖鱼 → ③升级深潜抓大鲨";
-                    _guidePointerRt.anchorMin = new Vector2(0.50f, 0.198f);
-                    _guidePointerRt.anchorMax = new Vector2(0.50f, 0.198f);
-                    _guidePointerRt.sizeDelta = new Vector2(640f, 68f);
-                    _guidePointerBasePos = Vector2.zero;
-                    _guidePointerTxt.text = "点下方【纵身潜海】开始第一次捕鱼！▼";
-                }
-                else if (p.TutorialStep == 2 || p.Phase == DayPhase.Evening)
-                {
-                    _tutorialBannerTxt.text = "第 2 步：鲜鱼已入冰仓！现在开寿司店，把刚抓的鱼卖给食客赚金！";
-                    _guidePointerRt.anchorMin = new Vector2(0.50f, 0.242f);
-                    _guidePointerRt.anchorMax = new Vector2(0.50f, 0.242f);
-                    _guidePointerRt.sizeDelta = new Vector2(640f, 68f);
-                    _guidePointerBasePos = Vector2.zero;
-                    _guidePointerTxt.text = "鲜鱼已入仓！点下方【今晚开张】卖寿司！▼";
+                    _guidePointerRt.gameObject.SetActive(true);
+                    if (p.TutorialStep <= 1)
+                    {
+                        if (_bountyFishImg != null) _bountyFishImg.sprite = UiKit.LoadArtSprite("Sprites/fish_clown");
+                        _tutorialBannerTxt.text = "今日渔港悬赏：潜海亲手捕 3 条鲜鱼 · 赏 160 金";
+                        _guidePointerRt.anchorMin = new Vector2(0.50f, 0.198f);
+                        _guidePointerRt.anchorMax = new Vector2(0.50f, 0.198f);
+                        _guidePointerRt.sizeDelta = new Vector2(640f, 68f);
+                        _guidePointerBasePos = Vector2.zero;
+                        _guidePointerTxt.text = "点下方【纵身潜海】开始第一次狩猎！▼";
+                    }
+                    else if (p.TutorialStep == 2 || p.Phase == DayPhase.Evening)
+                    {
+                        if (_bountyFishImg != null) _bountyFishImg.sprite = UiKit.LoadArtSprite("Sprites/dish_nigiri");
+                        _tutorialBannerTxt.text = "鲜鱼已入冰仓！回寿司屋直点出餐台开张赚金！";
+                        _guidePointerRt.anchorMin = new Vector2(0.50f, 0.242f);
+                        _guidePointerRt.anchorMax = new Vector2(0.50f, 0.242f);
+                        _guidePointerRt.sizeDelta = new Vector2(640f, 68f);
+                        _guidePointerBasePos = Vector2.zero;
+                        _guidePointerTxt.text = "鲜鱼满仓！点下方【今晚开张】营业！▼";
+                    }
+                    else
+                    {
+                        if (_bountyFishImg != null) _bountyFishImg.sprite = UiKit.LoadArtSprite("UI/Icons/icon_harpoon_gold");
+                        _tutorialBannerTxt.text = "赚到第一桶金！点左侧【装备工坊】升级深潜！";
+                        _guidePointerRt.anchorMin = new Vector2(0.52f, 0.596f);
+                        _guidePointerRt.anchorMax = new Vector2(0.52f, 0.596f);
+                        _guidePointerRt.sizeDelta = new Vector2(560f, 68f);
+                        _guidePointerBasePos = Vector2.zero;
+                        _guidePointerTxt.text = "◀ 点左侧【装备工坊】升级装备！";
+                    }
                 }
                 else
                 {
-                    _tutorialBannerTxt.text = "第 3 步：赚到第一桶金！点左侧【装备工坊】升级，解锁 85m 金枪鱼！";
-                    _guidePointerRt.anchorMin = new Vector2(0.52f, 0.596f);
-                    _guidePointerRt.anchorMax = new Vector2(0.52f, 0.596f);
-                    _guidePointerRt.sizeDelta = new Vector2(560f, 68f);
-                    _guidePointerBasePos = Vector2.zero;
-                    _guidePointerTxt.text = "◀ 点左侧【装备工坊】升级潜水装备！";
+                    if (_guidePointerRt != null) _guidePointerRt.gameObject.SetActive(false);
+                    bool hasHook = p.GetNextUpgradeHook(out string upLbl, out int missGold, out bool canAfford);
+                    if (hasHook && canAfford)
+                    {
+                        if (_bountyFishImg != null) _bountyFishImg.sprite = UiKit.LoadArtSprite("UI/Icons/icon_harpoon_gold");
+                        _tutorialBannerTxt.text = $"★ 金币已足！点击升级【{upLbl}】战力飙升！";
+                    }
+                    else if (vipDef != null && p.VipOrderFulfilledDay != p.Day)
+                    {
+                        if (_bountyFishImg != null) _bountyFishImg.sprite = UiKit.LoadArtSprite("Sprites/" + vipDef.SpriteName);
+                        string tail = hasHook ? $" · 差{missGold}金升{upLbl}" : "";
+                        _tutorialBannerTxt.text = $"今日悬赏【{vipDef.Name}】+{GameDefs.VipWantedBonusGold}金{tail}";
+                    }
+                    else if (hasHook)
+                    {
+                        if (_bountyFishImg != null) _bountyFishImg.sprite = UiKit.LoadArtSprite("Sprites/fish_tuna");
+                        _tutorialBannerTxt.text = $"下级目标：再赚 {missGold} 金解锁【{upLbl}】！";
+                    }
+                    else
+                    {
+                        if (_bountyFishImg != null) _bountyFishImg.sprite = UiKit.LoadArtSprite("Sprites/fish_boss_shark");
+                        _tutorialBannerTxt.text = "全套顶配出击！直冲百米深海狩猎巨齿白鲨！";
+                    }
                 }
-            }
-            else
-            {
-                if (_tutorialBannerObj != null) _tutorialBannerObj.SetActive(false);
-                if (_guidePointerRt != null) _guidePointerRt.gameObject.SetActive(false);
             }
 
             if (p.Phase == DayPhase.Morning)
@@ -1281,7 +1325,7 @@ namespace BlueDiver.Game
 
             bool autoFire = p.AutoAimFireEnabled;
             var autoBtn = UiKit.CreateSkinButton("AutoFire", audioCard.transform, autoFire ? "UI/ui_btn_jade" : "UI/Studio/Ad/ui_btn_soft_cream",
-                autoFire ? "单手锁射：开" : "单手锁射：关", autoFire ? Color.white : UiKit.InkSub, 26, () =>
+                autoFire ? "辅助锁射：开" : "辅助锁射：关", autoFire ? Color.white : UiKit.InkSub, 26, () =>
                 {
                     p.AutoAimFireEnabled = !p.AutoAimFireEnabled;
                     _app.Save();

@@ -83,7 +83,7 @@ namespace BlueDiver.Sim
     [Serializable]
     public sealed class PlayerProgress
     {
-        public int SchemaVersion = 3;
+        public int SchemaVersion = 4;
         public int Gold = 120;
         public int Day = 1;
         public int PhaseInt = 0; // DayPhase
@@ -103,8 +103,8 @@ namespace BlueDiver.Sim
         public bool TutorialCompleted = false;
         public int TutorialStep = 0;
 
-        // v1.6.0 心流体系：单手自动锁射开关、离线海湾鱼塘、每日 VIP 点名悬赏与招牌力推菜
-        public bool AutoAimFireEnabled = true;
+        // v2.0.0 主动狩猎心流：默认手动精准瞄射（不再无脑自动放叉，设置中仍可按需开启辅助锁射）
+        public bool AutoAimFireEnabled = false;
         public long LastFarmClaimUnixSec = 0;
         public int PendingFarmHarvestDay = 0;
         public int VipOrderFulfilledDay = 0;
@@ -300,6 +300,43 @@ namespace BlueDiver.Sim
             PendingFarmHarvestDay = Day;
             summaryText = string.Join("、", pickedNames) + $" 等共 {total} 份三星鲜鱼入仓！";
             return total;
+        }
+
+        public void MigrateIfNeeded()
+        {
+            if (SchemaVersion < 4)
+            {
+                AutoAimFireEnabled = false;
+                SchemaVersion = 4;
+            }
+        }
+
+        public bool GetNextUpgradeHook(out string label, out int missingGold, out bool canAfford)
+        {
+            GearKind bestKind = GearKind.Harpoon;
+            int bestCost = int.MaxValue;
+            for (int i = 0; i < 4; i++)
+            {
+                var k = (GearKind)i;
+                int c = GameDefs.GetGearUpgradeCost(k, GetGearLevel(k));
+                if (c > 0 && c < bestCost)
+                {
+                    bestCost = c;
+                    bestKind = k;
+                }
+            }
+            if (bestCost == int.MaxValue)
+            {
+                label = "全套潜水装备已满级";
+                missingGold = 0;
+                canAfford = false;
+                return false;
+            }
+            int nextLv = GetGearLevel(bestKind) + 1;
+            label = $"{GameDefs.GetGearTitle(bestKind)} Lv.{nextLv}";
+            canAfford = Gold >= bestCost;
+            missingGold = Math.Max(0, bestCost - Gold);
+            return true;
         }
 
         public int CookstaRankStars()

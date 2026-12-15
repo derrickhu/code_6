@@ -13,7 +13,7 @@ namespace BlueDiver.EditorTools
     /// </summary>
     public sealed class ArtImporter : AssetPostprocessor
     {
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 8;
 
         void OnPreprocessAudio()
         {
@@ -75,6 +75,7 @@ namespace BlueDiver.EditorTools
                 case "ui_btn_ocean":
                 case "ui_btn_amber":
                 case "ui_btn_jade":
+                    return new Vector4(60, 38, 60, 38);
                 case "ui_btn_coral":
                 case "ui_btn_ad_emerald":
                 case "ui_btn_ad_gold":
@@ -88,7 +89,7 @@ namespace BlueDiver.EditorTools
                 case "ui_dive_housing":
                     return new Vector4(60, 40, 72, 48);
                 case "ui_wood_sign":
-                    return new Vector4(40, 20, 40, 20);
+                    return new Vector4(48, 28, 48, 28);
                 case "ui_bar_track":
                     return new Vector4(22, 0, 22, 0);
                 case "ui_bar_fill_cyan":

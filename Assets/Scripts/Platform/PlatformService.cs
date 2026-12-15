@@ -351,7 +351,11 @@ namespace BlueDiver.Platform
                 if (!string.IsNullOrEmpty(raw))
                 {
                     var p = JsonUtility.FromJson<PlayerProgress>(raw);
-                    if (p != null) return p;
+                    if (p != null)
+                    {
+                        p.MigrateIfNeeded();
+                        return p;
+                    }
                 }
             }
             catch (Exception e)
@@ -415,6 +419,7 @@ namespace BlueDiver.Platform
                     var remote = JsonUtility.FromJson<PlayerProgress>(reply.data.payload.save);
                     if (remote != null)
                     {
+                        remote.MigrateIfNeeded();
                         LocalDualSlotStore.WriteWithBackupRotation(
                             PlayerPrefsPublishStorage.Default, CloudConfig.SaveSlotKey, SaveBackupKey, reply.data.payload.save);
                         _syncMeta.updatedAt = reply.data.updatedAt;
