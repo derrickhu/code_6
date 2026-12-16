@@ -28,6 +28,25 @@ namespace BlueDiver.Game
         RectTransform _seaViewport;
         RectTransform _worldRoot;
         RectTransform _oceanLayer;
+        Image _oceanImg;
+        Material _livingOceanMat;
+        Material _dynamicLightingMat;
+        RawImage _dynamicLightingImg;
+        Image _fallbackFogImg;
+        RectTransform _stormWaveLayer;
+        RawImage _stormRainImg;
+        Image _lightningBoltImg;
+        RectTransform _lightningBoltRt;
+        Image _maelstromImg;
+        RectTransform _maelstromRt;
+        float _rainScrollX;
+        float _rainScrollY;
+        float _lightningFlashTimer;
+        float _lightningPeakDuration = 0.28f;
+        float _stormWaveSpawnAcc;
+        float _bowSprayAcc;
+        float _smoothedDanger;
+        readonly List<StormWaveNode> _stormWavePool = new List<StormWaveNode>();
         RectTransform _cliffLayer;
         RectTransform _perimeterMistLayer;
         RectTransform _wakeLayer;
@@ -47,12 +66,23 @@ namespace BlueDiver.Game
         Text _boatHpText;
         float _boatHpFlashTimer;
         RectTransform _searchlightCone;
+        Image _searchlightConeImg;
         RectTransform _lighthouseBeamRt;
         RectTransform _sonarRingRt;
         Image _sonarRingImg;
         RectTransform _extractRingRt;
         Image _extractRingFill;
         Image _dreadVignette;
+
+        static readonly int PropStormIntensity = Shader.PropertyToID("_StormIntensity");
+        static readonly int PropLightningFlash = Shader.PropertyToID("_LightningFlash");
+        static readonly int PropWorldOrigin = Shader.PropertyToID("_WorldOrigin");
+        static readonly int PropDarknessAlpha = Shader.PropertyToID("_DarknessAlpha");
+        static readonly int PropBoatScreenUV = Shader.PropertyToID("_BoatScreenUV");
+        static readonly int PropBoatDirAndRange = Shader.PropertyToID("_BoatDirAndRange");
+        static readonly int PropLighthouseUV = Shader.PropertyToID("_LighthouseUV");
+        static readonly int PropMythicBeaconUV = Shader.PropertyToID("_MythicBeaconUV");
+        static readonly int PropBossBeaconUV = Shader.PropertyToID("_BossBeaconUV");
 
         // 航点、逃生绿线与实时拉链锚链
         RectTransform _waypointMarkerRt;
@@ -257,6 +287,29 @@ namespace BlueDiver.Game
             public float RotSpeed;
         }
 
+        sealed class StormWaveNode
+        {
+            public RectTransform Rt;
+            public Image Img;
+            public Vector2 WorldPos;
+            public Vector2 Vel;
+            public float Age;
+            public float Life;
+            public float BaseSize;
+            public float PeakAlpha;
+        }
+
+        static Material CreateRuntimeShaderMaterial(string resourcesMatPath, string shaderName)
+        {
+            var tpl = Resources.Load<Material>(resourcesMatPath);
+            if (tpl != null && tpl.shader != null && tpl.shader.isSupported)
+                return new Material(tpl);
+            var sh = Shader.Find(shaderName);
+            if (sh != null && sh.isSupported)
+                return new Material(sh);
+            return null;
+        }
+
         public static VoyageSeaView Create(Transform parent, BlueDiverApp app)
         {
             var rt = UiKit.CreateRect("VoyageSeaView", parent);
@@ -283,18 +336,33 @@ namespace BlueDiver.Game
             _worldRoot.anchorMax = new Vector2(0.5f, 0.5f);
             _worldRoot.sizeDelta = Vector2.zero;
 
-            // 无缝延展至天际的深海油彩大洋底面（外拓 +3200px，任何全面屏与边缘视角彻底零黑屏露底！）
+            // 无缝延展至天际的 GPU 动态波涛大洋底面（BlueDiver/LivingOcean：三阶海域色深梯度 + 双涌浪扭曲 + 动态白浪冠 + 闪电高光！）
             _oceanLayer = UiKit.CreateRect("OceanSurface", _worldRoot);
-            var oceanImg = _oceanLayer.gameObject.AddComponent<Image>();
-            oceanImg.sprite = UiKit.LoadArtSprite("Bg/bg_ocean_tile");
-            oceanImg.type = Image.Type.Tiled;
-            oceanImg.pixelsPerUnitMultiplier = 0.72f;
-            oceanImg.color = new Color(0.72f, 0.80f, 0.88f, 1f);
-            oceanImg.raycastTarget = false;
+            _oceanImg = _oceanLayer.gameObject.AddComponent<Image>();
+            _oceanImg.sprite = UiKit.LoadArtSprite("Bg/bg_ocean_tile");
+            _oceanImg.raycastTarget = false;
             float arenaW = VoyageSim.SeaHalfW * 2f + 3200f;
             float arenaH = (VoyageSim.SeaMaxY - VoyageSim.SeaMinY) + 3200f;
+            float oceanCenterY = (VoyageSim.SeaMinY + VoyageSim.SeaMaxY) * 0.5f;
             _oceanLayer.sizeDelta = new Vector2(arenaW, arenaH);
-            _oceanLayer.anchoredPosition = new Vector2(0f, (VoyageSim.SeaMinY + VoyageSim.SeaMaxY) * 0.5f);
+            _oceanLayer.anchoredPosition = new Vector2(0f, oceanCenterY);
+
+            _livingOceanMat = CreateRuntimeShaderMaterial("Materials/Mat_LivingOcean", "BlueDiver/LivingOcean");
+            if (_livingOceanMat != null)
+            {
+                _oceanImg.type = Image.Type.Simple;
+                _oceanImg.color = Color.white;
+                _oceanImg.material = _livingOceanMat;
+                _livingOceanMat.SetVector(PropWorldOrigin, new Vector4(0f, oceanCenterY, arenaW, arenaH));
+                _livingOceanMat.SetFloat(PropStormIntensity, 0f);
+                _livingOceanMat.SetFloat(PropLightningFlash, 0f);
+            }
+            else
+            {
+                _oceanImg.type = Image.Type.Tiled;
+                _oceanImg.pixelsPerUnitMultiplier = 0.72f;
+                _oceanImg.color = new Color(0.72f, 0.80f, 0.88f, 1f);
+            }
 
             // 北方深渊红雾危险海域氛围带（三朵等比 1:1 血雾云拼合，零拉伸变形！）
             var miasmaSpBg = UiKit.LoadArtSprite("Vfx/fx_kraken_miasma");
@@ -309,6 +377,17 @@ namespace BlueDiver.Game
                 mz.rectTransform.anchoredPosition = new Vector2(miasmaXs[i], VoyageSim.SeaMaxY - 230f);
             }
 
+            _stormWaveLayer = UiKit.CreateRect("StormWaveLayer", _worldRoot);
+            var waveCrestSp = UiKit.LoadArtSprite("Vfx/fx_storm_wave_crest");
+            for (int i = 0; i < 8; i++)
+            {
+                var wImg = UiKit.CreateImage("StormWave_" + i, _stormWaveLayer, waveCrestSp, new Color(0.84f, 0.96f, 1f, 0f));
+                wImg.raycastTarget = false;
+                wImg.preserveAspect = true;
+                wImg.gameObject.SetActive(false);
+                _stormWavePool.Add(new StormWaveNode { Rt = wImg.rectTransform, Img = wImg, Life = 2.0f });
+            }
+
             _wakeLayer = UiKit.CreateRect("WakeLayer", _worldRoot);
             _pathLayer = UiKit.CreateRect("PathLayer", _worldRoot);
             _reefLayer = UiKit.CreateRect("ReefLayer", _worldRoot);
@@ -318,6 +397,14 @@ namespace BlueDiver.Game
             _projectileLayer = UiKit.CreateRect("ProjectileLayer", _worldRoot);
             _worldFxLayer = UiKit.CreateRect("WorldFxLayer", _worldRoot);
             _perimeterMistLayer = UiKit.CreateRect("PerimeterMistLayer", _worldRoot);
+
+            // 传世大红深渊漩涡（起吊大红沉船时在沉船正下方剧烈翻涌旋转，牵引战船绕涡激战！）
+            _maelstromImg = UiKit.CreateImage("AbyssalMaelstrom", _pathLayer, UiKit.LoadArtSprite("Vfx/fx_maelstrom_pull"), new Color(1f, 1f, 1f, 0.92f));
+            _maelstromImg.raycastTarget = false;
+            _maelstromImg.preserveAspect = true;
+            _maelstromRt = _maelstromImg.rectTransform;
+            _maelstromRt.sizeDelta = new Vector2(360f, 360f);
+            _maelstromImg.gameObject.SetActive(false);
 
             BuildNaturalArchipelagoBoundary();
 
@@ -401,12 +488,13 @@ namespace BlueDiver.Game
             _boatPivot = UiKit.CreateRect("BoatPivot", _worldRoot);
             _boatPivot.sizeDelta = Vector2.zero;
 
-            var coneImg = UiKit.CreateImage("SearchlightCone", _boatPivot, beamSp, new Color(1f, 0.94f, 0.72f, 0.82f));
+            var coneImg = UiKit.CreateImage("SearchlightCone", _boatPivot, beamSp, new Color(1f, 0.94f, 0.72f, 0.84f));
             coneImg.raycastTarget = false;
             coneImg.preserveAspect = false;
+            _searchlightConeImg = coneImg;
             _searchlightCone = coneImg.rectTransform;
             _searchlightCone.pivot = new Vector2(0.5f, 0.08f);
-            _searchlightCone.sizeDelta = new Vector2(410f, 510f);
+            _searchlightCone.sizeDelta = new Vector2(430f, 540f);
             _searchlightCone.anchoredPosition = new Vector2(0f, 24f);
 
             var boatGlow = UiKit.CreateImage("BoatAmberAura", _boatPivot, wreckGlintSp, new Color(1f, 0.84f, 0.42f, 0.48f));
@@ -444,11 +532,45 @@ namespace BlueDiver.Game
                 TextAnchor.MiddleCenter, true, true, UiKit.OceanOutline);
             UiKit.Stretch(_boatHpText.rectTransform, 6f, 0f, 6f, 0f);
 
-            // 全屏大气暗角 + 血潮飙红压迫感
-            var fog = UiKit.CreateImage("FogMask", _seaViewport, vignetteSp, new Color(0.01f, 0.04f, 0.08f, 0.50f));
-            fog.raycastTarget = false;
-            fog.preserveAspect = false;
-            UiKit.Stretch(fog.rectTransform);
+            // 暴风雨斜飞无缝暴雨层（置于动态光照层之下！让雨丝在探照灯光束内明亮闪烁、在暗夜边缘沉入深蓝风暴，电影级真实感！）
+            var rainRt = UiKit.CreateRect("StormRainLayer", _seaViewport);
+            UiKit.Stretch(rainRt);
+            _stormRainImg = rainRt.gameObject.AddComponent<RawImage>();
+            var rainSp = UiKit.LoadArtSprite("Vfx/fx_storm_rain");
+            _stormRainImg.texture = rainSp != null ? rainSp.texture : Texture2D.blackTexture;
+            _stormRainImg.color = new Color(0.76f, 0.92f, 1f, 0f);
+            _stormRainImg.uvRect = new Rect(0f, 0f, 1.35f, 2.15f);
+            _stormRainImg.raycastTarget = false;
+
+            // 动态光照衰减与真实探照灯割暗层（浅湾澄明明澈 -> 险海暗夜压迫 + 探照灯收窄颤动 + 灯塔/大红/巨妖破暗辉光！）
+            _dynamicLightingMat = CreateRuntimeShaderMaterial("Materials/Mat_DynamicLighting", "BlueDiver/DynamicLighting");
+            if (_dynamicLightingMat != null)
+            {
+                var lightRt = UiKit.CreateRect("DynamicLightingLayer", _seaViewport);
+                UiKit.Stretch(lightRt);
+                _dynamicLightingImg = lightRt.gameObject.AddComponent<RawImage>();
+                _dynamicLightingImg.texture = Texture2D.whiteTexture;
+                _dynamicLightingImg.color = Color.white;
+                _dynamicLightingImg.material = _dynamicLightingMat;
+                _dynamicLightingImg.raycastTarget = false;
+            }
+            else
+            {
+                _fallbackFogImg = UiKit.CreateImage("FogMask", _seaViewport, vignetteSp, new Color(0.01f, 0.04f, 0.08f, 0.45f));
+                _fallbackFogImg.raycastTarget = false;
+                _fallbackFogImg.preserveAspect = false;
+                UiKit.Stretch(_fallbackFogImg.rectTransform);
+            }
+
+            // 高空骤裂雷电束（风暴闪电瞬间照亮整片滔天巨浪与暗处海怪！）
+            _lightningBoltImg = UiKit.CreateImage("StormLightningBolt", _seaViewport, UiKit.LoadArtSprite("Vfx/fx_lightning_arc"), new Color(0.84f, 0.95f, 1f, 0f));
+            _lightningBoltImg.raycastTarget = false;
+            _lightningBoltImg.preserveAspect = true;
+            _lightningBoltRt = _lightningBoltImg.rectTransform;
+            _lightningBoltRt.anchorMin = new Vector2(0.5f, 0.72f);
+            _lightningBoltRt.anchorMax = new Vector2(0.5f, 0.72f);
+            _lightningBoltRt.sizeDelta = new Vector2(520f, 520f);
+            _lightningBoltImg.gameObject.SetActive(false);
 
             _dreadVignette = UiKit.CreateImage("DreadVignette", _seaViewport, vignetteSp, new Color(0.88f, 0.08f, 0.10f, 0f));
             _dreadVignette.raycastTarget = false;
@@ -973,6 +1095,8 @@ namespace BlueDiver.Game
         void OnDestroy()
         {
             PortraitViewport.SafeAreaChanged -= ApplyTopSafeLayout;
+            if (_livingOceanMat != null) Destroy(_livingOceanMat);
+            if (_dynamicLightingMat != null) Destroy(_dynamicLightingMat);
         }
 
         void ApplyTopSafeLayout()
@@ -1025,14 +1149,37 @@ namespace BlueDiver.Game
             _pendingRotation = 0;
             _selectedPlacedId = -1;
             _isDraggingLoot = false;
+            _smoothedDanger = _sim.SeaDangerLevel;
+            _lightningFlashTimer = 0f;
+            _stormWaveSpawnAcc = 0f;
+            _bowSprayAcc = 0f;
+            for (int i = 0; i < _stormWavePool.Count; i++) _stormWavePool[i].Img.gameObject.SetActive(false);
+            if (_lightningBoltImg != null) _lightningBoltImg.gameObject.SetActive(false);
+            if (_maelstromImg != null) _maelstromImg.gameObject.SetActive(false);
             if (_dragGhostRt != null) _dragGhostRt.gameObject.SetActive(false);
             if (_joyBaseRt != null) _joyBaseRt.gameObject.SetActive(false);
 
             RebuildWorldEntities();
             _lastSyncedPhase = _sim.Phase;
             SyncOverlayVisibility();
+            UpdateLivingSeaAndLighting(0.016f);
             RefreshTopHud();
             RefreshBottomButtons();
+        }
+
+        public void TriggerShowcaseLightning(float flashRatio = 0.45f)
+        {
+            _lightningPeakDuration = 0.36f;
+            _lightningFlashTimer = _lightningPeakDuration * Mathf.Clamp01(flashRatio);
+            if (_lightningBoltImg != null)
+            {
+                _lightningBoltRt.anchorMin = new Vector2(0.76f, 0.72f);
+                _lightningBoltRt.anchorMax = new Vector2(0.76f, 0.72f);
+                _lightningBoltRt.anchoredPosition = Vector2.zero;
+                _lightningBoltRt.localRotation = Quaternion.Euler(0f, 0f, -8f);
+                _lightningBoltImg.color = new Color(0.84f, 0.96f, 1f, Mathf.Clamp01(flashRatio * 1.45f));
+                _lightningBoltImg.gameObject.SetActive(true);
+            }
         }
 
         void RebuildWorldEntities()
@@ -1189,6 +1336,7 @@ namespace BlueDiver.Game
                 vis.Root.gameObject.SetActive(visOn);
                 if (visOn)
                 {
+                    vis.Root.anchoredPosition = new Vector2(w.X, w.Y);
                     bool hoisting = _sim.ActiveHoistWreckId == w.Id;
                     bool targeted = _navTargetWreckId == w.Id || hoisting;
                     float pulse = (targeted ? 1.10f : 0.92f) + 0.14f * Mathf.Sin(Time.unscaledTime * 3.8f + w.PulseSeed);
@@ -1197,10 +1345,13 @@ namespace BlueDiver.Game
                     vis.TargetGlint.gameObject.SetActive(targeted);
                     if (targeted) vis.TargetGlint.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -(Time.unscaledTime * 55f) % 360f);
 
+                    Vector2 rel = new Vector2(w.X, w.Y) - _camWorldPos;
+                    bool tagSafe = Mathf.Abs(rel.x) < 280f && rel.y > -460f && rel.y < 360f && _sim.Phase == VoyagePhase.Sailing;
+
                     // 实时起吊震动与圆弧进度条
                     bool showHoist = w.HoistProgress > 0.01f;
                     vis.HoistArc.gameObject.SetActive(showHoist);
-                    vis.HoistBadge.SetActive(hoisting);
+                    vis.HoistBadge.SetActive(hoisting && tagSafe);
                     if (showHoist)
                     {
                         vis.HoistArc.fillAmount = w.HoistProgress;
@@ -1219,8 +1370,6 @@ namespace BlueDiver.Game
                         vis.ShipSprite.rectTransform.anchoredPosition = Vector2.zero;
                     }
 
-                    Vector2 rel = new Vector2(w.X, w.Y) - _camWorldPos;
-                    bool tagSafe = Mathf.Abs(rel.x) < 340f && rel.y > -640f && rel.y < 540f && _sim.Phase == VoyagePhase.Sailing;
                     vis.TagBadge.SetActive(tagSafe && !hoisting);
                 }
 
@@ -1347,9 +1496,11 @@ namespace BlueDiver.Game
                 if (showAny)
                 {
                     vis.Root.anchoredPosition = new Vector2(m.X, m.Y);
+                    Vector2 mRel = new Vector2(m.X, m.Y) - _camWorldPos;
+                    bool badgeInView = _sim.Phase == VoyagePhase.Sailing && Mathf.Abs(mRel.x) < 310f && mRel.y > -480f && mRel.y < 360f;
 
                     vis.TelegraphVortex.gameObject.SetActive(isTelegraph);
-                    vis.TelegraphBadge.SetActive(isTelegraph);
+                    vis.TelegraphBadge.SetActive(isTelegraph && badgeInView);
                     if (isTelegraph)
                     {
                         float u = 1f - Mathf.Clamp01(m.TelegraphTimer / VoyageSim.BossTelegraphDuration);
@@ -1361,7 +1512,7 @@ namespace BlueDiver.Game
 
                     vis.Body.gameObject.SetActive(m.Alive);
                     if (vis.MiasmaSwirl != null) vis.MiasmaSwirl.gameObject.SetActive(m.Alive);
-                    if (vis.BossTagObj != null) vis.BossTagObj.SetActive(m.Alive);
+                    if (vis.BossTagObj != null) vis.BossTagObj.SetActive(m.Alive && badgeInView);
 
                     if (m.Alive)
                     {
@@ -1388,7 +1539,7 @@ namespace BlueDiver.Game
                         else if (m.Kind != SeaMonsterKind.KrakenBoss)
                             vis.Body.rectTransform.localScale = Vector3.one;
 
-                        bool showHp = m.Kind == SeaMonsterKind.KrakenBoss || m.Hp < m.MaxHp || m.Alerted;
+                        bool showHp = badgeInView && (m.Kind == SeaMonsterKind.KrakenBoss || m.Hp < m.MaxHp || m.Alerted);
                         vis.HpBarRoot.SetActive(showHp);
                         if (showHp)
                         {
@@ -1399,7 +1550,7 @@ namespace BlueDiver.Game
 
                         bool stunned = m.StunTimer > 0f;
                         vis.StunWave.gameObject.SetActive(stunned);
-                        vis.StunTag.gameObject.SetActive(stunned);
+                        vis.StunTag.gameObject.SetActive(stunned && badgeInView);
                         if (stunned)
                         {
                             vis.StunWave.rectTransform.localRotation = Quaternion.Euler(0f, 0f, (Time.unscaledTime * 95f) % 360f);
@@ -1649,8 +1800,36 @@ namespace BlueDiver.Game
                         SpawnWorldBurst("Vfx/fx_splash", new Vector2(ev.X, ev.Y), 280f,
                             new Color(1f, 0.34f, 0.28f, 0.96f), 0.52f, 0.45f, 1.50f, 0f);
                         break;
+                    case SimEventKind.LightningStrike:
+                        TriggerStormLightningVisual(ev.X, ev.Y, ev.Value >= 2);
+                        break;
+                    case SimEventKind.MaelstromAwakened:
+                        AudioManager.Instance?.PlaySfx("sfx_shark_roar", 0.76f, 0.72f);
+                        TriggerShake(0.28f, 13f);
+                        SpawnWorldFloatLabel("深渊漩涡苏醒!", new Vector2(ev.X, ev.Y + 152f),
+                            new Color(1f, 0.44f, 0.34f), 30);
+                        break;
                 }
             }
+        }
+
+        void TriggerStormLightningVisual(float worldX, float worldY, bool heavy)
+        {
+            _lightningPeakDuration = heavy ? 0.32f : 0.24f;
+            _lightningFlashTimer = _lightningPeakDuration;
+            if (_lightningBoltImg != null)
+            {
+                float anchorX = Mathf.Clamp(0.5f + (worldX - _camWorldPos.x) / 960f, 0.20f, 0.84f);
+                _lightningBoltRt.anchorMin = new Vector2(anchorX, 0.72f);
+                _lightningBoltRt.anchorMax = new Vector2(anchorX, 0.72f);
+                _lightningBoltRt.anchoredPosition = Vector2.zero;
+                _lightningBoltRt.localScale = new Vector3(UnityEngine.Random.value > 0.5f ? 1f : -1f, 1f, 1f);
+                _lightningBoltRt.localRotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(-14f, 14f));
+                _lightningBoltImg.color = new Color(0.86f, 0.96f, 1f, 0.92f);
+                _lightningBoltImg.gameObject.SetActive(true);
+            }
+            if (heavy) TriggerShake(0.18f, 8f);
+            AudioManager.Instance?.PlaySfx("sfx_dive_splash", heavy ? 0.58f : 0.38f, 0.52f);
         }
 
         void SpawnWorldBurst(string artPath, Vector2 worldPos, float sizePx, Color col, float life, float s0, float s1, float rotSpd)
@@ -1718,7 +1897,7 @@ namespace BlueDiver.Game
                     for (int i = 0; i < _sim.Wrecks.Count; i++)
                     {
                         var w = _sim.Wrecks[i];
-                        if (!w.Salvaged && Mathf.Abs(cand.x - w.X) < 175f && Mathf.Abs(cand.y - (w.Y + 96f)) < 62f)
+                        if (!w.Salvaged && Mathf.Abs(cand.x - w.X) < 205f && cand.y > (w.Y + 94f - 108f) && cand.y < (w.Y + 94f + 72f))
                         { clash = true; break; }
                     }
                 }
@@ -1830,6 +2009,16 @@ namespace BlueDiver.Game
             _boatPivot.anchoredPosition = new Vector2(_sim.BoatX, _sim.BoatY);
             _boatPivot.localRotation = Quaternion.Euler(0f, 0f, _sim.BoatHeadingDeg - 90f);
 
+            // 波涛涌浪下的真实船身俯仰横摇（浅湾平稳微漾 -> 风暴激浪剧烈颠簸劈波斩浪！）
+            if (_boatVisual != null)
+            {
+                float d = _smoothedDanger;
+                float heave = Mathf.Sin(now * (2.6f + d * 2.8f)) * (0.015f + d * 0.048f);
+                float rollDeg = Mathf.Sin(now * (2.1f + d * 2.5f) + 0.8f) * (1.2f + d * 6.8f);
+                _boatVisual.localScale = new Vector3(1f + heave * 0.65f, 1f - heave * 0.45f, 1f);
+                _boatVisual.localRotation = Quaternion.Euler(0f, 0f, rollDeg);
+            }
+
             // 同步玩家摸金船头顶实体血条（水平不旋转、红黄绿三态一眼看清！）
             if (_boatHudRoot != null)
             {
@@ -1874,10 +2063,16 @@ namespace BlueDiver.Game
                 _lighthouseBeaconRt.localScale = Vector3.one * s;
                 _lighthouseBeaconRt.localRotation = Quaternion.Euler(0f, 0f, (Time.unscaledTime * 14f) % 360f);
             }
+            if (_lighthouseLblObj != null)
+            {
+                Vector2 lhLblRel = new Vector2(VoyageSim.LighthouseX, VoyageSim.LighthouseY - 130f) - _camWorldPos;
+                bool lhSafe = _sim.Phase == VoyagePhase.Sailing && Mathf.Abs(lhLblRel.x) < 300f && lhLblRel.y > -510f && lhLblRel.y < 420f;
+                _lighthouseLblObj.SetActive(lhSafe);
+            }
 
             UpdateCourseAndEscapeDots();
 
-            // 实时拉链锚链（只要靠近沉船自动锁链就显示，边开炮边起吊！）
+            // 实时拉链锚链（只要靠近沉船自动锁链就显示，大红漩涡高张力时链条炽红震颤！）
             if (_sim.ActiveHoistWreckId >= 0)
             {
                 var w = _sim.FindWreck(_sim.ActiveHoistWreckId);
@@ -1887,16 +2082,36 @@ namespace BlueDiver.Game
                     Vector2 to = new Vector2(w.X, w.Y);
                     Vector2 diff = to - from;
                     _winchCableImg.gameObject.SetActive(true);
-                    _winchCableRt.anchoredPosition = from;
-                    _winchCableRt.sizeDelta = new Vector2(22f, Mathf.Max(36f, diff.magnitude));
+                    float tensionJitter = _sim.IsHoistUnderHighTension ? Mathf.Sin(now * 46f) * 2.5f : 0f;
+                    _winchCableRt.anchoredPosition = from + new Vector2(tensionJitter, 0f);
+                    _winchCableRt.sizeDelta = new Vector2(_sim.IsHoistUnderHighTension ? 26f : 22f, Mathf.Max(36f, diff.magnitude));
                     float ang = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg - 90f;
                     _winchCableRt.localRotation = Quaternion.Euler(0f, 0f, ang);
+                    _winchCableImg.color = w.Tier == LootRarity.Mythic
+                        ? Color.Lerp(new Color(1f, 0.84f, 0.42f, 1f), new Color(1f, 0.34f, 0.22f, 1f), 0.5f + 0.5f * Mathf.Sin(now * 14f))
+                        : (_sim.IsHoistUnderHighTension ? new Color(1f, 0.78f, 0.42f, 1f) : Color.white);
                 }
                 else _winchCableImg.gameObject.SetActive(false);
             }
             else if (_winchCableImg.gameObject.activeSelf)
             {
                 _winchCableImg.gameObject.SetActive(false);
+            }
+
+            // 传世大红深渊漩涡翻涌驱动
+            if (_maelstromImg != null)
+            {
+                var mw = _sim.ActiveMaelstromWreckId >= 0 ? _sim.FindWreck(_sim.ActiveMaelstromWreckId) : null;
+                bool showMaelstrom = mw != null && !mw.Salvaged && _sim.Phase == VoyagePhase.Sailing;
+                _maelstromImg.gameObject.SetActive(showMaelstrom);
+                if (showMaelstrom)
+                {
+                    _maelstromRt.anchoredPosition = new Vector2(mw.X, mw.Y);
+                    _maelstromRt.localRotation = Quaternion.Euler(0f, 0f, -(now * 125f) % 360f);
+                    float ms = 0.96f + 0.12f * Mathf.Sin(now * 6.5f);
+                    _maelstromRt.localScale = Vector3.one * ms;
+                    _maelstromImg.color = new Color(1f, 1f, 1f, 0.84f + 0.12f * Mathf.Sin(now * 9f));
+                }
             }
 
             // 擦碰绝壁礁墙时迸出真实白浪花
@@ -1959,6 +2174,20 @@ namespace BlueDiver.Game
                 var c = fl.BaseColor;
                 c.a = u < 0.6f ? 1f : Mathf.Lerp(1f, 0f, (u - 0.6f) / 0.4f);
                 fl.Txt.color = c;
+                // 若飘字上升过程中逼近屏幕外或进入任意在场沉船名牌热区，自动让位消隐，彻底零压字！
+                Vector2 flPos = fl.Rt.anchoredPosition;
+                Vector2 flRel = flPos - _camWorldPos;
+                bool hideFl = Mathf.Abs(flRel.x) > 330f || flRel.y < -520f || flRel.y > 420f;
+                if (!hideFl && _sim != null)
+                {
+                    for (int wi = 0; wi < _sim.Wrecks.Count; wi++)
+                    {
+                        var ww = _sim.Wrecks[wi];
+                        if (!ww.Salvaged && Mathf.Abs(flPos.x - ww.X) < 175f && Mathf.Abs(flPos.y - (ww.Y + 94f)) < 48f)
+                        { hideFl = true; break; }
+                    }
+                }
+                if (hideFl) fl.Txt.gameObject.SetActive(false);
             }
 
             // 声呐扩散波纹
@@ -1989,14 +2218,232 @@ namespace BlueDiver.Game
             SyncWreckNodes();
             SyncMonstersVisuals();
             SyncProjectilesAndOrbs();
+            UpdateLivingSeaAndLighting(dt);
 
             float dread01 = Mathf.Clamp01(_sim.Dread / 100f);
-            AudioManager.Instance?.SetAbyssAmbience(dread01);
-            AudioManager.Instance?.SetBgmUrgency(dread01 >= 0.72f);
-            float vigAlpha = dread01 > 0.45f
-                ? ((dread01 - 0.45f) / 0.55f) * (0.28f + 0.16f * Mathf.Sin(Time.unscaledTime * 5.2f))
+            AudioManager.Instance?.SetAbyssAmbience(Mathf.Max(dread01, _smoothedDanger * 0.85f));
+            AudioManager.Instance?.SetBgmUrgency(dread01 >= 0.72f || _smoothedDanger >= 0.76f);
+            float vigAlpha = dread01 > 0.48f
+                ? ((dread01 - 0.48f) / 0.52f) * (0.24f + 0.14f * Mathf.Sin(Time.unscaledTime * 5.2f))
                 : 0f;
             _dreadVignette.color = new Color(0.86f, 0.08f, 0.08f, vigAlpha);
+        }
+
+        Vector2 WorldToViewportUV(float wx, float wy, float vpW, float vpH)
+        {
+            Vector2 rootPos = _worldRoot.anchoredPosition;
+            return new Vector2(
+                0.5f + (wx + rootPos.x) / vpW,
+                0.5f + (wy + rootPos.y) / vpH);
+        }
+
+        void SpawnStormWaveCrest(float danger, float preAge = 0f)
+        {
+            StormWaveNode slot = null;
+            for (int i = 0; i < _stormWavePool.Count; i++)
+            {
+                if (!_stormWavePool[i].Img.gameObject.activeSelf) { slot = _stormWavePool[i]; break; }
+            }
+            if (slot == null) return;
+
+            slot.WorldPos = _camWorldPos + new Vector2(
+                UnityEngine.Random.Range(-390f, 390f),
+                UnityEngine.Random.Range(-440f, 520f));
+            // 尽量避开船头正中心（让玩家清晰看到战船与沉船，同时满屏波涛翻涌！）
+            if ((slot.WorldPos - new Vector2(_sim.BoatX, _sim.BoatY)).sqrMagnitude < 130f * 130f)
+                slot.WorldPos += new Vector2(UnityEngine.Random.value > 0.5f ? 190f : -190f, 150f);
+
+            float speedScale = Mathf.Lerp(0.75f, 1.45f, danger);
+            slot.Vel = new Vector2(-62f, -38f) * speedScale;
+            slot.Life = UnityEngine.Random.Range(1.7f, 2.5f);
+            slot.Age = Mathf.Clamp(preAge, 0f, slot.Life * 0.7f);
+            slot.BaseSize = UnityEngine.Random.Range(155f, 245f) * Mathf.Lerp(0.82f, 1.18f, danger);
+            slot.PeakAlpha = Mathf.Lerp(0.24f, 0.62f, danger);
+            slot.Rt.sizeDelta = new Vector2(slot.BaseSize, slot.BaseSize);
+            slot.Rt.anchoredPosition = slot.WorldPos;
+            slot.Rt.localRotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(-14f, 8f));
+            slot.Img.gameObject.SetActive(true);
+        }
+
+        void UpdateLivingSeaAndLighting(float dt)
+        {
+            if (_sim == null) return;
+            float now = Time.unscaledTime;
+            float targetDanger = _sim.SeaDangerLevel;
+            if (Mathf.Abs(_smoothedDanger - targetDanger) > 0.35f)
+                _smoothedDanger = targetDanger;
+            else
+                _smoothedDanger = Mathf.MoveTowards(_smoothedDanger, targetDanger, dt * 1.35f);
+            float danger = _smoothedDanger;
+
+            // 1. 闪电衰减与电弧动画
+            float flashVal = 0f;
+            if (_lightningFlashTimer > 0f)
+            {
+                _lightningFlashTimer = Mathf.Max(0f, _lightningFlashTimer - dt);
+                float u = _lightningFlashTimer / Mathf.Max(0.05f, _lightningPeakDuration);
+                // 真实双闪频闪感
+                flashVal = Mathf.Clamp01(u * (0.72f + 0.38f * Mathf.Abs(Mathf.Sin(u * 14f))));
+                if (_lightningBoltImg != null && _lightningBoltImg.gameObject.activeSelf)
+                {
+                    var bc = _lightningBoltImg.color;
+                    bc.a = Mathf.Clamp01(u * 1.15f);
+                    _lightningBoltImg.color = bc;
+                    if (_lightningFlashTimer <= 0.001f) _lightningBoltImg.gameObject.SetActive(false);
+                }
+            }
+
+            // 2. 更新 GPU 动态波涛大洋着色器（三阶海域色深 + 涌浪速度 + 白浪冠密度 + 闪电浪脊反光！）
+            if (_livingOceanMat != null)
+            {
+                _livingOceanMat.SetFloat(PropStormIntensity, danger);
+                _livingOceanMat.SetFloat(PropLightningFlash, flashVal);
+            }
+
+            // 3. 探照灯随凶险海域动态衰减（浅湾宽敞明亮 -> 险海收窄、变暗、暴雨微颤！）
+            float flicker = 1.0f;
+            if (danger > 0.52f)
+            {
+                float stormFrac = Mathf.Clamp01((danger - 0.52f) / 0.48f);
+                float sputter = Mathf.Sin(now * 21.5f) * Mathf.Sin(now * 9.3f);
+                float dip = sputter < -0.58f ? 0.24f * stormFrac : 0.07f * stormFrac * (0.5f - 0.5f * sputter);
+                flicker = Mathf.Clamp(1.0f - dip, 0.64f, 1.0f);
+            }
+            if (_searchlightCone != null && _searchlightConeImg != null)
+            {
+                float coneW = Mathf.Lerp(435f, 245f, danger);
+                float coneH = Mathf.Lerp(545f, 330f, danger);
+                _searchlightCone.sizeDelta = new Vector2(coneW, coneH);
+                Color beamCol = Color.Lerp(
+                    new Color(1f, 0.95f, 0.74f, 0.84f),
+                    new Color(0.96f, 0.82f, 0.52f, 0.52f),
+                    danger);
+                beamCol.a *= flicker;
+                _searchlightConeImg.color = beamCol;
+            }
+
+            // 4. 更新屏幕空间动态光照割暗着色器（像素级对齐船首探照灯 + 灯塔绿芒 + 大红漩涡 + 巨妖红涡！）
+            if (_dynamicLightingMat != null && _seaViewport != null)
+            {
+                Rect vpRect = _seaViewport.rect;
+                float vpW = Mathf.Max(360f, vpRect.width);
+                float vpH = Mathf.Max(640f, vpRect.height);
+                float aspect = vpW / vpH;
+
+                Vector2 boatUv = WorldToViewportUV(_sim.BoatX, _sim.BoatY, vpW, vpH);
+                float headRad = _sim.BoatHeadingDeg * Mathf.Deg2Rad;
+                float beamLen = Mathf.Lerp(0.62f, 0.34f, danger);
+                float coneCos = Mathf.Lerp(0.74f, 0.895f, danger);
+
+                Vector2 lhUv = WorldToViewportUV(VoyageSim.LighthouseX, VoyageSim.LighthouseY, vpW, vpH);
+
+                // 锁定当前起吊沉船或最近未打捞大红沉船，使其光柱刺破暴风暗夜！
+                WreckNode beaconWreck = _sim.ActiveHoistWreckId >= 0 ? _sim.FindWreck(_sim.ActiveHoistWreckId) : null;
+                if (beaconWreck == null)
+                {
+                    float bestD = 700f;
+                    for (int i = 0; i < _sim.Wrecks.Count; i++)
+                    {
+                        var w = _sim.Wrecks[i];
+                        if (w.Salvaged || w.Tier != LootRarity.Mythic) continue;
+                        float d = VoyageSim.Dist(_sim.BoatX, _sim.BoatY, w.X, w.Y);
+                        if (d < bestD) { bestD = d; beaconWreck = w; }
+                    }
+                }
+                Vector4 mythicVec = new Vector4(0.5f, 0.5f, 0.18f, 0f);
+                if (beaconWreck != null && !beaconWreck.Salvaged)
+                {
+                    Vector2 muv = WorldToViewportUV(beaconWreck.X, beaconWreck.Y, vpW, vpH);
+                    float rad = beaconWreck.Tier == LootRarity.Mythic ? 0.22f : 0.16f;
+                    mythicVec = new Vector4(muv.x, muv.y, rad, 0.92f);
+                }
+
+                // 锁定在场深渊巨妖或 2.5s 红涡预警点，令猩红破水预警永远在暗夜中触目惊心！
+                Vector4 bossVec = new Vector4(0.5f, 0.5f, 0.18f, 0f);
+                for (int i = 0; i < _sim.Monsters.Count; i++)
+                {
+                    var m = _sim.Monsters[i];
+                    if (m.Kind == SeaMonsterKind.KrakenBoss && (m.Alive || m.TelegraphTimer > 0f))
+                    {
+                        Vector2 buv = WorldToViewportUV(m.X, m.Y, vpW, vpH);
+                        bossVec = new Vector4(buv.x, buv.y, 0.21f, 0.94f);
+                        break;
+                    }
+                }
+
+                float darkAlpha = Mathf.Lerp(0.06f, 0.84f, danger);
+                if (_sim.Phase == VoyagePhase.CargoPacking) darkAlpha = Mathf.Min(darkAlpha, 0.42f);
+
+                _dynamicLightingMat.SetFloat(PropDarknessAlpha, darkAlpha);
+                _dynamicLightingMat.SetVector(PropBoatScreenUV, new Vector4(boatUv.x, boatUv.y, aspect, flicker));
+                _dynamicLightingMat.SetVector(PropBoatDirAndRange, new Vector4(Mathf.Cos(headRad), Mathf.Sin(headRad), beamLen, coneCos));
+                _dynamicLightingMat.SetVector(PropLighthouseUV, new Vector4(lhUv.x, lhUv.y, 0.25f, 0.94f));
+                _dynamicLightingMat.SetVector(PropMythicBeaconUV, mythicVec);
+                _dynamicLightingMat.SetVector(PropBossBeaconUV, bossVec);
+                _dynamicLightingMat.SetFloat(PropLightningFlash, flashVal);
+            }
+
+            // 5. 暴雨斜飞层（浅湾 0 透明度，置于动态光照下：探照灯束内雨丝清晰高亮，暗夜外围融入深海暴风！）
+            if (_stormRainImg != null)
+            {
+                float rainAlpha = danger < 0.28f ? 0f : Mathf.Clamp01((danger - 0.28f) / 0.65f) * 0.52f;
+                if (_sim.Phase != VoyagePhase.Sailing) rainAlpha *= 0.30f;
+                _stormRainImg.color = new Color(0.84f, 0.96f, 1f, rainAlpha);
+                if (rainAlpha > 0.01f)
+                {
+                    float rSpd = Mathf.Lerp(0.75f, 1.38f, danger);
+                    _rainScrollX = (_rainScrollX + dt * 0.56f * rSpd) % 1f;
+                    _rainScrollY = (_rainScrollY + dt * 1.62f * rSpd) % 1f;
+                    _stormRainImg.uvRect = new Rect(_rainScrollX, _rainScrollY, 1.35f, 2.15f);
+                }
+            }
+
+            // 6. 世界空间咆哮白浪冠滚涌池（进入涌浪/风暴水域即刻满海涌动大浪！）
+            int activeWaves = 0;
+            for (int i = 0; i < _stormWavePool.Count; i++)
+            {
+                var sw = _stormWavePool[i];
+                if (!sw.Img.gameObject.activeSelf) continue;
+                sw.Age += dt;
+                float u = sw.Age / Mathf.Max(0.1f, sw.Life);
+                if (u >= 1f) { sw.Img.gameObject.SetActive(false); continue; }
+                activeWaves++;
+                sw.WorldPos += sw.Vel * dt;
+                sw.Rt.anchoredPosition = sw.WorldPos;
+                float sc = Mathf.Lerp(0.60f, 1.18f, u);
+                sw.Rt.localScale = Vector3.one * sc;
+                float alpha = Mathf.Sin(u * Mathf.PI) * sw.PeakAlpha;
+                sw.Img.color = new Color(0.86f, 0.97f, 1f, alpha);
+            }
+            if (danger >= 0.28f && _sim.Phase == VoyagePhase.Sailing)
+            {
+                // 初入风暴或截图切换时立即补齐 4 朵活跃浪冠，保证画面即刻波涛汹涌！
+                int minWaves = danger >= 0.64f ? 5 : 3;
+                while (activeWaves < minWaves)
+                {
+                    SpawnStormWaveCrest(danger, UnityEngine.Random.Range(0.25f, 1.15f));
+                    activeWaves++;
+                }
+                _stormWaveSpawnAcc += dt * Mathf.Lerp(1.6f, 4.2f, danger);
+                if (_stormWaveSpawnAcc >= 1f)
+                {
+                    _stormWaveSpawnAcc -= 1f;
+                    SpawnStormWaveCrest(danger, 0f);
+                }
+            }
+
+            // 7. 风暴劈浪船首水花飞溅
+            if (danger >= 0.45f && _sim.BoatSpeed > 60f && _sim.Phase == VoyagePhase.Sailing)
+            {
+                _bowSprayAcc += dt * Mathf.Lerp(1.8f, 5.0f, danger);
+                if (_bowSprayAcc >= 1f)
+                {
+                    _bowSprayAcc -= 1f;
+                    float rad = _sim.BoatHeadingDeg * Mathf.Deg2Rad;
+                    Vector2 bowPos = new Vector2(_sim.BoatX + Mathf.Cos(rad) * 68f, _sim.BoatY + Mathf.Sin(rad) * 68f);
+                    SpawnWorldBurst("Vfx/fx_splash", bowPos, 86f, new Color(0.82f, 0.96f, 1f, 0.62f), 0.28f, 0.48f, 1.18f, 25f);
+                }
+            }
         }
 
         void UpdateCourseAndEscapeDots()
@@ -2036,14 +2483,21 @@ namespace BlueDiver.Game
             for (int i = 0; i < _courseDots.Count; i++)
             {
                 bool on = showCourse && usableLen > 90f;
+                if (on)
+                {
+                    float u = (i + scroll) / _courseDots.Count;
+                    float dAlong = Mathf.Lerp(62f, usableLen, u);
+                    Vector2 dp = boat + cDir * dAlong;
+                    if (IsOverlappingAnyWreckLabel(dp)) on = false;
+                    else
+                    {
+                        _courseDots[i].rectTransform.anchoredPosition = dp;
+                        _courseDots[i].color = _navTargetLighthouse
+                            ? new Color(0.32f, 1f, 0.64f, 0.85f)
+                            : new Color(1f, 0.88f, 0.42f, 0.78f);
+                    }
+                }
                 _courseDots[i].gameObject.SetActive(on);
-                if (!on) continue;
-                float u = (i + scroll) / _courseDots.Count;
-                float dAlong = Mathf.Lerp(62f, usableLen, u);
-                _courseDots[i].rectTransform.anchoredPosition = boat + cDir * dAlong;
-                _courseDots[i].color = _navTargetLighthouse
-                    ? new Color(0.32f, 1f, 0.64f, 0.85f)
-                    : new Color(1f, 0.88f, 0.42f, 0.78f);
             }
 
             Vector2 home = new Vector2(VoyageSim.LighthouseX, VoyageSim.LighthouseY);
@@ -2052,13 +2506,31 @@ namespace BlueDiver.Game
                            && (_sim.Dread >= 42f || _sim.Hold.GetFreeCellCount() <= 4);
             for (int i = 0; i < _escapeDots.Count; i++)
             {
-                _escapeDots[i].gameObject.SetActive(showEscape);
-                if (!showEscape) continue;
-                float u = (i + scroll) / _escapeDots.Count;
-                Vector2 dir = (home - boat).normalized;
-                float len = Mathf.Min(distHome - 80f, 440f);
-                _escapeDots[i].rectTransform.anchoredPosition = boat + dir * Mathf.Lerp(65f, len, u);
+                bool on = showEscape;
+                if (on)
+                {
+                    float u = (i + scroll) / _escapeDots.Count;
+                    Vector2 dir = (home - boat).normalized;
+                    float len = Mathf.Min(distHome - 80f, 440f);
+                    Vector2 dp = boat + dir * Mathf.Lerp(65f, len, u);
+                    if (IsOverlappingAnyWreckLabel(dp)) on = false;
+                    else _escapeDots[i].rectTransform.anchoredPosition = dp;
+                }
+                _escapeDots[i].gameObject.SetActive(on);
             }
+        }
+
+        bool IsOverlappingAnyWreckLabel(Vector2 worldPos)
+        {
+            if (_sim == null) return false;
+            for (int i = 0; i < _sim.Wrecks.Count; i++)
+            {
+                var w = _sim.Wrecks[i];
+                if (w.Salvaged) continue;
+                if (Mathf.Abs(worldPos.x - w.X) < 130f && Mathf.Abs(worldPos.y - (w.Y + 94f)) < 46f)
+                    return true;
+            }
+            return false;
         }
 
         void UpdateMiniRadar()
@@ -2100,11 +2572,15 @@ namespace BlueDiver.Game
             _hullCountText.color = _sim.HullHp <= 1 ? new Color(1f, 0.42f, 0.34f) : UiKit.BrightIvory;
 
             float d01 = Mathf.Clamp01(_sim.Dread / 100f);
-            _dreadBarFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.04f, 0.96f, Mathf.Max(0.06f, d01)), 0.84f);
-            _dreadBarFill.color = d01 >= 0.75f
+            float barRatio = Mathf.Max(d01, _sim.SeaDangerLevel * 0.85f);
+            _dreadBarFill.rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.04f, 0.96f, Mathf.Max(0.06f, barRatio)), 0.84f);
+            int tier = _sim.SeaStateTier;
+            _dreadBarFill.color = tier >= 2
                 ? new Color(1f, 0.24f, 0.22f)
-                : (d01 >= 0.42f ? new Color(1f, 0.74f, 0.22f) : Color.white);
-            _dreadText.text = d01 >= 0.78f ? "血潮狂暴" : $"暗潮 {Mathf.RoundToInt(_sim.Dread)}%";
+                : (tier == 1 ? new Color(1f, 0.74f, 0.22f) : Color.white);
+            _dreadText.text = tier >= 2
+                ? $"血潮风暴 {Mathf.RoundToInt(_sim.Dread)}%"
+                : (tier == 1 ? $"迷雾涌浪 {Mathf.RoundToInt(_sim.Dread)}%" : $"浅湾平潮 {Mathf.RoundToInt(_sim.Dread)}%");
 
             int val = _sim.TotalHaulValue;
             _haulValText.text = $"¥{val:N0}";

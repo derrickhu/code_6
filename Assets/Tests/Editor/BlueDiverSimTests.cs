@@ -215,5 +215,63 @@ namespace BlueDiver.Tests
             Assert.AreEqual(2, GameDefs.GetCannonBarrelCount(cannonLv));
             Assert.Greater(GameDefs.GetCannonDamage(cannonLv), GameDefs.GetCannonDamage(1));
         }
+
+        [Test]
+        public void VoyageSim_ProgressiveSeaDanger_MythicMaelstromHeist_AndStormSwell_EscalateCleanly()
+        {
+            var p = new PlayerProgress { WinchLevel = 2 };
+            var sim = new VoyageSim(p, seed: 123);
+
+            // 1) 南方灯塔避风浅湾：应为 0 阶「浅湾平潮」，波涛平稳零横推漂流！
+            Assert.AreEqual(0, sim.SeaStateTier, "开局南湾灯塔区应为 0 阶浅湾平潮");
+            Assert.Less(sim.SeaDangerLevel, 0.25f);
+            sim.Step(0.05f, 0f, 0f, out _, out _);
+            Assert.AreEqual(0f, sim.StormSwellX, 0.001f);
+            Assert.AreEqual(0f, sim.StormSwellY, 0.001f);
+
+            // 2) 驶入中海携带珍奇战利品：进入 1 阶「迷雾涌浪」并产生风浪涌流
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("mutant_angler"), 4600, false));
+            sim.PlaceBoatForShowcase(0f, 160f, 90f, -1, forceDread: 38f);
+            Assert.AreEqual(1, sim.SeaStateTier, "中海携宝应进入 1 阶迷雾涌浪");
+
+            // 3) 深入北方风暴海沟起吊传世大红沉船：瞬间升级 2 阶「血潮风暴」、苏醒深渊漩涡 + 雷暴 + 红涡巨妖护宝！
+            var mythicWreck = sim.Wrecks[sim.Wrecks.Count - 1];
+            mythicWreck.Tier = LootRarity.Mythic;
+            mythicWreck.Salvaged = false;
+            mythicWreck.HoistProgress = 0.0f;
+            mythicWreck.X = 0f;
+            mythicWreck.Y = 560f;
+            sim.PlaceBoatForShowcase(mythicWreck.X - 110f, mythicWreck.Y - 90f, 45f, -1, forceDread: 68f);
+
+            bool sawMaelstrom = false;
+            bool sawLightning = false;
+            bool sawBossTelegraph = false;
+            for (int i = 0; i < 6; i++)
+            {
+                sim.Step(0.05f, 0f, 0f, out _, out _);
+                for (int e = 0; e < sim.FrameEvents.Count; e++)
+                {
+                    if (sim.FrameEvents[e].Kind == SimEventKind.MaelstromAwakened) sawMaelstrom = true;
+                    if (sim.FrameEvents[e].Kind == SimEventKind.LightningStrike) sawLightning = true;
+                    if (sim.FrameEvents[e].Kind == SimEventKind.BossTelegraph) sawBossTelegraph = true;
+                }
+            }
+            Assert.AreEqual(2, sim.SeaStateTier, "北方海沟起吊传世大红应升级至 2 阶血潮风暴");
+            Assert.GreaterOrEqual(sim.SeaDangerLevel, 0.72f);
+            Assert.AreEqual(mythicWreck.Id, sim.ActiveMaelstromWreckId, "起吊大红应激活深渊漩涡");
+            Assert.IsTrue(sim.IsHoistUnderHighTension, "大红深渊漩涡起吊应处于高张力状态");
+            Assert.IsTrue(sawMaelstrom, "大红沉船锁链应触发 MaelstromAwakened 事件");
+            Assert.IsTrue(sawLightning, "大红漩涡苏醒应触发风暴雷电事件");
+            Assert.IsTrue(sawBossTelegraph, "大红起吊应自动唤醒 2.5s 深渊巨妖红涡护宝");
+            Assert.Greater(System.Math.Abs(sim.StormSwellX) + System.Math.Abs(sim.StormSwellY), 0.1f, "风暴海区应施加真实涌浪动力学推涌");
+
+            // 4) 脱链滑落测试：拉远至断链外时，起吊进度缓慢滑落而非瞬间归零
+            float progBeforeSlip = mythicWreck.HoistProgress;
+            Assert.Greater(progBeforeSlip, 0.04f);
+            sim.PlaceBoatForShowcase(mythicWreck.X, mythicWreck.Y - 340f, 90f, -1, forceDread: 68f);
+            for (int i = 0; i < 6; i++) sim.Step(0.05f, 0f, 0f, out _, out _);
+            Assert.Less(mythicWreck.HoistProgress, progBeforeSlip, "脱离锚链最大半径后起吊进度应缓慢滑落");
+            Assert.Greater(mythicWreck.HoistProgress, 0f, "滑落应渐进保留部分进度而非瞬间清零");
+        }
     }
 }

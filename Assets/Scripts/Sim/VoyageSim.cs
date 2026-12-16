@@ -32,6 +32,8 @@ namespace BlueDiver.Sim
         BossBreached = 8,
         BoatHit = 9,
         SonarBlast = 10,
+        LightningStrike = 11,
+        MaelstromAwakened = 12,
     }
 
     public struct SimCombatEvent
@@ -181,6 +183,13 @@ namespace BlueDiver.Sim
         public float InvulnTimer { get; private set; }
 
         public float Dread { get; private set; } // 0..100 暗潮涨潮压力值
+        public float SeaDangerLevel { get; private set; } // 0..1 连续海况凶险度（地理深水 + 携带宝物估值 + 暗潮压力 + 漩涡风暴）
+        public int SeaStateTier => SeaDangerLevel < 0.30f ? 0 : (SeaDangerLevel < 0.64f ? 1 : 2); // 0=浅湾平潮, 1=迷雾涌浪, 2=血潮风暴
+        public string SeaStateLabel => SeaStateTier == 0 ? "浅湾平潮" : (SeaStateTier == 1 ? "迷雾涌浪" : "血潮风暴");
+        public float StormSwellX { get; private set; }
+        public float StormSwellY { get; private set; }
+        public int ActiveMaelstromWreckId { get; private set; } = -1;
+        public bool IsHoistUnderHighTension { get; private set; }
         public float ElapsedTime { get; private set; }
         public float ExtractCharge { get; private set; }
         public float SonarCooldown { get; private set; }
@@ -218,6 +227,7 @@ namespace BlueDiver.Sim
         bool _boss1Triggered;
         bool _boss2Triggered;
         float _respawnCheckTimer;
+        float _lightningTimer = 4.2f;
 
         public VoyageSim(PlayerProgress progress, int? seed = null)
         {
@@ -234,6 +244,7 @@ namespace BlueDiver.Sim
             BoatHeadingDeg = 90f;
 
             GenerateSeaArena();
+            RefreshSeaDangerState();
         }
 
         void GenerateSeaArena()
@@ -412,13 +423,16 @@ namespace BlueDiver.Sim
 
             float worldScale = Phase == VoyagePhase.Sailing ? 1.0f : 0.22f;
 
-            // 1. 船体移动与实景绝壁边界平滑滑行
+            // 1. 船体移动与实景绝壁边界平滑滑行 + 三阶海况波涛动力学
             if (Phase == VoyagePhase.Sailing)
             {
+                RefreshSeaDangerState();
                 StepBoatMovement(dt, moveX, moveY);
                 StepLiveWreckHoisting(dt);
                 StepAutoHarpoonCannon();
                 StepLighthouseAndTidePressure(dt);
+                RefreshSeaDangerState();
+                StepStormLightning(dt);
                 if (Phase != VoyagePhase.Sailing) return;
             }
 
@@ -460,6 +474,45 @@ namespace BlueDiver.Sim
             float rad = BoatHeadingDeg * (float)(Math.PI / 180.0);
             float rawX = BoatX + (float)Math.Cos(rad) * BoatSpeed * dt;
             float rawY = BoatY + (float)Math.Sin(rad) * BoatSpeed * dt;
+
+            // 1B. 波涛涌浪横摇漂流（浅湾平潮=0 绝对平稳，进入迷雾涌浪/血潮风暴后船身受真实风浪暗流推涌！）
+            if (SeaDangerLevel >= 0.25f)
+            {
+                float swellAmp = Clamp((SeaDangerLevel - 0.22f) / 0.78f, 0f, 1f) * 34f;
+                StormSwellX = (float)Math.Sin(ElapsedTime * 1.45f + BoatY * 0.0055f) * swellAmp;
+                StormSwellY = (float)Math.Cos(ElapsedTime * 1.12f + BoatX * 0.0048f) * (swellAmp * 0.72f);
+                // 仅在主动航行或风暴深海时施加体感涌浪漂流，避免静止锚泊误触
+                float driftWeight = mag > 0.08f ? 1.0f : (SeaDangerLevel >= 0.58f ? 0.65f : 0.25f);
+                rawX += StormSwellX * driftWeight * dt;
+                rawY += StormSwellY * driftWeight * dt;
+            }
+            else
+            {
+                StormSwellX = 0f;
+                StormSwellY = 0f;
+            }
+
+            // 1C. 传世大红深渊漩涡牵引：起吊大红沉船时，沉船下方苏醒狂暴暗潮漩涡产生切向旋流+温和回吸，迫使船长绕涡走位！
+            if (ActiveMaelstromWreckId >= 0)
+            {
+                var mw = FindWreck(ActiveMaelstromWreckId);
+                if (mw != null && !mw.Salvaged)
+                {
+                    float mx = mw.X - rawX;
+                    float my = mw.Y - rawY;
+                    float md = (float)Math.Sqrt(mx * mx + my * my);
+                    if (md > 1f && md < WreckTetherMaxRadius + 80f)
+                    {
+                        float ux = mx / md;
+                        float uy = my / md;
+                        // 逆时针切向旋流 + 轻度向心吸力（由 minWreckStandOff 保证绝不压叠沉船！）
+                        float swirl = 42f;
+                        float pull = md > 125f ? 22f : 0f;
+                        rawX += (-uy * swirl + ux * pull) * dt;
+                        rawY += (ux * swirl + uy * pull) * dt;
+                    }
+                }
+            }
 
             float minX = -SeaHalfW + CliffMarginX;
             float maxX = SeaHalfW - CliffMarginX;
@@ -532,12 +585,71 @@ namespace BlueDiver.Sim
             BoatY = Clamp(nextY, minY, maxY);
         }
 
-        public void PlaceBoatForShowcase(float x, float y, float headingDeg = 90f, int activeHoistWreckId = -1)
+        public void PlaceBoatForShowcase(float x, float y, float headingDeg = 90f, int activeHoistWreckId = -1, float? forceDread = null)
         {
             BoatX = Clamp(x, -SeaHalfW + CliffMarginX, SeaHalfW - CliffMarginX);
             BoatY = Clamp(y, SeaMinY + CliffMarginY, SeaMaxY - CliffMarginY);
             BoatHeadingDeg = headingDeg;
             ActiveHoistWreckId = activeHoistWreckId;
+            if (forceDread.HasValue) Dread = Clamp(forceDread.Value, 0f, 100f);
+            var hw = FindWreck(activeHoistWreckId);
+            ActiveMaelstromWreckId = (hw != null && !hw.Salvaged && hw.Tier == LootRarity.Mythic) ? hw.Id : -1;
+            IsHoistUnderHighTension = hw != null && !hw.Salvaged && (hw.Tier == LootRarity.Mythic || Dist(BoatX, BoatY, hw.X, hw.Y) > 186f);
+            RefreshSeaDangerState();
+        }
+
+        public void RefreshSeaDangerState()
+        {
+            // 1) 地理深度险度：南湾灯塔(-585..-300)=平静浅湾，中海(-120..+240)=迷雾涌浪，北海沟(+340..+880)=凶险风暴深渊
+            float geo01 = Clamp((BoatY - (-300f)) / 820f, 0f, 1f);
+            // 2) 贪婪负重险度：携带越昂贵的秘宝，暗潮越疯狂反扑！
+            float greed01 = Clamp(TotalHaulValue / 22000f, 0f, 1f);
+            // 3) 暗潮涨潮险度
+            float dread01 = Clamp(Dread / 100f, 0f, 1f);
+            // 4) 灯塔避风湾守护衰减：驶回南边灯塔避风湾时风平浪静、灯光重回澄明温暖！
+            float distLight = Dist(BoatX, BoatY, LighthouseX, LighthouseY);
+            float harborCalm = Clamp((distLight - (LighthouseSafeRadius * 0.88f)) / 215f, 0f, 1f);
+
+            float rawDanger = Clamp(
+                geo01 * 0.50f + dread01 * 0.36f + greed01 * 0.28f + (Hold.HasMythicLoot() ? 0.14f : 0f),
+                0f, 1f);
+
+            // 正在起吊传世大红沉船时，深渊漩涡直接将局部海况推升至狂暴风暴态！
+            if (ActiveMaelstromWreckId >= 0)
+            {
+                var mw = FindWreck(ActiveMaelstromWreckId);
+                if (mw != null && !mw.Salvaged)
+                    rawDanger = Math.Max(rawDanger, 0.78f);
+                else
+                    ActiveMaelstromWreckId = -1;
+            }
+
+            SeaDangerLevel = Clamp(rawDanger * harborCalm, 0f, 1f);
+        }
+
+        void StepStormLightning(float dt)
+        {
+            if (SeaDangerLevel < 0.52f)
+            {
+                _lightningTimer = Math.Max(_lightningTimer, 2.2f);
+                return;
+            }
+            _lightningTimer -= dt;
+            if (_lightningTimer <= 0f)
+            {
+                _lightningTimer = SeaDangerLevel >= 0.76f
+                    ? (4.2f + (float)_rng.NextDouble() * 3.0f)
+                    : (6.5f + (float)_rng.NextDouble() * 3.5f);
+                float lx = Clamp(BoatX + (float)(_rng.NextDouble() * 2.0 - 1.0) * 240f, -SeaHalfW + 120f, SeaHalfW - 120f);
+                float ly = Clamp(BoatY + 110f + (float)_rng.NextDouble() * 210f, SeaMinY + 200f, SeaMaxY - 90f);
+                FrameEvents.Add(new SimCombatEvent
+                {
+                    Kind = SimEventKind.LightningStrike,
+                    X = lx,
+                    Y = ly,
+                    Value = SeaStateTier,
+                });
+            }
         }
 
         void StepLiveWreckHoisting(float dt)
@@ -556,7 +668,7 @@ namespace BlueDiver.Sim
                 }
             }
 
-            // 自动抛链挂载最近沉船（零点转盘 QTE，靠近即刻开吊！）
+            // 自动抛链挂载最近沉船（零点转盘 QTE，按宝物等级梯度递增挑战：浅湾古器轻松起吊 -> 秘箱引锯齿鲨伏击 -> 传世大红苏醒深渊漩涡+雷暴+巨妖守护！）
             WreckNode activeWreck = FindWreck(ActiveHoistWreckId);
             if (activeWreck == null || activeWreck.Salvaged || Dist(BoatX, BoatY, activeWreck.X, activeWreck.Y) > WreckTetherMaxRadius)
             {
@@ -566,59 +678,134 @@ namespace BlueDiver.Sim
                     activeWreck = FindWreck(ActiveHoistWreckId);
                     if (activeWreck != null)
                     {
+                        bool isMythicWreck = activeWreck.Tier == LootRarity.Mythic;
+                        bool isHeavyWreck = isMythicWreck || activeWreck.Tier == LootRarity.Epic || activeWreck.IsLockedChestWreck;
+                        ActiveMaelstromWreckId = isMythicWreck ? activeWreck.Id : -1;
+
                         FrameEvents.Add(new SimCombatEvent
                         {
                             Kind = SimEventKind.HoistStarted,
                             X = activeWreck.X,
                             Y = activeWreck.Y,
-                            Label = activeWreck.Tier == LootRarity.Mythic ? "正在起吊传世大红沉船！" : "锚链锁定，边打怪边起吊！"
+                            Value = (int)activeWreck.Tier,
+                            IsCrit = isMythicWreck,
+                            Label = isMythicWreck
+                                ? "大红沉船锁链！深渊漩涡苏醒！"
+                                : (isHeavyWreck ? "重宝起吊！锯齿鲨群正在围攻！" : "锚链锁定，边打怪边起吊！")
                         });
+                        if (isMythicWreck)
+                        {
+                            FrameEvents.Add(new SimCombatEvent
+                            {
+                                Kind = SimEventKind.MaelstromAwakened,
+                                X = activeWreck.X,
+                                Y = activeWreck.Y,
+                                Label = "血潮漩涡苏醒！"
+                            });
+                            FrameEvents.Add(new SimCombatEvent
+                            {
+                                Kind = SimEventKind.LightningStrike,
+                                X = activeWreck.X,
+                                Y = activeWreck.Y + 120f,
+                                Value = 2,
+                            });
+                            SetBanner("大红沉船！风暴漩涡苏醒，边绕涡边激战！", 2.6f);
+                        }
+                        else if (isHeavyWreck)
+                        {
+                            SetBanner("重宝起吊！守宝巨鲨正在扑来！", 2.2f);
+                        }
                         AlertMonstersForHoist(activeWreck);
                     }
                 }
                 else
                 {
                     ActiveHoistWreckId = -1;
+                    ActiveMaelstromWreckId = -1;
                     activeWreck = null;
                 }
             }
 
-            // 未连接中的沉船起吊进度缓慢回落，不瞬间清零
+            // 未连接中的沉船起吊进度缓慢回落（重宝链条张力大，脱链后缓慢滑落，鼓励绕船缠斗！）
             for (int i = 0; i < Wrecks.Count; i++)
             {
                 var w = Wrecks[i];
                 if (w.Salvaged || w.Id == ActiveHoistWreckId) continue;
-                if (w.HoistProgress > 0f) w.HoistProgress = Math.Max(0f, w.HoistProgress - dt * 0.25f);
+                float slipRate = (w.Tier == LootRarity.Mythic || w.Tier == LootRarity.Epic || w.IsLockedChestWreck) ? 0.14f : 0.22f;
+                if (w.HoistProgress > 0f) w.HoistProgress = Math.Max(0f, w.HoistProgress - dt * slipRate);
             }
 
             if (activeWreck != null)
             {
-                float hoistDur = GameDefs.GetLiveHoistDuration(Progress.WinchLevel)
-                    * (activeWreck.Tier == LootRarity.Mythic ? 1.25f : 1.0f);
+                ActiveMaelstromWreckId = activeWreck.Tier == LootRarity.Mythic ? activeWreck.Id : -1;
+                float distToWreck = Dist(BoatX, BoatY, activeWreck.X, activeWreck.Y);
+                IsHoistUnderHighTension = activeWreck.Tier == LootRarity.Mythic || distToWreck > 186f;
+
+                float tierMul = activeWreck.Tier == LootRarity.Mythic
+                    ? 1.45f
+                    : ((activeWreck.Tier == LootRarity.Epic || activeWreck.IsLockedChestWreck) ? 1.12f : 0.78f);
+                float hoistDur = GameDefs.GetLiveHoistDuration(Progress.WinchLevel) * tierMul;
                 activeWreck.HoistProgress = Math.Min(1f, activeWreck.HoistProgress + dt / hoistDur);
                 if (activeWreck.HoistProgress >= 1f)
                 {
                     CompleteLiveHoist(activeWreck);
                 }
             }
+            else
+            {
+                ActiveMaelstromWreckId = -1;
+                IsHoistUnderHighTension = false;
+            }
         }
 
         void AlertMonstersForHoist(WreckNode w)
         {
+            bool isMythic = w.Tier == LootRarity.Mythic;
+            bool isHeavy = isMythic || w.Tier == LootRarity.Epic || w.IsLockedChestWreck;
+            int maxAlert = isMythic ? 4 : (isHeavy ? 3 : 2);
+            float alertRad = isMythic ? 720f : (isHeavy ? 620f : 520f);
+
             int alerted = 0;
             for (int i = 0; i < Monsters.Count; i++)
             {
                 var m = Monsters[i];
                 if (!m.Alive || m.TelegraphTimer > 0f) continue;
-                if (Dist(m.X, m.Y, w.X, w.Y) <= 560f)
+                if (Dist(m.X, m.Y, w.X, w.Y) <= alertRad)
                 {
                     m.Alerted = true;
                     alerted++;
-                    if (alerted >= 2) break;
+                    if (alerted >= maxAlert) break;
                 }
             }
-            // 若沉船周围怪已清光，从远处边缘游来 1 只巡逻鱼怪制造护吊节奏
-            if (alerted == 0 && CountAliveMinions() < 7)
+
+            // 按宝物层级精确配置护宝伏击，确保珍奇/大红绝非白捡！
+            if (isMythic)
+            {
+                // 若当前场上尚无活跃或预警中的深渊巨妖，大红锁链瞬间唤醒 2.5s 红涡巨妖护宝！
+                bool anyBossActive = false;
+                for (int i = 0; i < Monsters.Count; i++)
+                    if (Monsters[i].Kind == SeaMonsterKind.KrakenBoss && (Monsters[i].Alive || Monsters[i].TelegraphTimer > 0f))
+                    { anyBossActive = true; break; }
+                if (!anyBossActive && Dist(BoatX, BoatY, LighthouseX, LighthouseY) > LighthouseSafeRadius + 80f)
+                {
+                    _boss1Triggered = true;
+                    SpawnBossWithTelegraph(Dread >= 65f);
+                }
+                if (CountAliveMinions() < 8)
+                {
+                    float ang = (float)(_rng.NextDouble() * Math.PI * 2.0);
+                    var shark = SpawnPatrolMob(w.X + (float)Math.Cos(ang) * 340f, w.Y + (float)Math.Sin(ang) * 340f, SeaMonsterKind.SawShark);
+                    shark.Alerted = true;
+                }
+            }
+            else if (isHeavy && alerted < 2 && CountAliveMinions() < 8)
+            {
+                // 珍奇/秘箱沉船触发锯齿巨鲨护宝伏击
+                float ang = (float)(_rng.NextDouble() * Math.PI * 2.0);
+                var shark = SpawnPatrolMob(w.X + (float)Math.Cos(ang) * 360f, w.Y + (float)Math.Sin(ang) * 360f, SeaMonsterKind.SawShark);
+                shark.Alerted = true;
+            }
+            else if (alerted == 0 && CountAliveMinions() < 7)
             {
                 float ang = (float)(_rng.NextDouble() * Math.PI * 2.0);
                 var mob = SpawnPatrolMob(w.X + (float)Math.Cos(ang) * 390f, w.Y + (float)Math.Sin(ang) * 390f, SeaMonsterKind.Piranha);
@@ -631,6 +818,8 @@ namespace BlueDiver.Sim
             w.Salvaged = true;
             w.HoistProgress = 1f;
             ActiveHoistWreckId = -1;
+            ActiveMaelstromWreckId = -1;
+            IsHoistUnderHighTension = false;
 
             LootDef lootDef = RollLootFromWreck(w, false);
             int val = (int)Math.Round(lootDef.BaseValue * Zone.ValueMultiplier);
@@ -947,6 +1136,13 @@ namespace BlueDiver.Sim
                             X = m.X,
                             Y = m.Y,
                             Label = "深渊巨妖破水而出！"
+                        });
+                        FrameEvents.Add(new SimCombatEvent
+                        {
+                            Kind = SimEventKind.LightningStrike,
+                            X = m.X,
+                            Y = m.Y + 90f,
+                            Value = 2,
                         });
                         SetBanner("深渊巨妖破水而出！", 2.4f);
                     }

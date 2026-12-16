@@ -43,6 +43,7 @@ namespace BlueDiver.EditorTools
             {
                 ActivateWeChat();
                 EnsureConfig();
+                ShaderBundleGuard.EnsureAll();
                 ApplyLoadingCover("--prepare-only");
                 EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Main.scene", true) };
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);

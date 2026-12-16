@@ -13,7 +13,7 @@ namespace BlueDiver.EditorTools
     /// </summary>
     public sealed class ArtImporter : AssetPostprocessor
     {
-        public override uint GetVersion() => 11;
+        public override uint GetVersion() => 12;
 
         void OnPreprocessAudio()
         {
@@ -43,7 +43,7 @@ namespace BlueDiver.EditorTools
             ti.alphaIsTransparency = true;
             ti.filterMode = FilterMode.Bilinear;
             string name = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
-            ti.wrapMode = (name == "bg_ocean_tile" || name == "ui_winch_chain" || name == "sea_cliff_wall")
+            ti.wrapMode = (name == "bg_ocean_tile" || name == "ui_winch_chain" || name == "sea_cliff_wall" || name == "fx_storm_rain")
                 ? TextureWrapMode.Repeat
                 : TextureWrapMode.Clamp;
             ti.npotScale = TextureImporterNPOTScale.None;
