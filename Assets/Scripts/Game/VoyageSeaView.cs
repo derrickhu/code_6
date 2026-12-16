@@ -29,7 +29,10 @@ namespace BlueDiver.Game
         RectTransform _worldRoot;
         RectTransform _oceanLayer;
         RectTransform _cliffLayer;
+        RectTransform _perimeterMistLayer;
         RectTransform _wakeLayer;
+        readonly List<MistDriftNode> _mistDriftNodes = new List<MistDriftNode>();
+        readonly List<SurfAnimNode> _surfAnimNodes = new List<SurfAnimNode>();
         RectTransform _pathLayer;
         RectTransform _reefLayer;
         RectTransform _wreckLayer;
@@ -234,6 +237,26 @@ namespace BlueDiver.Game
             public Color BaseColor;
         }
 
+        sealed class MistDriftNode
+        {
+            public RectTransform Rt;
+            public Image Img;
+            public Vector2 BasePos;
+            public float Phase;
+            public float AmpX;
+            public float BaseAlpha;
+            public float RotSpeed;
+        }
+
+        sealed class SurfAnimNode
+        {
+            public RectTransform Rt;
+            public Image Img;
+            public float Phase;
+            public float BaseScale;
+            public float RotSpeed;
+        }
+
         public static VoyageSeaView Create(Transform parent, BlueDiverApp app)
         {
             var rt = UiKit.CreateRect("VoyageSeaView", parent);
@@ -260,7 +283,7 @@ namespace BlueDiver.Game
             _worldRoot.anchorMax = new Vector2(0.5f, 0.5f);
             _worldRoot.sizeDelta = Vector2.zero;
 
-            // 手绘无缝深海油彩水纹平铺底面（严格覆盖海域范围，外围由火山绝壁峭壁封边！）
+            // 无缝延展至天际的深海油彩大洋底面（外拓 +3200px，任何全面屏与边缘视角彻底零黑屏露底！）
             _oceanLayer = UiKit.CreateRect("OceanSurface", _worldRoot);
             var oceanImg = _oceanLayer.gameObject.AddComponent<Image>();
             oceanImg.sprite = UiKit.LoadArtSprite("Bg/bg_ocean_tile");
@@ -268,8 +291,8 @@ namespace BlueDiver.Game
             oceanImg.pixelsPerUnitMultiplier = 0.72f;
             oceanImg.color = new Color(0.72f, 0.80f, 0.88f, 1f);
             oceanImg.raycastTarget = false;
-            float arenaW = VoyageSim.SeaHalfW * 2f + 160f;
-            float arenaH = (VoyageSim.SeaMaxY - VoyageSim.SeaMinY) + 160f;
+            float arenaW = VoyageSim.SeaHalfW * 2f + 3200f;
+            float arenaH = (VoyageSim.SeaMaxY - VoyageSim.SeaMinY) + 3200f;
             _oceanLayer.sizeDelta = new Vector2(arenaW, arenaH);
             _oceanLayer.anchoredPosition = new Vector2(0f, (VoyageSim.SeaMinY + VoyageSim.SeaMaxY) * 0.5f);
 
@@ -289,13 +312,14 @@ namespace BlueDiver.Game
             _wakeLayer = UiKit.CreateRect("WakeLayer", _worldRoot);
             _pathLayer = UiKit.CreateRect("PathLayer", _worldRoot);
             _reefLayer = UiKit.CreateRect("ReefLayer", _worldRoot);
-            _cliffLayer = UiKit.CreateRect("CliffPerimeter", _worldRoot);
+            _cliffLayer = UiKit.CreateRect("ArchipelagoPerimeter", _worldRoot);
             _wreckLayer = UiKit.CreateRect("WreckLayer", _worldRoot);
             _monsterLayer = UiKit.CreateRect("MonsterLayer", _worldRoot);
             _projectileLayer = UiKit.CreateRect("ProjectileLayer", _worldRoot);
             _worldFxLayer = UiKit.CreateRect("WorldFxLayer", _worldRoot);
+            _perimeterMistLayer = UiKit.CreateRect("PerimeterMistLayer", _worldRoot);
 
-            BuildSeaCliffPerimeter();
+            BuildNaturalArchipelagoBoundary();
 
             var glintDotSp = UiKit.LoadArtSprite("Vfx/fx_bubble_glow");
             var wreckGlintSp = UiKit.LoadArtSprite("Vfx/fx_wreck_glint");
@@ -457,63 +481,167 @@ namespace BlueDiver.Game
             BuildSinkingRescueModal();
         }
 
-        /// <summary>沿海域四边铺设实体手绘火山玄武岩绝壁海界墙，让玩家肉眼清晰感知边界，彻底消灭“隐形空气墙”！</summary>
-        void BuildSeaCliffPerimeter()
+        /// <summary>
+        /// 业界顶级《渔帆暗涌》式自然环岛群礁 + 远海迷雾 + 涌动暗流海界：
+        /// 彻底消灭人工直尺石墙与底部黑屏露底！以错落松林火山小岛、沉船礁崖、低潮连礁、
+        /// 远景迷雾岛影与缓缓漂流的月光海雾自然包裹整片可航港湾。
+        /// </summary>
+        void BuildNaturalArchipelagoBoundary()
         {
-            var cliffSp = UiKit.LoadArtSprite("Sprites/sea_cliff_wall");
+            _mistDriftNodes.Clear();
+            _surfAnimNodes.Clear();
+
+            var islandA = UiKit.LoadArtSprite("Sprites/island_archipelago_a"); // 弯月松林火山岛
+            var islandB = UiKit.LoadArtSprite("Sprites/island_archipelago_b"); // 三峰尖礁岩柱
+            var islandC = UiKit.LoadArtSprite("Sprites/island_archipelago_c"); // 沉船残骸礁岛
+            var islandD = UiKit.LoadArtSprite("Sprites/island_archipelago_d"); // 低潮连礁弧带
             var reefA = UiKit.LoadArtSprite("Sprites/sea_reef_a");
             var reefB = UiKit.LoadArtSprite("Sprites/sea_reef_b");
-            float midY = (VoyageSim.SeaMinY + VoyageSim.SeaMaxY) * 0.5f;
-            float spanW = VoyageSim.SeaHalfW * 2f + 260f;
-            float spanH = (VoyageSim.SeaMaxY - VoyageSim.SeaMinY) + 260f;
+            var surfSp = UiKit.LoadArtSprite("Vfx/fx_reef_surf_ring");
+            var undertowSp = UiKit.LoadArtSprite("Vfx/fx_ocean_undertow");
+            var mistBankSp = UiKit.LoadArtSprite("Vfx/fx_sea_mist_bank");
+            var mistSwirlSp = UiKit.LoadArtSprite("Vfx/fx_sea_mist_swirl");
 
-            // 外圈深渊暗岩遮挡带（紧贴绝壁底座零缝隙衔接，绝壁之外不再露出海面！）
-            CreateAbyssMask("MaskNorth", new Vector2(0f, VoyageSim.SeaMaxY + 392f), new Vector2(spanW + 1200f, 620f));
-            CreateAbyssMask("MaskSouth", new Vector2(0f, VoyageSim.SeaMinY - 396f), new Vector2(spanW + 1200f, 620f));
-            CreateAbyssMask("MaskWest", new Vector2(-VoyageSim.SeaHalfW - 392f, midY), new Vector2(620f, spanH + 1200f));
-            CreateAbyssMask("MaskEast", new Vector2(VoyageSim.SeaHalfW + 392f, midY), new Vector2(620f, spanH + 1200f));
+            Sprite[] pool = { islandA, islandB, islandC, islandD };
+            Color distantTint = new Color(0.56f, 0.72f, 0.82f, 0.78f);
 
-            // 四条实绘拍岸浪花火山玄武岩峭壁边墙
-            CreateCliffWallStrip("NorthCliff", cliffSp, new Vector2(0f, VoyageSim.SeaMaxY + 42f), new Vector2(spanW, 152f), 0f, Color.white);
-            CreateCliffWallStrip("SouthCliff", cliffSp, new Vector2(0f, VoyageSim.SeaMinY - 46f), new Vector2(spanW, 152f), 180f, Color.white);
-            CreateCliffWallStrip("WestCliff", cliffSp, new Vector2(-VoyageSim.SeaHalfW - 42f, midY), new Vector2(spanH, 152f), 90f, Color.white);
-            CreateCliffWallStrip("EastCliff", cliffSp, new Vector2(VoyageSim.SeaHalfW + 42f, midY), new Vector2(spanH, 152f), -90f, Color.white);
+            // 1. 南方避风灯塔海湾（自然 U 形环抱港湾：左右松林峭岛夹峙、正南低潮散礁与开阔暮海自然淡入迷雾，绝无生硬黑底直墙！）
+            PlaceNaturalIsland("SouthCove_SW_Pine", islandA, new Vector2(-465f, -775f), 360f, false, Color.white, surfSp, 0.3f);
+            PlaceNaturalIsland("SouthCove_SE_Pine", islandA, new Vector2(475f, -758f), 350f, true, Color.white, surfSp, 1.8f);
+            PlaceNaturalIsland("SouthCove_SW_Arc", islandD, new Vector2(-235f, -855f), 270f, false, new Color(0.90f, 0.95f, 0.98f, 0.96f), surfSp, 2.5f);
+            PlaceNaturalIsland("SouthCove_SE_Arc", islandD, new Vector2(248f, -868f), 265f, true, new Color(0.90f, 0.95f, 0.98f, 0.96f), surfSp, 3.9f);
+            PlaceNaturalIsland("SouthCove_CenterShoal", reefB, new Vector2(-12f, -948f), 210f, false, distantTint, undertowSp, 0.9f);
+            PlaceNaturalIsland("SouthCove_FarW", islandC, new Vector2(-735f, -685f), 340f, false, Color.white, surfSp, 4.4f);
+            PlaceNaturalIsland("SouthCove_FarE", islandB, new Vector2(745f, -660f), 330f, true, Color.white, surfSp, 5.1f);
+            // 南海远景迷雾岛影（大气透视，让下方视界像真正的辽阔群岛！）
+            PlaceNaturalIsland("SouthVista_W", islandB, new Vector2(-620f, -1045f), 320f, true, distantTint, null, 0f);
+            PlaceNaturalIsland("SouthVista_E", islandC, new Vector2(610f, -1060f), 330f, false, distantTint, null, 0f);
 
-            // 四角巨型礁崖封角强化
-            Vector2[] corners =
+            // 2. 西侧与东侧有机波浪形环岛礁链（随正弦弯折起伏 ±72px，大中小岛错落，彻底告别直线围栏！）
+            float[] sideYs = { -420f, -170f, 90f, 350f, 610f, 860f };
+            for (int i = 0; i < sideYs.Length; i++)
             {
-                new Vector2(-VoyageSim.SeaHalfW, VoyageSim.SeaMaxY),
-                new Vector2(VoyageSim.SeaHalfW, VoyageSim.SeaMaxY),
-                new Vector2(-VoyageSim.SeaHalfW, VoyageSim.SeaMinY),
-                new Vector2(VoyageSim.SeaHalfW, VoyageSim.SeaMinY),
-            };
-            for (int i = 0; i < corners.Length; i++)
-            {
-                var c = UiKit.CreateImage("CornerCrag_" + i, _cliffLayer, i % 2 == 0 ? reefA : reefB, Color.white);
-                c.raycastTarget = false;
-                c.rectTransform.sizeDelta = new Vector2(240f, 220f);
-                c.rectTransform.anchoredPosition = corners[i];
+                float y = sideYs[i];
+                float waveW = Mathf.Sin(i * 1.35f + 0.4f) * 62f;
+                float waveE = Mathf.Cos(i * 1.25f + 0.9f) * 62f;
+                Sprite spW = pool[(i + 1) % pool.Length];
+                Sprite spE = pool[(i + 2) % pool.Length];
+                float szW = 285f + (i % 3) * 38f;
+                float szE = 295f + ((i + 1) % 3) * 36f;
+
+                PlaceNaturalIsland($"WestReef_{i}", spW, new Vector2(-VoyageSim.SeaHalfW - 115f + waveW, y), szW, i % 2 == 1, Color.white,
+                    i % 2 == 0 ? surfSp : undertowSp, i * 1.1f);
+                PlaceNaturalIsland($"EastReef_{i}", spE, new Vector2(VoyageSim.SeaHalfW + 115f + waveE, y + 35f), szE, i % 2 == 0, Color.white,
+                    i % 2 == 1 ? surfSp : undertowSp, i * 1.4f + 2.0f);
+
+                // 外圈远景暗蓝雾岛（营造无尽海湾纵深）
+                if (i % 2 == 0)
+                {
+                    PlaceNaturalIsland($"WestVista_{i}", pool[(i + 3) % pool.Length],
+                        new Vector2(-VoyageSim.SeaHalfW - 385f, y + 110f), 340f, i == 2, distantTint, null, 0f);
+                    PlaceNaturalIsland($"EastVista_{i}", pool[i % pool.Length],
+                        new Vector2(VoyageSim.SeaHalfW + 390f, y - 90f), 340f, i != 2, distantTint, null, 0f);
+                }
             }
+
+            // 3. 北方深渊血潮尖礁海湾（高危大红区外缘：尖峰礁柱 + 沉船残骸岛 + 涌动深海漩涡暗流！）
+            float[] northXs = { -690f, -430f, -155f, 165f, 445f, 705f };
+            for (int i = 0; i < northXs.Length; i++)
+            {
+                float x = northXs[i];
+                float waveY = Mathf.Sin(i * 1.4f + 0.6f) * 58f;
+                Sprite sp = (i == 1 || i == 4) ? islandC : (i % 2 == 0 ? islandB : islandA);
+                float sz = 305f + (i % 2) * 45f;
+                Color northRockCol = new Color(0.86f, 0.78f, 0.80f, 1f);
+                PlaceNaturalIsland($"NorthAbyss_{i}", sp, new Vector2(x, VoyageSim.SeaMaxY + 118f + waveY), sz, i % 2 == 1,
+                    northRockCol, i % 2 == 0 ? undertowSp : surfSp, i * 0.9f);
+            }
+            // 北方小散礁过渡
+            PlaceNaturalIsland("NorthShoal_L", reefA, new Vector2(-295f, VoyageSim.SeaMaxY + 55f), 195f, false, new Color(0.84f, 0.78f, 0.82f, 1f), null, 0f);
+            PlaceNaturalIsland("NorthShoal_R", reefB, new Vector2(315f, VoyageSim.SeaMaxY + 48f), 190f, true, new Color(0.84f, 0.78f, 0.82f, 1f), null, 0f);
+
+            // 4. 外海环绕飘动体积海雾带（月光淡蓝雾卷 + 北方猩红暗潮雾云，柔化外海边界如实景大气！）
+            AddDriftingMist("MistSouth_L", mistBankSp, new Vector2(-380f, -920f), 620f, new Color(0.74f, 0.88f, 0.94f, 0.34f), 26f, 0.5f, 0f);
+            AddDriftingMist("MistSouth_C", mistBankSp, new Vector2(20f, -975f), 680f, new Color(0.68f, 0.84f, 0.92f, 0.36f), 32f, 2.1f, 0f);
+            AddDriftingMist("MistSouth_R", mistBankSp, new Vector2(420f, -915f), 620f, new Color(0.74f, 0.88f, 0.94f, 0.34f), 28f, 3.8f, 0f);
+
+            AddDriftingMist("MistWest_0", mistSwirlSp, new Vector2(-VoyageSim.SeaHalfW - 220f, -320f), 540f, new Color(0.70f, 0.86f, 0.94f, 0.34f), 22f, 1.0f, 4f);
+            AddDriftingMist("MistWest_1", mistSwirlSp, new Vector2(-VoyageSim.SeaHalfW - 240f, 240f), 580f, new Color(0.70f, 0.86f, 0.94f, 0.36f), 24f, 2.7f, -3.5f);
+            AddDriftingMist("MistWest_2", mistSwirlSp, new Vector2(-VoyageSim.SeaHalfW - 210f, 760f), 560f, new Color(0.82f, 0.56f, 0.62f, 0.34f), 20f, 4.2f, 4.5f);
+
+            AddDriftingMist("MistEast_0", mistSwirlSp, new Vector2(VoyageSim.SeaHalfW + 220f, -260f), 540f, new Color(0.70f, 0.86f, 0.94f, 0.34f), 22f, 1.9f, -4f);
+            AddDriftingMist("MistEast_1", mistSwirlSp, new Vector2(VoyageSim.SeaHalfW + 240f, 310f), 580f, new Color(0.70f, 0.86f, 0.94f, 0.36f), 24f, 3.4f, 3.5f);
+            AddDriftingMist("MistEast_2", mistSwirlSp, new Vector2(VoyageSim.SeaHalfW + 210f, 810f), 560f, new Color(0.82f, 0.56f, 0.62f, 0.34f), 20f, 5.1f, -4.5f);
+
+            AddDriftingMist("MistNorth_L", mistSwirlSp, new Vector2(-460f, VoyageSim.SeaMaxY + 210f), 620f, new Color(0.88f, 0.40f, 0.44f, 0.38f), 28f, 0.8f, 5f);
+            AddDriftingMist("MistNorth_C", mistBankSp, new Vector2(0f, VoyageSim.SeaMaxY + 235f), 740f, new Color(0.86f, 0.36f, 0.40f, 0.40f), 34f, 2.4f, 0f);
+            AddDriftingMist("MistNorth_R", mistSwirlSp, new Vector2(470f, VoyageSim.SeaMaxY + 210f), 620f, new Color(0.88f, 0.40f, 0.44f, 0.38f), 28f, 4.1f, -5f);
         }
 
-        void CreateAbyssMask(string name, Vector2 pos, Vector2 size)
+        void PlaceNaturalIsland(string name, Sprite sp, Vector2 pos, float widthPx, bool flipX, Color tint, Sprite surfSp, float phase)
         {
-            var img = UiKit.CreatePanel(name, _cliffLayer, new Color(0.018f, 0.042f, 0.068f, 1f), false);
-            img.raycastTarget = false;
-            img.rectTransform.anchoredPosition = pos;
-            img.rectTransform.sizeDelta = size;
-        }
+            if (surfSp != null)
+            {
+                var surf = UiKit.CreateImage(name + "_Surf", _cliffLayer, surfSp, new Color(0.78f, 0.96f, 1f, 0.34f));
+                surf.raycastTarget = false;
+                surf.preserveAspect = true;
+                float sDia = widthPx * 1.18f;
+                surf.rectTransform.sizeDelta = new Vector2(sDia, sDia);
+                surf.rectTransform.anchoredPosition = pos;
+                _surfAnimNodes.Add(new SurfAnimNode
+                {
+                    Rt = surf.rectTransform,
+                    Img = surf,
+                    Phase = phase,
+                    BaseScale = 1f,
+                    RotSpeed = (phase % 2f > 1f ? 9f : -8f),
+                });
+            }
 
-        void CreateCliffWallStrip(string name, Sprite sp, Vector2 pos, Vector2 size, float rotDeg, Color tint)
-        {
             var img = UiKit.CreateImage(name, _cliffLayer, sp, tint);
-            img.type = Image.Type.Tiled;
-            img.pixelsPerUnitMultiplier = 0.85f;
-            img.preserveAspect = false;
             img.raycastTarget = false;
+            img.preserveAspect = true;
+            float aspect = (sp != null && sp.rect.width > 1f) ? (sp.rect.height / sp.rect.width) : 0.84f;
+            img.rectTransform.sizeDelta = new Vector2(widthPx, widthPx * aspect);
             img.rectTransform.anchoredPosition = pos;
-            img.rectTransform.sizeDelta = size;
-            img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, rotDeg);
+            img.rectTransform.localScale = new Vector3(flipX ? -1f : 1f, 1f, 1f);
+        }
+
+        void AddDriftingMist(string name, Sprite sp, Vector2 basePos, float widthPx, Color col, float ampX, float phase, float rotSpeed)
+        {
+            var img = UiKit.CreateImage(name, _perimeterMistLayer, sp, col);
+            img.raycastTarget = false;
+            img.preserveAspect = true;
+            float aspect = (sp != null && sp.rect.width > 1f) ? (sp.rect.height / sp.rect.width) : 0.65f;
+            img.rectTransform.sizeDelta = new Vector2(widthPx, widthPx * aspect);
+            img.rectTransform.anchoredPosition = basePos;
+            _mistDriftNodes.Add(new MistDriftNode
+            {
+                Rt = img.rectTransform,
+                Img = img,
+                BasePos = basePos,
+                Phase = phase,
+                AmpX = ampX,
+                BaseAlpha = col.a,
+                RotSpeed = rotSpeed,
+            });
+        }
+
+        Vector2 ComputeTargetCameraPos()
+        {
+            if (_sim == null) return Vector2.zero;
+            if (_sim.Phase == VoyagePhase.CargoPacking)
+            {
+                float cx = Mathf.Clamp(_sim.BoatX, -(VoyageSim.SeaHalfW - 200f), VoyageSim.SeaHalfW - 200f);
+                return new Vector2(cx, _sim.BoatY - 210f);
+            }
+            // 智能远景软夹紧：开局灯塔自然坐落在画面下三分之一避风港湾，前方 65% 全是波涛起伏的活态海面与沉船！
+            float minCamY = VoyageSim.SeaMinY + 465f;
+            float maxCamY = VoyageSim.SeaMaxY - 250f;
+            float maxCamX = VoyageSim.SeaHalfW - 210f;
+            float tx = Mathf.Clamp(_sim.BoatX, -maxCamX, maxCamX);
+            float ty = Mathf.Clamp(_sim.BoatY + 135f, minCamY, maxCamY);
+            return new Vector2(tx, ty);
         }
 
         void BuildTopHud()
@@ -890,7 +1018,7 @@ namespace BlueDiver.Game
         public void BeginVoyage(PlayerProgress progress)
         {
             _sim = new VoyageSim(progress);
-            _camWorldPos = new Vector2(_sim.BoatX, _sim.BoatY + 95f);
+            _camWorldPos = ComputeTargetCameraPos();
             _touchSteerActive = false;
             _steerInput = Vector2.zero;
             ClearAutoNav();
@@ -1661,9 +1789,35 @@ namespace BlueDiver.Game
 
         void UpdateWorldVisuals(float dt)
         {
-            float camOffsetY = _sim.Phase == VoyagePhase.CargoPacking ? -245f : 65f;
-            Vector2 targetCam = new Vector2(_sim.BoatX, _sim.BoatY + camOffsetY);
+            Vector2 targetCam = ComputeTargetCameraPos();
             _camWorldPos = Vector2.Lerp(_camWorldPos, targetCam, Mathf.Min(1f, dt * 6.8f));
+
+            // 驱动外海自然拍岸浪环与缓缓飘动月光海雾（零每帧 GC！）
+            float now = Time.unscaledTime;
+            for (int i = 0; i < _surfAnimNodes.Count; i++)
+            {
+                var sn = _surfAnimNodes[i];
+                if (sn.Rt == null) continue;
+                float s = sn.BaseScale * (0.95f + 0.07f * Mathf.Sin(now * 1.9f + sn.Phase));
+                sn.Rt.localScale = Vector3.one * s;
+                sn.Rt.localRotation = Quaternion.Euler(0f, 0f, (now * sn.RotSpeed + sn.Phase * 45f) % 360f);
+                var sc = sn.Img.color;
+                sc.a = 0.24f + 0.14f * (0.5f + 0.5f * Mathf.Sin(now * 2.1f + sn.Phase));
+                sn.Img.color = sc;
+            }
+            for (int i = 0; i < _mistDriftNodes.Count; i++)
+            {
+                var mn = _mistDriftNodes[i];
+                if (mn.Rt == null) continue;
+                float ox = Mathf.Sin(now * 0.42f + mn.Phase) * mn.AmpX;
+                float oy = Mathf.Cos(now * 0.31f + mn.Phase) * (mn.AmpX * 0.35f);
+                mn.Rt.anchoredPosition = mn.BasePos + new Vector2(ox, oy);
+                if (mn.RotSpeed != 0f)
+                    mn.Rt.localRotation = Quaternion.Euler(0f, 0f, (now * mn.RotSpeed + mn.Phase * 30f) % 360f);
+                var mc = mn.Img.color;
+                mc.a = mn.BaseAlpha * (0.82f + 0.18f * Mathf.Sin(now * 0.75f + mn.Phase));
+                mn.Img.color = mc;
+            }
 
             Vector2 shakeOff = Vector2.zero;
             if (_shakeTimer > 0f)

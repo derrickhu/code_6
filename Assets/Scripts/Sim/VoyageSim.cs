@@ -466,6 +466,34 @@ namespace BlueDiver.Sim
             float minY = SeaMinY + CliffMarginY;
             float maxY = SeaMaxY - CliffMarginY;
 
+            // 外海暗流弹性回推带（仿《渔帆暗涌》自然海界暗流，靠近外围环岛暗礁与浓雾时柔和回推而非生硬撞玻璃墙！）
+            const float undertowBand = 58f;
+            const float undertowPush = 140f;
+            if (rawX < minX + undertowBand)
+            {
+                float t = Clamp((minX + undertowBand - rawX) / undertowBand, 0f, 1f);
+                rawX += t * t * undertowPush * dt;
+                if (t > 0.45f) BrushedCliffThisFrame = true;
+            }
+            else if (rawX > maxX - undertowBand)
+            {
+                float t = Clamp((rawX - (maxX - undertowBand)) / undertowBand, 0f, 1f);
+                rawX -= t * t * undertowPush * dt;
+                if (t > 0.45f) BrushedCliffThisFrame = true;
+            }
+            if (rawY < minY + undertowBand)
+            {
+                float t = Clamp((minY + undertowBand - rawY) / undertowBand, 0f, 1f);
+                rawY += t * t * undertowPush * dt;
+                if (t > 0.45f) BrushedCliffThisFrame = true;
+            }
+            else if (rawY > maxY - undertowBand)
+            {
+                float t = Clamp((rawY - (maxY - undertowBand)) / undertowBand, 0f, 1f);
+                rawY -= t * t * undertowPush * dt;
+                if (t > 0.45f) BrushedCliffThisFrame = true;
+            }
+
             float nextX = Clamp(rawX, minX, maxX);
             float nextY = Clamp(rawY, minY, maxY);
             if (Math.Abs(rawX - nextX) > 0.5f || Math.Abs(rawY - nextY) > 0.5f)

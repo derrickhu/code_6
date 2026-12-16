@@ -129,8 +129,56 @@ namespace BlueDiver.Game
         void OnCloudProgressMerged(PlayerProgress remote)
         {
             if (remote == null) return;
-            Progress = remote;
+            Progress = MergeCloudSave(Progress, remote);
             if (CurrentScreen == AppScreen.HarborHub && _harborHub != null) _harborHub.Refresh();
+        }
+
+        /// <summary>单调进度防回退合并：严禁低进度云端快照覆写本地已解锁海域、改装等级、航次或图鉴！</summary>
+        public static PlayerProgress MergeCloudSave(PlayerProgress local, PlayerProgress cloud)
+        {
+            if (local == null) return cloud ?? new PlayerProgress();
+            if (cloud == null) return local;
+
+            int localScore = ComputeProgressScore(local);
+            int cloudScore = ComputeProgressScore(cloud);
+            var primary = cloudScore > localScore ? cloud : local;
+            var secondary = cloudScore > localScore ? local : cloud;
+
+            primary.CargoLevel = Math.Max(local.CargoLevel, cloud.CargoLevel);
+            primary.EngineLevel = Math.Max(local.EngineLevel, cloud.EngineLevel);
+            primary.WinchLevel = Math.Max(local.WinchLevel, cloud.WinchLevel);
+            primary.HullLevel = Math.Max(local.HullLevel, cloud.HullLevel);
+            primary.SonarLevel = Math.Max(local.SonarLevel, cloud.SonarLevel);
+            primary.UnlockedZoneMax = Math.Max(local.UnlockedZoneMax, cloud.UnlockedZoneMax);
+            primary.SelectedZoneIndex = Math.Min(primary.UnlockedZoneMax, Math.Max(0, primary.SelectedZoneIndex));
+            primary.VoyageCount = Math.Max(local.VoyageCount, cloud.VoyageCount);
+            primary.BestSingleHaul = Math.Max(local.BestSingleHaul, cloud.BestSingleHaul);
+            primary.Gold = Math.Max(primary.Gold, secondary.Gold);
+            primary.TutorialCompleted = local.TutorialCompleted || cloud.TutorialCompleted;
+
+            if (secondary.Codex != null)
+            {
+                for (int i = 0; i < secondary.Codex.Count; i++)
+                {
+                    var s = secondary.Codex[i];
+                    if (s == null || string.IsNullOrEmpty(s.LootId)) continue;
+                    var dst = primary.GetOrCreateCodex(s.LootId);
+                    dst.Discovered = dst.Discovered || s.Discovered;
+                    dst.BestValue = Math.Max(dst.BestValue, s.BestValue);
+                    dst.TotalExtracted = Math.Max(dst.TotalExtracted, s.TotalExtracted);
+                }
+            }
+            return primary;
+        }
+
+        static int ComputeProgressScore(PlayerProgress p)
+        {
+            if (p == null) return 0;
+            return p.UnlockedZoneMax * 10000
+                + (p.CargoLevel + p.EngineLevel + p.WinchLevel + p.HullLevel + p.SonarLevel) * 1000
+                + p.CountDiscoveredCodex() * 500
+                + p.VoyageCount * 100
+                + Math.Min(999, p.Gold / 100);
         }
 
         static string GetCliArg(string key)
