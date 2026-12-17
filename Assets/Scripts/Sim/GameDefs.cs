@@ -458,14 +458,21 @@ namespace BlueDiver.Sim
             _ => 1.30f,
         };
 
-        public static float GetWavePayoutMultiplier(int sectorReached) => Math.Max(1, sectorReached) switch
+        public static int GetTreasureSlotCap(int cargoLevel) => Math.Max(1, Math.Min(5, cargoLevel)) switch
+        {
+            1 => 4,
+            2 => 5,
+            3 => 6,
+            4 => 7,
+            _ => 8,
+        };
+
+        public static float GetWavePayoutMultiplier(int stage) => Math.Max(1, stage) switch
         {
             1 => 1.00f,
-            2 => 1.40f,
-            3 => 1.90f,
-            4 => 2.50f,
-            5 => 3.20f,
-            _ => 3.20f + (sectorReached - 5) * 0.65f,
+            2 => 1.80f,
+            3 => 3.00f,
+            _ => 3.00f + (stage - 3) * 0.80f,
         };
 
         public static SeaZoneDef GetZone(int index)
@@ -531,36 +538,31 @@ namespace BlueDiver.Sim
 
         public static string GetUpgradeTitle(ShipUpgradeType type) => type switch
         {
-            ShipUpgradeType.CargoHold => "扩建船舱",
-            ShipUpgradeType.Engine => "涡轮引擎",
-            ShipUpgradeType.Winch => "自动鱼叉炮",
-            ShipUpgradeType.Hull => "铆钉铁甲",
+            ShipUpgradeType.CargoHold => "秘宝宝舱",
+            ShipUpgradeType.Engine => "破浪涡轮",
+            ShipUpgradeType.Winch => "重型鱼叉炮",
+            ShipUpgradeType.Hull => "铆钉钢甲",
             ShipUpgradeType.Sonar => "重击声呐",
             _ => "改装",
         };
 
         public static string GetUpgradeBenefitDesc(ShipUpgradeType type, int lv) => type switch
         {
-            ShipUpgradeType.CargoHold => lv switch
-            {
-                1 => "开局 10 → 12 格甲板炮位",
-                2 => "开局 12 → 14 格甲板炮位",
-                3 => "开局 14 → 16 格甲板炮位",
-                4 => "开局 16 → 18 格满编巨舰",
-                _ => "6×3 满级 18 格无敌巨舰",
-            },
+            ShipUpgradeType.CargoHold => lv < 5
+                ? $"大红宝位 {GetTreasureSlotCap(lv)} → {GetTreasureSlotCap(lv + 1)} 格"
+                : $"满级 {GetTreasureSlotCap(5)} 格秘宝宝舱",
             ShipUpgradeType.Engine => lv < 5
-                ? "破浪航速大涨 · 更快跨海区领空投"
+                ? "破浪航速 +16 · 更快遇宝船与灯塔"
                 : "满级双涡轮远航引擎",
             ShipUpgradeType.Winch => lv < 5
-                ? $"全舰炮伤 +12% · 攻速 +14%"
+                ? $"初始主炮伤害 +15% · 射速 +10%"
                 : "满级五联重炮增幅",
             ShipUpgradeType.Hull => lv < 5
                 ? $"船体耐久 {GetMaxHullHp(lv) + 2} → {GetMaxHullHp(lv + 1) + 2} 格"
                 : $"满级 {GetMaxHullHp(5) + 2} 格重甲",
             ShipUpgradeType.Sonar => lv < 5
-                ? $"轰伤 {GetSonarDamage(lv + 1)} · 晕眩 {GetSonarStunDuration(lv + 1):0.0}s"
-                : "满级重击声呐",
+                ? $"清弹震伤 {GetSonarDamage(lv + 1)} · 晕眩 {GetSonarStunDuration(lv + 1):0.0}s"
+                : "满级清屏声呐",
             _ => "",
         };
 

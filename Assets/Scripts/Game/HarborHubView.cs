@@ -237,13 +237,13 @@ namespace BlueDiver.Game
         {
             var p = _app.Progress;
             var zone = GameDefs.GetZone(p.SelectedZoneIndex);
-            GameDefs.GetHoldDimensions(p.CargoLevel, out int cols, out int rows);
-            int usable = cols * rows - GameDefs.GetEngineCellCount(p.EngineLevel);
+            int treasureSlots = GameDefs.GetTreasureSlotCap(p.CargoLevel);
+            int maxHp = GameDefs.GetMaxHullHp(p.HullLevel) + 2;
 
             _goldText.text = $"¥{p.Gold:N0}";
             _voyageText.text = $"第 {p.VoyageCount + 1} 航次";
             _zoneBadgeText.text = $"海域 {zone.Index + 1} · {zone.Name}  ×{zone.ValueMultiplier:0.0}";
-            _shipSpecsText.text = $"{usable}格船舱 · {GameDefs.GetCannonBarrelCount(p.WinchLevel)}联鱼叉炮 · 耐久 {GameDefs.GetMaxHullHp(p.HullLevel)}";
+            _shipSpecsText.text = $"{treasureSlots}格宝舱 · 重炮 Lv.{p.WinchLevel} · 耐久 {maxHp}";
             _codexCountText.text = $"藏馆 {p.CountDiscoveredCodex()}/{GameDefs.Loots.Length}";
 
             bool anyAffordable = false;

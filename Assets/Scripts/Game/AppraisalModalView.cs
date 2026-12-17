@@ -128,7 +128,7 @@ namespace BlueDiver.Game
             row.rectTransform.sizeDelta = new Vector2(0f, 160f);
             row.rectTransform.anchoredPosition = new Vector2(0f, -14f);
             var txt = UiKit.CreateText("T", row.transform,
-                "别灰心！战中随时把同款炮台 2合1 进化，或者拖【甲板扩建板】扩宽炮位，\n血量危急时也可随时点顶栏【返航】保住全舱大红！",
+                "别灰心！全屏单指灵活走位躲开巨鲨红线与巨妖墨球，升级3选1觉醒超武，\n遇到前方绿光灯塔时可左转保底带回满舱传世大红！",
                 26, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
             UiKit.Stretch(txt.rectTransform, 18f, 12f, 18f, 12f);
             _listContent.sizeDelta = new Vector2(0f, 200f);

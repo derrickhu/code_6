@@ -318,8 +318,8 @@ namespace BlueDiver.Game
             AudioManager.Instance?.PlayHighReward("sfx_foghorn_extract", 0.95f);
             PlatformService.TrackEvent("voyage_extracted", new System.Collections.Generic.Dictionary<string, object>
             {
-                { "items", sim.Hold.Items.Count },
-                { "est_value", sim.TotalHaulValue },
+                { "items", sim.CarriedTreasures.Count },
+                { "est_value", sim.ComputeProjectedCashOutGold() },
                 { "kills", sim.MonstersKilled },
                 { "boss_kills", sim.BossesKilled },
                 { "rescued", sim.WasRescueExtracted }

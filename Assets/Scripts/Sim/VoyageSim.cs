@@ -5,24 +5,40 @@ namespace BlueDiver.Sim
 {
     public enum VoyagePhase
     {
-        Sailing = 0,       // 无尽向北破浪实时海战（上方激战 + 下方甲板随时 2合1 / 扩船 / 刷新，零弹窗打断！）
-        CargoPacking = 1,  // 保留兼容
-        SinkingRescue = 2, // 船体破裂生死复活抉择（IAA #2）
-        Extracted = 3,     // 随时点击「返航变现」/ 破关回港 -> 黑市鉴宝
-        LostAtSea = 4,     // 沉海归零
-        ModDraft = 5,      // 保留兼容
-        DeckPrep = 6,      // 开局 5 秒甲板起手整备（上方实景活海已实时呈现，零全屏遮罩！）
-        WaveDecision = 7,  // 保留兼容（v6.0 全程无缝零弹窗！）
+        Sailing = 0,       // 全屏 92% 无尽活海 1:1 丝滑直控激战（0 秒进局立刻开火割草！）
+        SkillDraft = 1,    // 满经验暂停 3 选 1 武器进化（大卡 1 秒拍选，关窗赠 0.55s 无敌护盾！）
+        CargoFull = 2,     // 秘宝宝舱全满又爆传世大红时的 1 次爽感抉择（看广告扩 +3 格全都要 vs 替换最便宜）
+        SinkingRescue = 3, // 船毁护金满血复活（IAA #1 最高转化损失厌恶点）
+        Extracted = 4,     // 左转冲入绿光灯塔安全返航 / 斩杀巨妖王凯旋 -> 回港黑市鉴宝
+        LostAtSea = 5,     // 沉海归零
     }
 
     public enum SeaMonsterKind
     {
-        Piranha = 0,         // 暗潮鱼怪群（成群自北地平线俯冲扑向舰首！）
-        SawShark = 1,        // 锯齿巨鲨冲锋卫（重甲突击）
-        KrakenBoss = 2,      // 深渊巨妖王（Sector 5+ 巨型 BOSS，2.5s 红涡破水！）
-        GhostGalleon = 3,    // 横穿海面的幽灵宝船（点海聚光集火击沉 -> 必爆大红进托盘！）
-        MimicLighthouse = 4, // 迷雾拟态灯妖（反杀爆双倍赏金 + 珍奇秘宝！）
-        TreasureWreck = 5,   // 漂浮秘宝残骸（可聚光集火轰开，直接爆金雨 + 秘宝/扩建板！）
+        Piranha = 0,         // 深海鱼怪群（成群自北方冲锋而来，绝对只顺流加速前进、永不倒游！）
+        SawShark = 1,        // 锯齿巨鲨（0.65s 红线激光预警后高速直线冲刺，极具躲避爽感！）
+        KrakenBoss = 2,      // 深渊巨妖王（第 3 海区压顶登场，发射扇形可躲墨球 + 红圈触手砸击！）
+        GhostGalleon = 3,    // 逃窜的幽灵运宝船（向北逃窜、我们高速追尾击沉 -> 必爆传世大红 + 全屏磁铁！）
+        MimicLighthouse = 4, // 拟态灯妖（高危精英，击杀爆珍奇秘宝！）
+        TreasureWreck = 5,   // 漂浮秘宝沉船（严格 1:1 随海流漂来，打爆或贴脸撞开即喷经验雨与大红！）
+    }
+
+    public enum RogueSkillId
+    {
+        HarpoonCannon = 0,  // 重型鱼叉炮（Lv1双联 -> Lv2三联扇射 -> Lv3五联烈焰 -> Lv4超武猩红加特林！）
+        TeslaCoil = 1,      // 高压雷电链（自动链雷 3->5->8 跳 -> Lv4超武雷神风暴！）
+        OrbitMines = 2,     // 环船爆裂雷（2->4->6 枚高速环船触爆 -> Lv4超武核爆雷阵！）
+        FrostNova = 3,      // 寒潮极光环（全船冰环减速+超导冰雷 -> Lv4超武绝对零度！）
+        MagnetWinch = 4,    // 强磁摸金绞盘（大范围磁吸+沉船宝物增幅+立吸全场经验金币！）
+        GreedOverdrive = 5, // 贪婪过载核心（每带 1 件大红全船射速+16%、炮伤+15%，越贪越无敌！）
+    }
+
+    public enum SeaGateBuffKind
+    {
+        FireRateUp = 0,     // 射速 +25%
+        DamageUp = 1,       // 炮伤 +30%
+        HealAndMagnet = 2,  // 耐久 +1 & 全屏吸金
+        BonusTreasure = 3,  // 立刻空降 1 件珍奇秘宝！
     }
 
     public enum SimEventKind
@@ -31,19 +47,19 @@ namespace BlueDiver.Sim
         MonsterHit = 1,
         MonsterKilled = 2,
         CoinCollected = 3,
-        BossTelegraph = 7,
         BossBreached = 8,
         BoatHit = 9,
         SonarBlast = 10,
         LightningStrike = 11,
         ChainLightningArc = 13,
         MineExploded = 14,
-        WeaponMerged = 22,
         FrostNovaBlast = 23,
         SuperconductBlast = 24,
-        DeckExpanded = 25,
-        SupplyDropped = 26,
-        SectorReached = 27,
+        TreasurePicked = 28,
+        LevelUpReady = 29,
+        GatePassed = 30,
+        StageEntered = 31,
+        BossSlain = 32,
     }
 
     public struct SimCombatEvent
@@ -68,28 +84,100 @@ namespace BlueDiver.Sim
         public bool FlipX;
     }
 
+    public sealed class CarriedTreasure
+    {
+        public int InstanceId;
+        public LootDef Def;
+        public int EstimatedValue;
+        public bool IsDeepSeaMythic;
+    }
+
+    public sealed class RogueSkillOption
+    {
+        public RogueSkillId Skill;
+        public int NextLevel;
+        public bool IsSuperEvolution;
+        public string Title;
+        public string Desc;
+        public string IconArt;
+    }
+
+    public sealed class SeaGateOption
+    {
+        public int Id;
+        public float X;
+        public float Y;
+        public float HalfWidth;
+        public SeaGateBuffKind Buff;
+        public string Label;
+        public bool IsLeft;
+        public bool Consumed;
+        public int PairId;
+    }
+
+    public sealed class ExtractionFork
+    {
+        public int Id;
+        public float Y;
+        public float LeftX;  // 左航道：救赎绿光灯塔（安全返航）
+        public float RightX; // 右航道：猩红风暴深潜（翻倍倍率）
+        public int TargetNextStage;
+        public float NextStageMultiplier;
+        public bool Resolved;
+    }
+
     public sealed class SeaMonster
     {
         public int Id;
         public SeaMonsterKind Kind;
         public float X;
         public float Y;
+        public float Vx;
+        public float Vy;
         public float AngleDeg;
         public int Hp;
         public int MaxHp;
-        public float Speed;
+        public float SwimSpeed; // 相对海水的游速（>0 朝南扑船，绝不比海水慢！）
         public float Radius;
         public int GoldBounty;
+        public int ExpValue;
         public bool Alive;
-        public float TelegraphTimer;
         public float StunTimer;
         public float SlowTimer;
-        public float AttackCooldown;
+        public float HitSlowTimer;
         public float HitFlashTimer;
+        public float HitBounceTimer;
+        public float ChargeTelegraphTimer; // 锯齿鲨 0.65s 红线冲锋预警！
+        public bool IsCharging;
         public float LateralPhase;
         public float LateralAmp;
-        public float HorizontalDir; // 幽灵宝船横穿方向 (-1 / +1)
-        public bool IsAbyssalFrenzy;
+        public float HorizontalDir;
+        public float BossShootTimer;
+        public float BossSlamTimer;
+        public int BossMilestoneMask; // 75% / 50% / 25% 血量喷宝标记
+    }
+
+    public sealed class EnemyBullet
+    {
+        public int Id;
+        public float X;
+        public float Y;
+        public float Vx;
+        public float Vy;
+        public float Radius;
+        public float Life;
+        public bool Alive;
+    }
+
+    public sealed class DangerRing
+    {
+        public int Id;
+        public float X;
+        public float Y;
+        public float Radius;
+        public float Timer;
+        public float Duration;
+        public bool Alive;
     }
 
     public sealed class OrbitMine
@@ -129,7 +217,9 @@ namespace BlueDiver.Sim
         public float Vx;
         public float Vy;
         public float Age;
-        public int Amount;
+        public int GoldAmount;
+        public int ExpAmount;
+        public bool IsExpGem;
         public bool Alive;
     }
 
@@ -164,194 +254,209 @@ namespace BlueDiver.Sim
     }
 
     /// <summary>
-    /// 《暗潮摸金船》v6.0 【无尽破浪远航 × 一体分屏实时甲板 2合1 × 聚光集火 × 随时返航大赌局】核心仿真引擎：
-    /// - 彻底消灭封闭小笼子与丑陋波间弹窗！大海永无止境向前奔涌，两翼群岛暗礁与海水 1:1 物理同步掠过；
-    /// - 上半屏实时迎战自北方地平线涌来的海怪狂潮/幽灵宝船/秘宝残骸/深渊巨妖王，点海面可操控探照灯聚光集火 (+30%暴击)；
-    /// - 下半屏战舰实木甲板全程实时可操作（战中随时拖 2合1 进化 Lv.1→Lv.4、拖扩建木板扩船至 18 格、连超频/超导冰雷、随时刷新补给）；
-    /// - 随时可点顶栏「返航变现」见好就收，或顶着风暴倍率冲刺 ×3.20+ 深渊巨妖王暴富！
+    /// 《暗潮摸金船》v7.0 【92% 全屏实景活海单指动作割草 × 伽利略真实海流物理 × 肉鸽 3 选 1 超武进化 × 海面实景灯塔分岔撤离】核心仿真引擎：
+    /// - 彻底删除局内常驻 46% 静态格子！全屏 1:1 相对位移直控战船（手指不遮船、零惯性零漂移、宽容核心受击箱）；
+    /// - 严格伽利略相对速度定律：海面/岛礁/沉船/武装门/灯塔严格以 -OceanScrollSpeed 1:1 同步南下；
+    ///   所有扑船海怪屏幕下移速度严格满足 Vy = -(OceanScrollSpeed + SwimSpeed*slowMul)，彻底取消 +Y 瞬移击退，数学级 100% 根治“鱼倒游”；
+    /// - 0 秒出港即开火割草：每 8~12 秒满经验暂停 3 选 1 进化（4 级超武质变）、海面零弹窗双选武装门、追尾击沉幽灵宝船爆传世大红、
+    ///   38s / 68s 海面实体分岔（左转绿光灯塔稳赚撤离 vs 右转猩红风暴赌命冲 ×3.0 斩杀深渊巨妖王）！
     /// </summary>
     public sealed class VoyageSim
     {
-        // 上半屏无尽远航战斗视口坐标系（宽 960px，高 860px；船驻守下方 y=-170 昂首向北破浪！）
-        public const float SeaHalfW = 450f;
-        public const float SeaMinY = -250f;
-        public const float SeaMaxY = 480f;
-        public const float BoatAnchorY = -162f;
-        public const float BoatCollisionRadius = 56f;
-        public const float BossTelegraphDuration = 2.4f;
-        public const int RerollCost = 40;
-        public const float SectorDistanceSpan = 280f; // 每航行 280m 跨入更凶险高倍率新海区！
+        // 全屏 1080×1920 海洋世界坐标（中心 0,0；兼容 19.5:9 全面屏上下延展）
+        public const float SeaHalfW = 460f;
+        public const float BoatClampX = 405f;
+        public const float BoatMinY = -680f;
+        public const float BoatMaxY = 220f;
+        public const float BoatStartY = -430f;
+        public const float SpawnTopY = 1220f;
+        public const float DespawnBottomY = -1260f;
+        public const float BoatCoreHitRadius = 28f; // 宽容 45% 船舱核心判定，畅享极限擦弹爽感！
+        public const float Stage1Duration = 38f;
+        public const float Stage2Duration = 68f;
 
         public SeaZoneDef Zone { get; }
         public PlayerProgress Progress { get; }
-        public CargoHoldGrid Hold { get; }
-        public VoyagePhase Phase { get; private set; } = VoyagePhase.DeckPrep;
+        public VoyagePhase Phase { get; private set; } = VoyagePhase.Sailing;
 
-        // 无尽远航进度与海区倍率
-        public float OceanScrollY { get; private set; }      // 驱动 Shader _ScrollOffset.y 与两翼岛礁 1:1 同步滚动！
-        public float VoyageDistance { get; private set; }    // 实时航程（米）
-        public int CurrentSector { get; private set; } = 1;  // 1=浅礁, 2=鬼船海峡, 3=拟态迷雾, 4=血潮暗渊, 5+=巨妖巢穴
-        public float SectorProgress01 => (VoyageDistance % SectorDistanceSpan) / SectorDistanceSpan;
-        public float PayoutMultiplier => GameDefs.GetWavePayoutMultiplier(CurrentSector);
-        public float BattleSpeedMultiplier { get; private set; } = 1.0f;
+        // 无尽海流与海区推进（1:1 锚定 Shader _ScrollOffset.y！）
+        public float OceanScrollY { get; private set; }
+        public float OceanScrollSpeed { get; private set; }
+        public float VoyageDistance { get; private set; }
+        public float ElapsedTime { get; private set; }
+        public int CurrentStage { get; private set; } = 1; // 1=浅礁(×1.0), 2=鬼船暴雨(×1.8), 3=巨妖巢穴(×3.0)
+        public float PayoutMultiplier => GameDefs.GetWavePayoutMultiplier(CurrentStage);
+        public float StageProgress01
+        {
+            get
+            {
+                if (CurrentStage == 1) return Clamp(ElapsedTime / Stage1Duration, 0f, 1f);
+                if (CurrentStage == 2) return Clamp((ElapsedTime - Stage1Duration) / (Stage2Duration - Stage1Duration), 0f, 1f);
+                var boss = FindActiveBoss();
+                if (boss != null && boss.MaxHp > 0) return Clamp(1f - boss.Hp / (float)boss.MaxHp, 0f, 1f);
+                return 1f;
+            }
+        }
 
-        // 实时补给进度条 & 战备币
-        public int WaveCoins { get; private set; } = 90;
-        public float SupplyCharge { get; private set; }      // 0..1 杀怪/航程蓄满即向底部空托盘空投新武备/扩建板/秘宝！
-        public int AdSupplyCountThisRun { get; private set; }
-
-        // 连斩狂热
-        public int ComboCount { get; private set; }
-        public int BestCombo { get; private set; }
-        public float ComboTimer { get; private set; }
-        public bool IsComboFrenzy => ComboCount >= 10 && ComboTimer > 0f;
-
-        // 战船状态与探照灯聚光锁火
+        // 战船状态（1:1 相对增量跟手操控 + 假倾角压浪！）
         public float BoatX { get; private set; }
-        public float BoatY => BoatAnchorY;
-        public float BoatHeadingDeg { get; private set; } = 90f;
+        public float BoatY { get; private set; } = BoatStartY;
+        public float BoatBankDeg { get; private set; } // 视觉压弯倾角 ±18°
         public int HullHp { get; private set; }
         public int MaxHullHp { get; private set; }
         public float InvulnTimer { get; private set; }
-        public bool HasFocusTarget { get; private set; }
-        public int FocusMonsterId { get; private set; } = -1;
-        public float FocusWorldX { get; private set; }
-        public float FocusWorldY { get; private set; } = 240f;
-        public float FocusTimer { get; private set; }
-
-        // 海况险度 & 主动声呐大招
-        public float SeaDangerLevel { get; private set; }
-        public int SeaStateTier => SeaDangerLevel < 0.30f ? 0 : (SeaDangerLevel < 0.64f ? 1 : 2);
-        public float ElapsedTime { get; private set; }
         public float SonarCooldown { get; private set; }
         public float SonarCooldownMax { get; }
         public float SonarWaveTimer { get; private set; }
 
-        // 统计与收益
+        // 经验、升级 3 选 1 与武器等级
+        public int RunLevel { get; private set; } = 1;
+        public int CurrentExp { get; private set; }
+        public int ExpToNextLevel { get; private set; } = 18;
+        public readonly int[] SkillLevels = new int[6];
+        public readonly List<RogueSkillOption> DraftOptions = new List<RogueSkillOption>();
+        public float GateFireRateBonus { get; private set; }
+        public float GateDamageBonus { get; private set; }
+
+        // 摸金战利品带（零占屏底栏，彻底解放 92% 大海！）
+        public int TreasureCap { get; private set; }
+        public bool EmergencyNetUsed { get; private set; }
+        public readonly List<CarriedTreasure> CarriedTreasures = new List<CarriedTreasure>();
+        public CarriedTreasure PendingOverflowTreasure { get; private set; }
+
+        // 连斩、海况险度与统计
+        public int ComboCount { get; private set; }
+        public int BestCombo { get; private set; }
+        public float ComboTimer { get; private set; }
+        public bool IsComboFrenzy => ComboCount >= 12 && ComboTimer > 0f;
+        public float SeaDangerLevel { get; private set; }
         public int RunBonusGold { get; private set; }
         public int MonstersKilled { get; private set; }
         public int BossesKilled { get; private set; }
-        public int TotalMergesPerformed { get; private set; }
-        public int TotalDeckExpansions { get; private set; }
-        public int TotalHaulValue => Hold.ComputeTotalEstimatedValue() + RunBonusGold;
         public bool RescueAdUsed { get; private set; }
         public bool WasRescueExtracted { get; private set; }
         public int EscapeBonusGold { get; private set; }
         public string LastEventBanner { get; private set; } = "";
         public float EventBannerTimer { get; private set; }
 
-        // 底部 3 槽补给托盘 & 甲板能量连线
-        public readonly List<CargoLootItem> PrepTray = new List<CargoLootItem>();
-        public readonly List<DeckLinkEdge> ActiveDeckLinks = new List<DeckLinkEdge>();
-        public DeckPowerSummary DeckPower { get; private set; }
-
         // 战场实时实体
         public readonly List<PassingScenery> Scenery = new List<PassingScenery>();
         public readonly List<SeaMonster> Monsters = new List<SeaMonster>();
         public readonly List<HarpoonProjectile> Projectiles = new List<HarpoonProjectile>();
+        public readonly List<EnemyBullet> EnemyBullets = new List<EnemyBullet>();
+        public readonly List<DangerRing> DangerRings = new List<DangerRing>();
         public readonly List<GoldOrb> GoldOrbs = new List<GoldOrb>();
         public readonly List<OrbitMine> OrbitMines = new List<OrbitMine>();
+        public readonly List<SeaGateOption> SeaGates = new List<SeaGateOption>();
+        public ExtractionFork ActiveFork { get; private set; }
         public readonly List<SimCombatEvent> FrameEvents = new List<SimCombatEvent>();
 
         readonly Random _rng;
-        readonly List<string> _queuedBonusTreasures = new List<string>();
         int _nextEntityId = 1;
-        float _spawnTimer;
-        float _wreckSpawnTimer = 9f;
-        float _lightningTimer = 4.2f;
+        float _spawnTimer = 0.25f;
+        float _wreckTimer = 5.5f;
+        float _gateTimer = 13.5f;
+        float _galleonTimer = 21.0f;
+        float _lightningTimer = 4.0f;
+        float _harpoonTimer;
+        float _teslaTimer = 0.7f;
+        float _frostTimer = 1.6f;
         float _orbitMineBaseAngle;
-        int _totalMineSlots;
-        int _maxMineTier;
-        int _highestSectorEventTriggered = 1;
+        bool _fork1Spawned;
+        bool _fork2Spawned;
+        bool _bossSpawned;
 
         public VoyageSim(PlayerProgress progress, int? seed = null)
         {
             Progress = progress ?? new PlayerProgress();
             Zone = GameDefs.GetZone(Progress.SelectedZoneIndex);
-            Hold = new CargoHoldGrid(Progress.CargoLevel, Progress.EngineLevel);
-            MaxHullHp = GameDefs.GetMaxHullHp(Progress.HullLevel) + 2; // 充足爽感耐久（Lv1=5 格，容错丝滑）
+            MaxHullHp = GameDefs.GetMaxHullHp(Progress.HullLevel) + 2; // Lv1 = 5 格充沛容错
             HullHp = MaxHullHp;
             SonarCooldownMax = GameDefs.GetSonarCooldown(Progress.SonarLevel);
+            TreasureCap = GameDefs.GetTreasureSlotCap(Progress.CargoLevel);
             _rng = new Random(seed ?? (Environment.TickCount ^ (Progress.VoyageCount * 7919 + 137)));
 
+            // 起手即装 Lv.1 暖金双联重鱼叉炮（0 秒开火即爽！）
+            SkillLevels[(int)RogueSkillId.HarpoonCannon] = 1;
+            if (Progress.WinchLevel >= 3) SkillLevels[(int)RogueSkillId.TeslaCoil] = 1;
+            if (Progress.WinchLevel >= 5) SkillLevels[(int)RogueSkillId.OrbitMines] = 1;
+
+            OceanScrollSpeed = ComputeOceanScrollSpeed();
+            RebuildOrbitMines();
             SeedInitialPassingScenery();
-            SeedStarterDeckAndTray();
-            RefreshDeckState();
             RefreshSeaDangerState();
-            Phase = VoyagePhase.DeckPrep;
-            SetBanner("拖动相同炮台 2合1 进化，或点【开火】即刻远航！", 3.5f);
+
+            // 0 秒进局立即开战，立刻从正前方游入首波脆皮鱼群（3 秒内必见割草爆金！）
+            Phase = VoyagePhase.Sailing;
+            SpawnOpeningWaveInSight();
+            SetBanner("滑动控船走位割草，轰沉宝船抢传世大红！", 3.0f);
+        }
+
+        float ComputeOceanScrollSpeed()
+        {
+            float baseSpd = 192f + (Progress.EngineLevel - 1) * 16f + (CurrentStage - 1) * 24f;
+            return baseSpd * (IsComboFrenzy ? 1.15f : 1.0f);
         }
 
         void SeedInitialPassingScenery()
         {
             Scenery.Clear();
-            // 沿左右远岸排布错落的暗黑群岛与玄武岩暗礁，随航行永续向下掠过（绝不堵死中间航道！）
-            float[] ys = { -160f, 60f, 280f, 500f, 700f };
+            // 左右远岸错落分布，绝不侵占中心宽阔航道 [-380, +380]！
+            float[] ys = { -760f, -240f, 260f, 760f, 1220f };
             for (int i = 0; i < ys.Length; i++)
             {
                 bool left = i % 2 == 0;
                 Scenery.Add(new PassingScenery
                 {
                     Id = _nextEntityId++,
-                    X = left ? (-SeaHalfW - 45f + (float)_rng.NextDouble() * 55f) : (SeaHalfW + 45f - (float)_rng.NextDouble() * 55f),
+                    X = left ? (-SeaHalfW - 65f + (float)_rng.NextDouble() * 35f) : (SeaHalfW + 65f - (float)_rng.NextDouble() * 35f),
                     Y = ys[i],
-                    Size = 230f + (float)_rng.NextDouble() * 110f,
+                    Size = 240f + (float)_rng.NextDouble() * 110f,
                     Variant = i % 4,
                     FlipX = !left,
                 });
             }
-            // 两块远离船道的装饰性海面小礁石（随海水 1:1 匀速向下掠过，一眼展现真实破浪速度感！）
-            Scenery.Add(new PassingScenery { Id = _nextEntityId++, X = -315f, Y = 190f, Size = 108f, Variant = 4, FlipX = false });
-            Scenery.Add(new PassingScenery { Id = _nextEntityId++, X = 320f, Y = 440f, Size = 102f, Variant = 5, FlipX = true });
         }
 
-        void SeedStarterDeckAndTray()
+        void SpawnOpeningWaveInSight()
         {
-            Hold.ClearAll();
-            PrepTray.Clear();
-
-            // 起手即亮能量连线：鱼叉主炮 Lv.1 (2,1) + 超频罗盘 Lv.1 (3,1)
-            Hold.TryPlace(Hold.CreateUnplacedWeapon(DeckItemKind.HarpoonCannon, 1), 2, 1, 0);
-            Hold.TryPlace(Hold.CreateUnplacedWeapon(DeckItemKind.OverclockGear, 1), 3, 1, 0);
-            if (Progress.WinchLevel >= 3)
-                Hold.TryPlace(Hold.CreateUnplacedWeapon(DeckItemKind.TeslaCoil, 1), 1, 1, 0);
-
-            // 底部 3 槽：同款主炮（立刻 2合1！）+ 雷电塔 + 甲板扩建板（亲手扩船！）
-            PrepTray.Add(Hold.CreateUnplacedWeapon(DeckItemKind.HarpoonCannon, 1));
-            PrepTray.Add(Hold.CreateUnplacedWeapon(DeckItemKind.TeslaCoil, 1));
-            if (Hold.GetLockedCellCount() > 0)
-                PrepTray.Add(Hold.CreateUnplacedWeapon(DeckItemKind.DeckPlank, 1));
-            else
-                PrepTray.Add(Hold.CreateUnplacedWeapon(DeckItemKind.MineBay, 1));
-        }
-
-        public void RefreshDeckState()
-        {
-            DeckPower = Hold.ComputeDeckPower(ActiveDeckLinks);
-            RebuildOrbitMinesFromDeck();
-        }
-
-        void RebuildOrbitMinesFromDeck()
-        {
-            int count = 0;
-            int bestTier = 1;
-            for (int i = 0; i < Hold.Items.Count; i++)
+            // 开局 0.5 秒就有整齐鱼群自北方顺流扑来，1~2 枪秒杀爆金，零冷场！
+            for (int i = 0; i < 6; i++)
             {
-                var it = Hold.Items[i];
-                if (it.Def.ItemKind == DeckItemKind.MineBay)
-                {
-                    count += it.MergeTier switch { 1 => 2, 2 => 3, 3 => 4, _ => 6 };
-                    if (it.MergeTier > bestTier) bestTier = it.MergeTier;
-                }
+                float sx = -240f + i * 96f;
+                float sy = 640f + (i % 2) * 110f;
+                SpawnMonsterAt(sx, sy, SeaMonsterKind.Piranha);
             }
-            _totalMineSlots = Math.Min(8, count);
-            _maxMineTier = bestTier;
-            while (OrbitMines.Count < _totalMineSlots)
-                OrbitMines.Add(new OrbitMine { Index = OrbitMines.Count, PowerTier = bestTier });
-            while (OrbitMines.Count > _totalMineSlots)
-                OrbitMines.RemoveAt(OrbitMines.Count - 1);
-            for (int i = 0; i < OrbitMines.Count; i++)
-                OrbitMines[i].PowerTier = bestTier;
+        }
+
+        public string GetStageTitle(int stage) => stage switch
+        {
+            1 => "澄澈浅礁",
+            2 => "鬼船暴雨",
+            _ => "巨妖巢穴",
+        };
+
+        public int ComputeCarriedTreasureGold()
+        {
+            int sum = 0;
+            for (int i = 0; i < CarriedTreasures.Count; i++) sum += CarriedTreasures[i].EstimatedValue;
+            return sum;
+        }
+
+        public int ComputeProjectedCashOutGold()
+        {
+            int baseSum = ComputeCarriedTreasureGold() + RunBonusGold;
+            return (int)Math.Round(baseSum * PayoutMultiplier);
+        }
+
+        public int ComputeCurrentFirepower()
+        {
+            int p = 100 + SkillLevels[(int)RogueSkillId.HarpoonCannon] * 95
+                + SkillLevels[(int)RogueSkillId.TeslaCoil] * 85
+                + SkillLevels[(int)RogueSkillId.OrbitMines] * 75
+                + SkillLevels[(int)RogueSkillId.FrostNova] * 65
+                + SkillLevels[(int)RogueSkillId.GreedOverdrive] * (25 + CarriedTreasures.Count * 22);
+            return (int)Math.Round(p * (1f + GateDamageBonus + GateFireRateBonus * 0.6f));
         }
 
         public void SetBanner(string text, float duration = 2.4f)
@@ -360,502 +465,43 @@ namespace BlueDiver.Sim
             EventBannerTimer = duration;
         }
 
-        public string GetSectorTitle(int sec) => sec switch
+        public SeaMonster FindActiveBoss()
         {
-            1 => "澄澈浅礁",
-            2 => "鬼船海峡",
-            3 => "拟态迷雾",
-            4 => "血潮暗渊",
-            5 => "巨妖巢穴",
-            _ => $"无尽深渊 {sec - 4}",
-        };
-
-        public int ComputeProjectedCashOutGold()
-        {
-            int treasureVal = Hold.ComputeTotalEstimatedValue();
-            int linkBonus = (int)Math.Round(treasureVal * DeckPower.TreasureValueBonusRatio);
-            int riskBonus = (int)Math.Round((treasureVal + RunBonusGold) * Math.Max(0f, PayoutMultiplier - 1f));
-            return treasureVal + linkBonus + RunBonusGold + riskBonus;
-        }
-
-        // =========================================================================
-        // 实时一体化甲板操作（DeckPrep 与 Sailing 战斗中全程随时可用！）
-        // =========================================================================
-
-        bool CanEditDeckNow() => Phase == VoyagePhase.DeckPrep || Phase == VoyagePhase.Sailing || Phase == VoyagePhase.CargoPacking;
-
-        public int CountAvailableMerges()
-        {
-            int count = 0;
-            for (int i = 0; i < PrepTray.Count; i++)
-                if (Hold.FindGridMergeTargetFor(PrepTray[i]) != null) count++;
-            for (int i = 0; i < Hold.Items.Count; i++)
-            {
-                var a = Hold.Items[i];
-                if (!a.IsWeapon || a.MergeTier >= 4) continue;
-                for (int j = i + 1; j < Hold.Items.Count; j++)
-                    if (a.CanMergeWith(Hold.Items[j])) { count++; break; }
-            }
-            return count;
-        }
-
-        public bool TryPlaceOrMergeTrayItem(int trayIndex, int gx, int gy, int rot, out bool merged, out bool expanded, out CargoLootItem result)
-        {
-            merged = false;
-            expanded = false;
-            result = null;
-            if (!CanEditDeckNow() || trayIndex < 0 || trayIndex >= PrepTray.Count) return false;
-            var incoming = PrepTray[trayIndex];
-
-            // 1) 甲板扩建板：拖到任意相邻锁定铁栅格即刻物理扩船 +2 格！
-            if (incoming.IsPlank)
-            {
-                if (Hold.TryExpandAt(gx, gy, out int opened) || Hold.TryAutoExpandPlank(out opened))
-                {
-                    PrepTray.RemoveAt(trayIndex);
-                    expanded = true;
-                    TotalDeckExpansions += opened;
-                    RefreshDeckState();
-                    FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.DeckExpanded, X = BoatX, Y = BoatY, Value = opened });
-                    SetBanner($"船体扩建成功！新增 +{opened} 格甲板炮位！", 2.2f);
-                    return true;
-                }
-                return false;
-            }
-
-            // 2) 优先检测落点是否命中同型同星武器 -> 原地 2合1 进化（满甲板也能合！）
-            var hit = Hold.GetItemAt(gx, gy);
-            if (hit != null && hit.CanMergeWith(incoming))
-            {
-                if (Hold.TryMergeInto(incoming, hit))
-                {
-                    PrepTray.RemoveAt(trayIndex);
-                    merged = true;
-                    result = hit;
-                    TotalMergesPerformed++;
-                    RefreshDeckState();
-                    EmitMergeEvent(hit);
-                    return true;
-                }
-            }
-
-            // 3) 常规空格放置
-            if (Hold.TryPlace(incoming, gx, gy, rot))
-            {
-                PrepTray.RemoveAt(trayIndex);
-                result = incoming;
-                RefreshDeckState();
-                return true;
-            }
-            return false;
-        }
-
-        public bool TryAutoPlaceOrMergeTrayItem(int trayIndex, out bool merged, out bool expanded, out CargoLootItem result)
-        {
-            merged = false;
-            expanded = false;
-            result = null;
-            if (!CanEditDeckNow() || trayIndex < 0 || trayIndex >= PrepTray.Count) return false;
-            var incoming = PrepTray[trayIndex];
-
-            if (incoming.IsPlank)
-            {
-                if (Hold.TryAutoExpandPlank(out int opened))
-                {
-                    PrepTray.RemoveAt(trayIndex);
-                    expanded = true;
-                    TotalDeckExpansions += opened;
-                    RefreshDeckState();
-                    FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.DeckExpanded, X = BoatX, Y = BoatY, Value = opened });
-                    SetBanner($"船体扩建成功！新增 +{opened} 格甲板炮位！", 2.2f);
-                    return true;
-                }
-                // 若已满 18 格，自动转化为 +65 战备币绝不卡托盘！
-                PrepTray.RemoveAt(trayIndex);
-                WaveCoins += 65;
-                expanded = true;
-                SetBanner("战舰已满 18 格！扩建板折换 +¥65 战备币", 2.0f);
-                return true;
-            }
-
-            var target = Hold.FindGridMergeTargetFor(incoming);
-            if (target != null && Hold.TryMergeInto(incoming, target))
-            {
-                PrepTray.RemoveAt(trayIndex);
-                merged = true;
-                result = target;
-                TotalMergesPerformed++;
-                RefreshDeckState();
-                EmitMergeEvent(target);
-                return true;
-            }
-
-            if (Hold.TryAutoFit(incoming))
-            {
-                PrepTray.RemoveAt(trayIndex);
-                result = incoming;
-                RefreshDeckState();
-                return true;
-            }
-            return false;
-        }
-
-        public bool TryMoveOrMergeDeckItem(int movingInstanceId, int gx, int gy, int rot, out bool merged, out CargoLootItem result)
-        {
-            merged = false;
-            result = null;
-            if (!CanEditDeckNow()) return false;
-
-            CargoLootItem moving = null;
-            for (int i = 0; i < Hold.Items.Count; i++)
-                if (Hold.Items[i].InstanceId == movingInstanceId) { moving = Hold.Items[i]; break; }
-            if (moving == null) return false;
-
-            var hit = Hold.GetItemAt(gx, gy);
-            if (hit != null && hit.InstanceId != moving.InstanceId && hit.CanMergeWith(moving))
-            {
-                if (Hold.TryMergeInto(moving, hit))
-                {
-                    merged = true;
-                    result = hit;
-                    TotalMergesPerformed++;
-                    RefreshDeckState();
-                    EmitMergeEvent(hit);
-                    return true;
-                }
-            }
-
-            if (Hold.TryPlace(moving, gx, gy, rot))
-            {
-                result = moving;
-                RefreshDeckState();
-                return true;
-            }
-            return false;
-        }
-
-        public bool TryOneTapMergeAll(out int mergeCount, out int highestTier)
-        {
-            mergeCount = 0;
-            highestTier = 1;
-            if (!CanEditDeckNow()) return false;
-
-            bool progressed = true;
-            while (progressed)
-            {
-                progressed = false;
-                for (int i = 0; i < PrepTray.Count; i++)
-                {
-                    var target = Hold.FindGridMergeTargetFor(PrepTray[i]);
-                    if (target != null && Hold.TryMergeInto(PrepTray[i], target))
-                    {
-                        PrepTray.RemoveAt(i);
-                        mergeCount++;
-                        TotalMergesPerformed++;
-                        if (target.MergeTier > highestTier) highestTier = target.MergeTier;
-                        EmitMergeEvent(target);
-                        progressed = true;
-                        break;
-                    }
-                }
-                if (progressed) continue;
-
-                if (Hold.TryFindGridMergePair(out var src, out var dst) && Hold.TryMergeInto(src, dst))
-                {
-                    mergeCount++;
-                    TotalMergesPerformed++;
-                    if (dst.MergeTier > highestTier) highestTier = dst.MergeTier;
-                    EmitMergeEvent(dst);
-                    progressed = true;
-                    continue;
-                }
-
-                for (int i = 0; i < PrepTray.Count && !progressed; i++)
-                {
-                    for (int j = i + 1; j < PrepTray.Count; j++)
-                    {
-                        if (PrepTray[i].CanMergeWith(PrepTray[j]))
-                        {
-                            PrepTray[i].MergeTier = Math.Min(4, PrepTray[i].MergeTier + 1);
-                            PrepTray.RemoveAt(j);
-                            mergeCount++;
-                            TotalMergesPerformed++;
-                            if (PrepTray[i].MergeTier > highestTier) highestTier = PrepTray[i].MergeTier;
-                            EmitMergeEvent(PrepTray[i]);
-                            progressed = true;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            if (mergeCount > 0)
-            {
-                RefreshDeckState();
-                SetBanner($"连环合体 ×{mergeCount}！进化至 Lv.{highestTier}！", 2.2f);
-            }
-            return mergeCount > 0;
-        }
-
-        void EmitMergeEvent(CargoLootItem upgraded)
-        {
-            string name = GameDefs.GetWeaponTierName(upgraded.Def.ItemKind, upgraded.MergeTier);
-            FrameEvents.Add(new SimCombatEvent
-            {
-                Kind = SimEventKind.WeaponMerged,
-                X = BoatX,
-                Y = BoatY,
-                Value = upgraded.MergeTier,
-                IsCrit = upgraded.MergeTier >= 3,
-                Label = $"进化【{name} Lv.{upgraded.MergeTier}】！",
-            });
-        }
-
-        public bool TrySellDeckItem(int instanceId, out int coinsEarned)
-        {
-            coinsEarned = 0;
-            if (!CanEditDeckNow()) return false;
-            CargoLootItem found = null;
-            for (int i = 0; i < Hold.Items.Count; i++)
-                if (Hold.Items[i].InstanceId == instanceId) { found = Hold.Items[i]; break; }
-            if (found == null) return false;
-            if (found.IsWeapon && DeckPower.WeaponCount <= 1) return false;
-            if (Hold.RemoveItem(instanceId))
-            {
-                coinsEarned = found.IsWeapon ? (35 * found.MergeTier) : 35;
-                WaveCoins += coinsEarned;
-                RefreshDeckState();
-                return true;
-            }
-            return false;
-        }
-
-        public bool TryRerollPrepTray(bool freeByAd)
-        {
-            if (!CanEditDeckNow()) return false;
-            if (freeByAd)
-            {
-                AdSupplyCountThisRun++;
-            }
-            else
-            {
-                if (WaveCoins < RerollCost) return false;
-                WaveCoins -= RerollCost;
-            }
-
-            // 保护托盘内珍奇/大红秘宝不被刷掉
-            var kept = new List<CargoLootItem>();
-            for (int i = 0; i < PrepTray.Count; i++)
-                if (PrepTray[i].IsTreasure && PrepTray[i].Def.Rarity >= LootRarity.Epic)
-                    kept.Add(PrepTray[i]);
-
-            PrepTray.Clear();
-            FillSupplyTray(freeByAd, kept);
-            SetBanner(freeByAd ? "豪华空投送达！必含高阶武备/扩建板！" : "甲板补给已刷新！", 1.8f);
-            return true;
-        }
-
-        void FillSupplyTray(bool deluxeAd, List<CargoLootItem> preserved)
-        {
-            if (preserved != null)
-                for (int i = 0; i < preserved.Count && PrepTray.Count < 3; i++)
-                    PrepTray.Add(preserved[i]);
-
-            while (_queuedBonusTreasures.Count > 0 && PrepTray.Count < 3)
-            {
-                string tid = _queuedBonusTreasures[0];
-                _queuedBonusTreasures.RemoveAt(0);
-                var def = GameDefs.FindLoot(tid);
-                PrepTray.Add(Hold.CreateUnplacedItem(def, (int)Math.Round(def.BaseValue * Zone.ValueMultiplier), true));
-            }
-
-            // 1) 智能 2合1 匹配保底：优先刷一件与甲板现有武器可合体的同星武备！
-            if (PrepTray.Count < 3)
-            {
-                for (int i = 0; i < Hold.Items.Count; i++)
-                {
-                    var it = Hold.Items[i];
-                    if (it.IsWeapon && it.MergeTier <= (CurrentSector >= 3 ? 2 : 1))
-                    {
-                        PrepTray.Add(Hold.CreateUnplacedWeapon(it.Def.ItemKind, deluxeAd ? Math.Max(2, it.MergeTier) : it.MergeTier));
-                        break;
-                    }
-                }
-            }
-
-            // 2) 若船舷还有锁定铁栅且托盘尚无扩建板，较高概率刷「甲板扩建板」体验物理扩船爽感！
-            bool hasPlank = false;
-            for (int i = 0; i < PrepTray.Count; i++) if (PrepTray[i].IsPlank) hasPlank = true;
-            if (!hasPlank && Hold.GetLockedCellCount() > 0 && PrepTray.Count < 3 && (deluxeAd || _rng.NextDouble() < 0.48))
-            {
-                PrepTray.Add(Hold.CreateUnplacedWeapon(DeckItemKind.DeckPlank, 1));
-            }
-
-            // 3) 若进入第 2 海区以上且尚无秘宝，加入一件高价秘宝制造「装炮还是装大红」的烧脑快感！
-            bool hasTreasure = false;
-            for (int i = 0; i < PrepTray.Count; i++) if (PrepTray[i].IsTreasure) hasTreasure = true;
-            if (!hasTreasure && CurrentSector >= 2 && PrepTray.Count < 3 && _rng.NextDouble() < 0.58)
-            {
-                var td = RollSectorTreasure(CurrentSector, deluxeAd);
-                PrepTray.Add(Hold.CreateUnplacedItem(td, (int)Math.Round(td.BaseValue * Zone.ValueMultiplier), CurrentSector >= 4));
-            }
-
-            DeckItemKind[] pool =
-            {
-                DeckItemKind.HarpoonCannon,
-                DeckItemKind.TeslaCoil,
-                DeckItemKind.MineBay,
-                DeckItemKind.FrostAnchor,
-                DeckItemKind.OverclockGear,
-            };
-            while (PrepTray.Count < 3)
-            {
-                var k = pool[_rng.Next(pool.Length)];
-                int tier = deluxeAd ? 2 : (CurrentSector >= 4 && _rng.NextDouble() < 0.42 ? 2 : 1);
-                PrepTray.Add(Hold.CreateUnplacedWeapon(k, tier));
-            }
-        }
-
-        void DropOneLiveSupplyIntoTray()
-        {
-            if (PrepTray.Count >= 3)
-            {
-                // 托盘满时发战备币，绝不浪费！
-                WaveCoins += 35;
-                return;
-            }
-            if (_queuedBonusTreasures.Count > 0)
-            {
-                string tid = _queuedBonusTreasures[0];
-                _queuedBonusTreasures.RemoveAt(0);
-                var def = GameDefs.FindLoot(tid);
-                PrepTray.Add(Hold.CreateUnplacedItem(def, (int)Math.Round(def.BaseValue * Zone.ValueMultiplier), true));
-            }
-            else if (Hold.GetLockedCellCount() > 0 && _rng.NextDouble() < 0.30)
-            {
-                PrepTray.Add(Hold.CreateUnplacedWeapon(DeckItemKind.DeckPlank, 1));
-            }
-            else
-            {
-                // 智能匹配甲板可合成武器
-                DeckItemKind? match = null;
-                int matchTier = 1;
-                for (int i = 0; i < Hold.Items.Count; i++)
-                {
-                    if (Hold.Items[i].IsWeapon && Hold.Items[i].MergeTier <= 2 && _rng.NextDouble() < 0.65)
-                    {
-                        match = Hold.Items[i].Def.ItemKind;
-                        matchTier = Hold.Items[i].MergeTier;
-                        break;
-                    }
-                }
-                DeckItemKind[] pool = { DeckItemKind.HarpoonCannon, DeckItemKind.TeslaCoil, DeckItemKind.MineBay, DeckItemKind.FrostAnchor, DeckItemKind.OverclockGear };
-                var k = match ?? pool[_rng.Next(pool.Length)];
-                PrepTray.Add(Hold.CreateUnplacedWeapon(k, match.HasValue ? matchTier : (CurrentSector >= 4 && _rng.NextDouble() < 0.35 ? 2 : 1)));
-            }
-            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.SupplyDropped, X = BoatX, Y = BoatY, Value = PrepTray.Count });
-        }
-
-        LootDef RollSectorTreasure(int sector, bool boosted)
-        {
-            string[] ids = (sector >= 5 || (sector >= 4 && boosted))
-                ? new[] { "emperor_crown", "abyss_pearl", "admiral_scepter" }
-                : (sector >= 3
-                    ? new[] { "abyss_pearl", "admiral_scepter", "cthulhu_idol", "locked_chest", "mutant_angler" }
-                    : new[] { "mutant_angler", "locked_chest", "brass_sextant", "coral_trident" });
-            return GameDefs.FindLoot(ids[_rng.Next(ids.Length)]);
-        }
-
-        public bool StartVoyageSail()
-        {
-            if (Phase == VoyagePhase.Sailing) return true;
-            if (Phase != VoyagePhase.DeckPrep) return false;
-            RefreshDeckState();
-            if (DeckPower.WeaponCount == 0)
-            {
-                Hold.TryAutoFit(Hold.CreateUnplacedWeapon(DeckItemKind.HarpoonCannon, 1));
-                RefreshDeckState();
-            }
-            Phase = VoyagePhase.Sailing;
-            _spawnTimer = 0.2f;
-            SpawnForwardSquad(6, false);
-            SetBanner("全速破浪远航！点海面聚光集火，战中随时 2合1！", 2.8f);
-            return true;
-        }
-
-        public void ToggleBattleSpeed()
-        {
-            BattleSpeedMultiplier = BattleSpeedMultiplier > 1.2f ? 1.0f : 1.75f;
-        }
-
-        public void SetFocusPoint(float seaX, float seaY)
-        {
-            FocusWorldX = Clamp(seaX, -SeaHalfW + 30f, SeaHalfW - 30f);
-            FocusWorldY = Clamp(seaY, BoatAnchorY + 80f, SeaMaxY - 40f);
-            HasFocusTarget = true;
-            FocusTimer = 5.5f;
-
-            // 自动吸附点击点 135px 内最值得集火的目标（优先幽灵宝船/巨妖/秘宝残骸！）
-            SeaMonster picked = null;
-            float bestScore = float.MaxValue;
             for (int i = 0; i < Monsters.Count; i++)
-            {
-                var m = Monsters[i];
-                if (!m.Alive || m.TelegraphTimer > 0f) continue;
-                float d = Dist(FocusWorldX, FocusWorldY, m.X, m.Y);
-                if (d <= 155f)
-                {
-                    float prio = (m.Kind == SeaMonsterKind.GhostGalleon || m.Kind == SeaMonsterKind.TreasureWreck || m.Kind == SeaMonsterKind.KrakenBoss) ? 0.55f : 1.0f;
-                    if (d * prio < bestScore) { bestScore = d * prio; picked = m; }
-                }
-            }
-            FocusMonsterId = picked != null ? picked.Id : -1;
-            if (picked != null)
-            {
-                FocusWorldX = picked.X;
-                FocusWorldY = picked.Y;
-            }
-        }
-
-        public bool ChooseExtractNow()
-        {
-            if (Phase != VoyagePhase.Sailing && Phase != VoyagePhase.DeckPrep && Phase != VoyagePhase.WaveDecision) return false;
-            FinalizeExtractionBonus();
-            Phase = VoyagePhase.Extracted;
-            SetBanner("满载破浪返航！黑市上秤变现！", 2.4f);
-            return true;
-        }
-
-        void FinalizeExtractionBonus()
-        {
-            int baseSum = Hold.ComputeTotalEstimatedValue() + RunBonusGold;
-            EscapeBonusGold = (int)Math.Round(baseSum * Math.Max(0f, PayoutMultiplier - 1f));
+                if (Monsters[i].Alive && Monsters[i].Kind == SeaMonsterKind.KrakenBoss) return Monsters[i];
+            return null;
         }
 
         // =========================================================================
-        // 无尽破浪实时主循环 Step(dt)
+        // 1:1 零延迟相对位移控船（全屏任意落指，手指绝不遮挡战船！）
         // =========================================================================
 
-        public void Step(float rawDt, out bool hitTakenThisFrame, out bool bossEventThisFrame)
+        public void ApplyDirectBoatDelta(float dx, float dy)
+        {
+            if (Phase != VoyagePhase.Sailing) return;
+            BoatX = Clamp(BoatX + dx, -BoatClampX, BoatClampX);
+            BoatY = Clamp(BoatY + dy, BoatMinY, BoatMaxY);
+            if (Math.Abs(dx) > 0.35f)
+            {
+                float targetBank = Clamp(-dx * 0.55f, -18f, 18f);
+                BoatBankDeg = Lerp(BoatBankDeg, targetBank, 0.35f);
+            }
+        }
+
+        // =========================================================================
+        // 主仿真步进 Step(dt) — 严格伽利略相对物理！
+        // =========================================================================
+
+        public void Step(float dt, out bool hitTakenThisFrame, out bool bossEventThisFrame)
         {
             hitTakenThisFrame = false;
             bossEventThisFrame = false;
             FrameEvents.Clear();
 
-            if (rawDt <= 0f) return;
-            if (EventBannerTimer > 0f) EventBannerTimer = Math.Max(0f, EventBannerTimer - rawDt);
-
-            // 即使在起手 DeckPrep 态，活海波涛与两翼群岛也自然巡航前行，一眼充满生机！
-            if (Phase == VoyagePhase.DeckPrep)
-            {
-                ElapsedTime += rawDt;
-                StepOceanScrollAndScenery(rawDt, 165f);
-                BoatHeadingDeg = 90f + (float)Math.Sin(ElapsedTime * 3.0f) * 14f;
-                return;
-            }
+            if (dt <= 0f) return;
+            if (EventBannerTimer > 0f) EventBannerTimer = Math.Max(0f, EventBannerTimer - dt);
             if (Phase != VoyagePhase.Sailing) return;
 
-            float dt = rawDt * BattleSpeedMultiplier;
             ElapsedTime += dt;
             if (InvulnTimer > 0f) InvulnTimer = Math.Max(0f, InvulnTimer - dt);
             if (SonarCooldown > 0f) SonarCooldown = Math.Max(0f, SonarCooldown - dt);
@@ -865,469 +511,468 @@ namespace BlueDiver.Sim
                 ComboTimer = Math.Max(0f, ComboTimer - dt);
                 if (ComboTimer <= 0f) ComboCount = 0;
             }
+            BoatBankDeg = Lerp(BoatBankDeg, 0f, Math.Min(1f, dt * 8.5f));
 
-            // 衰减甲板每个武器格的实时开火后坐脉冲
-            for (int i = 0; i < Hold.Items.Count; i++)
-                if (Hold.Items[i].RecoilPulse > 0f)
-                    Hold.Items[i].RecoilPulse = Math.Max(0f, Hold.Items[i].RecoilPulse - rawDt * 5.2f);
-
-            // 1. 无限向前破浪滚动（海面 + 远岸群岛 + 海面礁石 1:1 绝对同步！）
-            float scrollSpeed = (135f + (Progress.EngineLevel - 1) * 16f) * (IsComboFrenzy ? 1.30f : 1.0f);
-            StepOceanScrollAndScenery(dt, scrollSpeed);
-            VoyageDistance += scrollSpeed * 0.085f * dt;
-            UpdateSectorProgression(ref bossEventThisFrame);
+            // 1. 海流与两翼风景 1:1 物理同步向南滚屏
+            OceanScrollSpeed = ComputeOceanScrollSpeed();
+            float scrollDy = OceanScrollSpeed * dt;
+            OceanScrollY += scrollDy;
+            VoyageDistance += scrollDy * 0.08f;
+            StepScenery(scrollDy);
             RefreshSeaDangerState();
 
-            // 2. 探照灯聚光瞄准与战船灵动横移倾向
-            StepFocusAndBoatSway(dt);
+            // 2. 海区里程碑（38s 绿光灯塔分岔 #1 / 68s 绿光灯塔分岔 #2 / Stage 3 深渊巨妖王！）
+            StepStageMilestones(ref bossEventThisFrame);
 
-            // 3. 持续地平线怪潮 + 浮沉秘宝残骸 + 幽灵宝船/巨妖王
-            StepEndlessSpawner(dt);
+            // 3. 持续刷怪 + 沉船 + 海面零弹窗双选武装门 + 幽灵运宝船
+            StepSpawners(dt);
 
-            // 4. 甲板武器独立齐射 + 旋转水雷 + 弹道 + 金币磁吸 + 闪电
-            StepDeckWeapons(dt);
+            // 4. 自动高爽感弹幕（双/三/五联鱼叉 + 链雷 + 冰环 + 环船水雷）
+            StepWeapons(dt);
             StepOrbitMines(dt);
             StepProjectiles(dt);
-            StepGoldOrbs(dt);
+            StepSeaGates(scrollDy);
+            StepExtractionFork(scrollDy);
+            StepGoldAndExpOrbs(dt);
             StepStormLightning(dt);
 
-            if (StepBossTelegraphs(dt)) bossEventThisFrame = true;
-            if (StepMonsters(dt)) hitTakenThisFrame = true;
+            // 5. 敌方海怪（严守 Vy = -(V_scroll + V_swim) 零倒游定律！）与 BOSS 弹幕/红圈
+            if (StepMonsters(dt, scrollDy)) hitTakenThisFrame = true;
+            if (StepEnemyBulletsAndRings(dt, scrollDy)) hitTakenThisFrame = true;
         }
 
-        void StepOceanScrollAndScenery(float dt, float scrollPxPerSec)
+        void StepScenery(float scrollDy)
         {
-            float dy = scrollPxPerSec * dt;
-            OceanScrollY += dy;
             for (int i = 0; i < Scenery.Count; i++)
             {
                 var sc = Scenery[i];
-                sc.Y -= dy;
-                if (sc.Y < SeaMinY - 260f)
+                sc.Y -= scrollDy;
+                if (sc.Y < DespawnBottomY - 120f)
                 {
-                    sc.Y = SeaMaxY + 180f + (float)_rng.NextDouble() * 140f;
-                    if (sc.Variant < 4)
-                    {
-                        bool left = sc.X < 0f;
-                        sc.X = left ? (-SeaHalfW - 45f + (float)_rng.NextDouble() * 55f) : (SeaHalfW + 45f - (float)_rng.NextDouble() * 55f);
-                        sc.Variant = _rng.Next(4);
-                    }
-                    else
-                    {
-                        sc.X = (sc.X < 0f ? -1f : 1f) * (275f + (float)_rng.NextDouble() * 95f);
-                    }
+                    sc.Y = SpawnTopY + 140f + (float)_rng.NextDouble() * 180f;
+                    bool left = sc.X < 0f;
+                    sc.X = left ? (-SeaHalfW - 65f + (float)_rng.NextDouble() * 35f) : (SeaHalfW + 65f - (float)_rng.NextDouble() * 35f);
+                    sc.Variant = _rng.Next(4);
                 }
             }
         }
 
-        void UpdateSectorProgression(ref bool bossEvt)
+        void StepStageMilestones(ref bool bossEvt)
         {
-            int newSector = 1 + (int)(VoyageDistance / SectorDistanceSpan);
-            if (newSector > CurrentSector)
+            // 第 1 段 38s：刷出实景分岔门（左：绿光灯塔稳赚返航 ×1.0 / 右：鬼船暴雨深潜 ×1.8！）
+            if (CurrentStage == 1 && !_fork1Spawned && ElapsedTime >= Stage1Duration)
             {
-                CurrentSector = newSector;
-                WaveCoins += 55 + CurrentSector * 15;
-                if (HullHp < MaxHullHp) HullHp++;
-                // 每跨越一片新海域：直接向底部托盘空投补给，零弹窗打断！
-                DropOneLiveSupplyIntoTray();
-                if (PrepTray.Count < 3) DropOneLiveSupplyIntoTray();
-
-                FrameEvents.Add(new SimCombatEvent
+                _fork1Spawned = true;
+                ActiveFork = new ExtractionFork
                 {
-                    Kind = SimEventKind.SectorReached,
-                    X = BoatX,
-                    Y = BoatY,
-                    Value = CurrentSector,
-                    Label = $"驶入【{GetSectorTitle(CurrentSector)}】· 赏金倍率 ×{PayoutMultiplier:0.0}！",
-                });
-                SetBanner($"驶入【{GetSectorTitle(CurrentSector)}】· 赏金 ×{PayoutMultiplier:0.0}！", 2.8f);
-
-                if (CurrentSector > _highestSectorEventTriggered)
-                {
-                    _highestSectorEventTriggered = CurrentSector;
-                    if (CurrentSector == 2 || CurrentSector == 4)
-                    {
-                        SpawnGhostGalleonPass();
-                    }
-                    else if (CurrentSector == 3)
-                    {
-                        SpawnMonsterAt((float)(_rng.NextDouble() * 340.0 - 170.0), SeaMaxY - 20f, SeaMonsterKind.MimicLighthouse);
-                        SetBanner("拟态灯妖自迷雾现身！点海聚光集火反杀！", 2.6f);
-                    }
-                    else if (CurrentSector >= 5)
-                    {
-                        SpawnBossWithTelegraph(true);
-                        bossEvt = true;
-                    }
-                }
+                    Id = _nextEntityId++,
+                    Y = SpawnTopY + 40f,
+                    LeftX = -230f,
+                    RightX = 230f,
+                    TargetNextStage = 2,
+                    NextStageMultiplier = GameDefs.GetWavePayoutMultiplier(2),
+                };
+                SetBanner("前方海面分岔！左转绿塔稳赚返航 · 右转暴雨飙至 ×1.8！", 3.6f);
             }
-        }
-
-        void StepFocusAndBoatSway(float dt)
-        {
-            if (HasFocusTarget)
+            // 第 2 段 68s：刷出第 2 道分岔门（左：绿光灯塔带 ×1.8 返航 / 右：巨妖巢穴 ×3.0 抢王冠！）
+            else if (CurrentStage == 2 && !_fork2Spawned && ElapsedTime >= Stage2Duration)
             {
-                FocusTimer -= dt;
-                if (FocusTimer <= 0f) { HasFocusTarget = false; FocusMonsterId = -1; }
-                else if (FocusMonsterId > 0)
+                _fork2Spawned = true;
+                ActiveFork = new ExtractionFork
                 {
-                    var fm = FindAliveMonsterById(FocusMonsterId);
-                    if (fm != null) { FocusWorldX = fm.X; FocusWorldY = fm.Y; }
-                    else { FocusMonsterId = -1; }
-                }
+                    Id = _nextEntityId++,
+                    Y = SpawnTopY + 40f,
+                    LeftX = -230f,
+                    RightX = 230f,
+                    TargetNextStage = 3,
+                    NextStageMultiplier = GameDefs.GetWavePayoutMultiplier(3),
+                };
+                SetBanner("终极分岔！左转稳带 ×1.8 大红 · 右转斩杀深渊巨妖王 ×3.0！", 3.6f);
             }
-
-            float desiredX = HasFocusTarget ? Clamp(FocusWorldX * 0.34f, -150f, 150f) : (float)Math.Sin(ElapsedTime * 0.65f) * 32f;
-            BoatX = Lerp(BoatX, desiredX, Math.Min(1f, dt * 3.4f));
-
-            float aimX = HasFocusTarget ? FocusWorldX : BoatX;
-            float aimY = HasFocusTarget ? FocusWorldY : (BoatY + 340f);
-            float targetAng = (float)(Math.Atan2(aimY - BoatY, aimX - BoatX) * 180.0 / Math.PI);
-            BoatHeadingDeg = LerpAngleDeg(BoatHeadingDeg, Clamp(targetAng, 38f, 142f), Math.Min(1f, dt * 9f));
+            // 第 3 段：深渊巨妖王压顶降临！
+            else if (CurrentStage >= 3 && !_bossSpawned)
+            {
+                _bossSpawned = true;
+                SpawnKrakenBoss();
+                bossEvt = true;
+            }
         }
 
-        void StepEndlessSpawner(float dt)
+        void StepSpawners(float dt)
         {
+            if (ActiveFork != null && !ActiveFork.Resolved) return; // 分岔抉择前净空海面，专注左右选道！
+
             _spawnTimer -= dt;
-            int alive = CountAliveMonsters();
-            int cap = Math.Min(22, 10 + CurrentSector * 3);
-            if (_spawnTimer <= 0f && alive < cap)
+            int cap = CurrentStage >= 3 ? 14 : (CurrentStage == 2 ? 20 : 16);
+            if (_spawnTimer <= 0f && CountRegularMonsters() < cap)
             {
-                int batch = Math.Min(4 + CurrentSector / 2, cap - alive);
-                SpawnForwardSquad(batch, CurrentSector >= 2);
-                _spawnTimer = Math.Max(0.85f, 1.95f - CurrentSector * 0.18f);
+                int squad = CurrentStage == 1 ? 4 : (CurrentStage == 2 ? 5 : 3);
+                float laneCenter = (float)(_rng.NextDouble() * 520.0 - 260.0);
+                for (int i = 0; i < squad; i++)
+                {
+                    float sx = Clamp(laneCenter + (i - squad * 0.5f) * 84f + (float)(_rng.NextDouble() * 32.0 - 16.0), -BoatClampX + 20f, BoatClampX - 20f);
+                    float sy = SpawnTopY + (float)_rng.NextDouble() * 140f;
+                    bool isShark = (ElapsedTime > 12f || CurrentStage >= 2) && _rng.NextDouble() < (0.16 + CurrentStage * 0.08);
+                    SpawnMonsterAt(sx, sy, isShark ? SeaMonsterKind.SawShark : SeaMonsterKind.Piranha);
+                }
+                _spawnTimer = CurrentStage == 1 ? 1.55f : (CurrentStage == 2 ? 1.35f : 2.1f);
             }
 
-            // 每 11 秒自北方地平线漂来一艘「浮沉秘宝残骸」，点击聚光击碎直接掉大红/扩建板！
-            _wreckSpawnTimer -= dt;
-            if (_wreckSpawnTimer <= 0f)
+            // 每 10 秒必漂来一座发光【秘宝沉船】打爆爆大红/经验雨
+            _wreckTimer -= dt;
+            if (_wreckTimer <= 0f)
             {
-                _wreckSpawnTimer = 11.5f;
-                float wx = (float)(_rng.NextDouble() * 520.0 - 260.0);
-                SpawnMonsterAt(wx, SeaMaxY + 25f, SeaMonsterKind.TreasureWreck);
+                _wreckTimer = 10.5f;
+                float wx = (float)(_rng.NextDouble() * 560.0 - 280.0);
+                SpawnMonsterAt(wx, SpawnTopY + 30f, SeaMonsterKind.TreasureWreck);
+            }
+
+            // 每 15 秒海面刷出【双选武装浮标门】（零弹窗，开船撞过立刻变强！）
+            _gateTimer -= dt;
+            if (_gateTimer <= 0f && CurrentStage < 3)
+            {
+                _gateTimer = 15.5f;
+                SpawnSeaGatePair();
+            }
+
+            // 每 22 秒出现一艘向北逃窜的【幽灵运宝船】，高速追尾击沉必爆传世大红！
+            _galleonTimer -= dt;
+            if (_galleonTimer <= 0f && !HasActiveGalleon())
+            {
+                _galleonTimer = 24.0f;
+                float gx = (float)(_rng.NextDouble() * 440.0 - 220.0);
+                SpawnMonsterAt(gx, SpawnTopY + 40f, SeaMonsterKind.GhostGalleon);
+                SetBanner("幽灵运宝船现身前方！追尾轰沉必爆传世大红！", 2.8f);
             }
         }
 
-        void SpawnForwardSquad(int count, bool allowSharks)
+        void SpawnSeaGatePair()
         {
-            float laneCenter = (float)(_rng.NextDouble() * 540.0 - 270.0);
-            for (int i = 0; i < count; i++)
+            int pairId = _nextEntityId++;
+            bool variantA = _rng.NextDouble() < 0.5;
+            SeaGates.Add(new SeaGateOption
             {
-                float sx = Clamp(laneCenter + (i - count * 0.5f) * 78f + (float)(_rng.NextDouble() * 44.0 - 22.0), -SeaHalfW + 58f, SeaHalfW - 58f);
-                float sy = SeaMaxY + 10f + (float)_rng.NextDouble() * 110f;
-                bool shark = allowSharks && _rng.NextDouble() < (0.16 + CurrentSector * 0.05);
-                SpawnMonsterAt(sx, sy, shark ? SeaMonsterKind.SawShark : SeaMonsterKind.Piranha);
-            }
+                Id = _nextEntityId++, PairId = pairId, IsLeft = true,
+                X = -215f, Y = SpawnTopY + 30f, HalfWidth = 155f,
+                Buff = variantA ? SeaGateBuffKind.FireRateUp : SeaGateBuffKind.DamageUp,
+                Label = variantA ? "射速 +25%" : "炮伤 +30%",
+            });
+            SeaGates.Add(new SeaGateOption
+            {
+                Id = _nextEntityId++, PairId = pairId, IsLeft = false,
+                X = 215f, Y = SpawnTopY + 30f, HalfWidth = 155f,
+                Buff = (HullHp < MaxHullHp) ? SeaGateBuffKind.HealAndMagnet : SeaGateBuffKind.BonusTreasure,
+                Label = (HullHp < MaxHullHp) ? "耐久+1 吸金" : "空降珍奇宝",
+            });
         }
 
-        void SpawnGhostGalleonPass()
+        public SeaMonster SpawnKrakenBoss()
         {
-            bool fromLeft = _rng.NextDouble() > 0.5;
-            var g = SpawnMonsterAt(fromLeft ? -SeaHalfW + 35f : SeaHalfW - 35f, 205f, SeaMonsterKind.GhostGalleon);
-            g.HorizontalDir = fromLeft ? 1f : -1f;
-            SetBanner("幽灵宝船横穿海峡！点它聚光集火爆传世大红！", 2.8f);
-        }
-
-        public SeaMonster SpawnBossWithTelegraph(bool frenzy)
-        {
-            var boss = SpawnMonsterAt(0f, 150f, SeaMonsterKind.KrakenBoss);
-            boss.IsAbyssalFrenzy = frenzy;
-            boss.TelegraphTimer = BossTelegraphDuration;
-            boss.Alive = false;
-            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.BossTelegraph, X = boss.X, Y = boss.Y, Label = "深渊巨妖王 2.4s 破水来袭！" });
-            SetBanner("红涡警报 · 深渊巨妖王破水来袭！", 2.8f);
+            var boss = SpawnMonsterAt(0f, SpawnTopY - 20f, SeaMonsterKind.KrakenBoss);
+            boss.BossShootTimer = 1.6f;
+            boss.BossSlamTimer = 3.2f;
+            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.BossBreached, X = boss.X, Y = 290f, Label = "深渊巨妖王现身！斩杀独吞黄金王冠！" });
+            SetBanner("深渊巨妖王破浪降临！走位躲红圈，全舰集火！", 3.0f);
             return boss;
         }
 
         SeaMonster SpawnMonsterAt(float x, float y, SeaMonsterKind kind)
         {
-            float secScale = 1f + (CurrentSector - 1) * 0.30f + Zone.Index * 0.35f;
+            float stScale = 1f + (CurrentStage - 1) * 0.48f + Zone.Index * 0.35f;
             int hp = kind switch
             {
-                SeaMonsterKind.Piranha => (int)Math.Round(34 * secScale),
-                SeaMonsterKind.SawShark => (int)Math.Round(108 * secScale),
-                SeaMonsterKind.TreasureWreck => (int)Math.Round(120 * secScale),
-                SeaMonsterKind.GhostGalleon => (int)Math.Round(360 * secScale),
-                SeaMonsterKind.MimicLighthouse => (int)Math.Round(260 * secScale),
-                _ => (int)Math.Round(760 * secScale),
+                SeaMonsterKind.Piranha => (int)Math.Round(30 * stScale),
+                SeaMonsterKind.SawShark => (int)Math.Round(105 * stScale),
+                SeaMonsterKind.TreasureWreck => (int)Math.Round(95 * stScale),
+                SeaMonsterKind.GhostGalleon => (int)Math.Round(340 * stScale),
+                SeaMonsterKind.MimicLighthouse => (int)Math.Round(240 * stScale),
+                _ => (int)Math.Round(3800 * stScale),
             };
-            float spd = kind switch
+            float swimSpd = kind switch
             {
-                SeaMonsterKind.Piranha => 92f + CurrentSector * 10f,
-                SeaMonsterKind.SawShark => 112f + CurrentSector * 10f,
-                SeaMonsterKind.TreasureWreck => 72f,
-                SeaMonsterKind.GhostGalleon => 88f,
-                SeaMonsterKind.MimicLighthouse => 82f + CurrentSector * 6f,
-                _ => 64f + Zone.Index * 6f,
+                SeaMonsterKind.Piranha => 96f + CurrentStage * 18f,
+                SeaMonsterKind.SawShark => 128f + CurrentStage * 18f,
+                SeaMonsterKind.TreasureWreck => 0f, // 严格 1:1 随海流南漂！
+                SeaMonsterKind.GhostGalleon => -92f, // 向北逃窜（比我们慢，所以我们在追尾它！）
+                SeaMonsterKind.MimicLighthouse => 55f,
+                _ => 0f,
             };
             int bounty = kind switch
             {
-                SeaMonsterKind.Piranha => 75 + CurrentSector * 22 + Zone.Index * 35,
-                SeaMonsterKind.SawShark => 240 + CurrentSector * 60 + Zone.Index * 80,
-                SeaMonsterKind.TreasureWreck => 650 + CurrentSector * 180,
-                SeaMonsterKind.GhostGalleon => 1800 + Zone.Index * 600,
-                SeaMonsterKind.MimicLighthouse => 1500 + Zone.Index * 500,
-                _ => 3600 + Zone.Index * 1200,
+                SeaMonsterKind.Piranha => 65 + CurrentStage * 25 + Zone.Index * 30,
+                SeaMonsterKind.SawShark => 240 + CurrentStage * 75,
+                SeaMonsterKind.TreasureWreck => 750 + CurrentStage * 220,
+                SeaMonsterKind.GhostGalleon => 2200 + Zone.Index * 600,
+                SeaMonsterKind.MimicLighthouse => 1600,
+                _ => 4800 + Zone.Index * 1400,
+            };
+            int exp = kind switch
+            {
+                SeaMonsterKind.Piranha => 4,
+                SeaMonsterKind.SawShark => 10,
+                SeaMonsterKind.TreasureWreck => 16,
+                SeaMonsterKind.GhostGalleon => 24,
+                _ => 45,
             };
             float radius = kind switch
             {
-                SeaMonsterKind.KrakenBoss => 70f,
-                SeaMonsterKind.GhostGalleon => 64f,
-                SeaMonsterKind.TreasureWreck => 54f,
-                SeaMonsterKind.MimicLighthouse => 52f,
-                SeaMonsterKind.SawShark => 38f,
-                _ => 26f,
+                SeaMonsterKind.KrakenBoss => 92f,
+                SeaMonsterKind.GhostGalleon => 74f,
+                SeaMonsterKind.TreasureWreck => 64f,
+                SeaMonsterKind.SawShark => 44f,
+                _ => 32f,
             };
             var m = new SeaMonster
             {
                 Id = _nextEntityId++,
                 Kind = kind,
-                X = Clamp(x, -SeaHalfW + 45f, SeaHalfW - 45f),
+                X = Clamp(x, -BoatClampX + 20f, BoatClampX - 20f),
                 Y = y,
-                AngleDeg = 270f,
+                AngleDeg = kind == SeaMonsterKind.GhostGalleon ? 90f : 270f,
                 Hp = hp,
                 MaxHp = hp,
-                Speed = spd,
+                SwimSpeed = swimSpd,
                 Radius = radius,
                 GoldBounty = bounty,
-                Alive = kind != SeaMonsterKind.KrakenBoss,
-                TelegraphTimer = kind == SeaMonsterKind.KrakenBoss ? BossTelegraphDuration : 0f,
+                ExpValue = exp,
+                Alive = true,
                 LateralPhase = (float)(_rng.NextDouble() * 6.28),
-                LateralAmp = kind == SeaMonsterKind.Piranha ? 45f : (kind == SeaMonsterKind.SawShark ? 28f : 0f),
+                LateralAmp = kind == SeaMonsterKind.Piranha ? 48f : 0f,
+                HorizontalDir = _rng.NextDouble() > 0.5 ? 1f : -1f,
             };
             Monsters.Add(m);
             return m;
         }
 
         // =========================================================================
-        // 甲板各武备实时开火（开火同时触发对应甲板格子 RecoilPulse 跳动！）
+        // 自动高爽感弹幕系统（暖金重叉炮 + 链雷 + 冰环 + 环船水雷 + 贪婪过载！）
         // =========================================================================
 
-        void StepDeckWeapons(float dt)
+        void StepWeapons(float dt)
         {
-            float globalMul = (1f + (Progress.WinchLevel - 1) * 0.14f) * (IsComboFrenzy ? 1.32f : 1.0f);
-            for (int i = 0; i < Hold.Items.Count; i++)
+            int greedLv = SkillLevels[(int)RogueSkillId.GreedOverdrive];
+            float greedRateMul = 1f + greedLv * CarriedTreasures.Count * 0.16f;
+            float greedDmgMul = 1f + greedLv * CarriedTreasures.Count * 0.15f;
+            float globalRate = (1f + (Progress.WinchLevel - 1) * 0.10f + GateFireRateBonus) * greedRateMul * (IsComboFrenzy ? 1.25f : 1.0f);
+            float globalDmg = (1f + (Progress.WinchLevel - 1) * 0.15f + GateDamageBonus) * greedDmgMul;
+
+            // 1) 主武器：重型鱼叉炮（0 秒起手即高射速 4.8 发/s 双联暖金粗弹幕！）
+            int hLv = Math.Max(1, SkillLevels[(int)RogueSkillId.HarpoonCannon]);
+            _harpoonTimer -= dt;
+            if (_harpoonTimer <= 0f)
             {
-                var wpn = Hold.Items[i];
-                if (!wpn.IsWeapon) continue;
-                var kind = wpn.Def.ItemKind;
-                if (kind == DeckItemKind.MineBay || kind == DeckItemKind.OverclockGear) continue;
+                FireMainHarpoonSalvo(hLv, globalDmg);
+                float baseCd = hLv switch { 1 => 0.21f, 2 => 0.18f, 3 => 0.15f, _ => 0.11f };
+                _harpoonTimer = Math.Max(0.075f, baseCd / globalRate);
+            }
 
-                wpn.FireTimer -= dt;
-                if (wpn.FireTimer > 0f) continue;
+            // 2) 高压雷电链（Lv1+ 解锁，自动索敌弹射电弧！）
+            int tLv = SkillLevels[(int)RogueSkillId.TeslaCoil];
+            if (tLv > 0)
+            {
+                _teslaTimer -= dt;
+                if (_teslaTimer <= 0f)
+                {
+                    if (FireChainLightning(tLv, globalDmg))
+                    {
+                        float cd = tLv >= 4 ? 0.72f : (1.35f - tLv * 0.18f);
+                        _teslaTimer = Math.Max(0.42f, cd / globalRate);
+                    }
+                    else _teslaTimer = 0.12f;
+                }
+            }
 
-                float spdMul = Hold.GetWeaponAttackSpeedMultiplier(wpn) * globalMul;
-                if (kind == DeckItemKind.HarpoonCannon)
+            // 3) 寒潮极光冰环（Lv1+ 解锁，爆发冻结+伤害周边怪群，与链雷共鸣触发超导！）
+            int fLv = SkillLevels[(int)RogueSkillId.FrostNova];
+            if (fLv > 0)
+            {
+                _frostTimer -= dt;
+                if (_frostTimer <= 0f)
                 {
-                    var target = PickCombatTarget(820f);
-                    if (target == null) { wpn.FireTimer = 0.08f; continue; }
-                    FireDeckHarpoonCannon(wpn, target);
-                    float cd = Math.Max(0.18f, (wpn.MergeTier >= 4 ? 0.42f : 0.58f) / spdMul);
-                    wpn.FireInterval = cd;
-                    wpn.FireTimer = cd;
-                    wpn.RecoilPulse = 1.0f;
-                }
-                else if (kind == DeckItemKind.TeslaCoil)
-                {
-                    var target = PickCombatTarget(760f);
-                    if (target == null) { wpn.FireTimer = 0.10f; continue; }
-                    FireDeckTeslaCoil(wpn, target);
-                    float cd = Math.Max(0.55f, (wpn.MergeTier >= 4 ? 1.28f : 1.85f) / spdMul);
-                    wpn.FireInterval = cd;
-                    wpn.FireTimer = cd;
-                    wpn.RecoilPulse = 1.0f;
-                }
-                else if (kind == DeckItemKind.FrostAnchor)
-                {
-                    var target = PickCombatTarget(620f);
-                    if (target == null) { wpn.FireTimer = 0.14f; continue; }
-                    FireDeckFrostAnchor(wpn);
-                    float cd = Math.Max(1.05f, 2.65f / spdMul);
-                    wpn.FireInterval = cd;
-                    wpn.FireTimer = cd;
-                    wpn.RecoilPulse = 1.0f;
+                    FireFrostNova(fLv, globalDmg);
+                    _frostTimer = Math.Max(1.1f, (2.6f - fLv * 0.35f) / globalRate);
                 }
             }
         }
 
-        SeaMonster PickCombatTarget(float maxRange)
+        void FireMainHarpoonSalvo(int lv, float dmgMul)
         {
-            if (HasFocusTarget && FocusMonsterId > 0)
-            {
-                var focused = FindAliveMonsterById(FocusMonsterId);
-                if (focused != null && Dist(BoatX, BoatY, focused.X, focused.Y) <= maxRange)
-                    return focused;
-            }
-            SeaMonster best = null;
-            float bestScore = float.MaxValue;
-            for (int i = 0; i < Monsters.Count; i++)
-            {
-                var m = Monsters[i];
-                if (!m.Alive || m.TelegraphTimer > 0f || m.Y > SeaMaxY + 30f) continue;
-                float d = Dist(BoatX, BoatY, m.X, m.Y);
-                if (d > maxRange) continue;
-                // 优先打冲到舰首跟前的威胁怪，若聚焦区附近有怪优先锁聚焦区
-                float focusBias = HasFocusTarget ? Dist(FocusWorldX, FocusWorldY, m.X, m.Y) * 0.45f : 0f;
-                float s = d + focusBias;
-                if (s < bestScore) { bestScore = s; best = m; }
-            }
-            return best;
-        }
+            // Lv1: 双联齐射 | Lv2: 三联扇射 | Lv3: 五联金焰爆裂 | Lv4: 超武猩红加特林七发穿透！
+            int barrels = lv switch { 1 => 2, 2 => 3, 3 => 5, _ => 7 };
+            int baseDmg = (int)Math.Round((lv switch { 1 => 26, 2 => 34, 3 => 46, _ => 62 }) * dmgMul);
+            float spread = lv switch { 1 => 0f, 2 => 8.5f, 3 => 8.0f, _ => 6.8f };
+            bool frostTip = SkillLevels[(int)RogueSkillId.FrostNova] >= 2;
+            float critChance = 0.18f + (lv >= 3 ? 0.12f : 0f) + (IsComboFrenzy ? 0.15f : 0f);
 
-        void FireDeckHarpoonCannon(CargoLootItem wpn, SeaMonster target)
-        {
-            int tier = wpn.MergeTier;
-            int barrels = tier switch { 1 => 1, 2 => 2, 3 => 3, _ => 5 };
-            int baseDmg = tier switch { 1 => 32, 2 => 46, 3 => 68, _ => 102 };
-            baseDmg = (int)Math.Round(baseDmg * (1f + (Progress.WinchLevel - 1) * 0.12f));
-            bool hasFrost = Hold.HasAdjacentWeaponKind(wpn, DeckItemKind.FrostAnchor, out _);
-            if (hasFrost) baseDmg = (int)Math.Round(baseDmg * 1.32f);
-            bool isFocused = HasFocusTarget && target.Id == FocusMonsterId;
-            if (isFocused) baseDmg = (int)Math.Round(baseDmg * 1.30f);
-
-            // 略微预判横穿宝船提前量，并赋予聚光集火弹道 +1 穿透，确保点谁打谁绝不被小怪挡枪！
-            float leadX = target.X + (target.Kind == SeaMonsterKind.GhostGalleon ? target.HorizontalDir * target.Speed * 0.35f : 0f);
-            float aimDeg = (float)(Math.Atan2(target.Y - BoatY, leadX - BoatX) * 180.0 / Math.PI);
-            float spread = barrels == 1 ? 0f : (barrels == 2 ? 9f : (barrels == 3 ? 11f : 8.5f));
-            float critChance = (tier >= 2 ? 0.24f : 0.14f) + (IsComboFrenzy ? 0.18f : 0f);
+            // 略微吸附正前方 35° 光锥内最近的高价值目标，保持“船头即准星”爽感！
+            float aimDeg = 90f;
+            var coneTarget = FindConeForwardTarget();
+            if (coneTarget != null)
+            {
+                float d = (float)(Math.Atan2(coneTarget.Y - BoatY, coneTarget.X - BoatX) * 180.0 / Math.PI);
+                aimDeg = Clamp(d, 64f, 116f);
+            }
 
             for (int b = 0; b < barrels; b++)
             {
-                float aDeg = aimDeg + (barrels == 1 ? 0f : (b - (barrels - 1) * 0.5f) * spread);
+                float latOff = barrels == 2 ? (b == 0 ? -24f : 24f) : (b - (barrels - 1) * 0.5f) * 14f;
+                float aDeg = aimDeg + (barrels == 2 ? 0f : (b - (barrels - 1) * 0.5f) * spread);
                 float aRad = aDeg * (float)(Math.PI / 180.0);
-                float pSpd = tier >= 3 ? 920f : 800f;
+                float pSpd = lv >= 4 ? 1580f : 1380f;
                 bool crit = _rng.NextDouble() < critChance;
                 Projectiles.Add(new HarpoonProjectile
                 {
                     Id = _nextEntityId++,
-                    X = BoatX + (float)Math.Cos(aRad) * 44f,
-                    Y = BoatY + (float)Math.Sin(aRad) * 44f,
+                    X = BoatX + latOff,
+                    Y = BoatY + 66f,
                     Vx = (float)Math.Cos(aRad) * pSpd,
                     Vy = (float)Math.Sin(aRad) * pSpd,
                     AngleDeg = aDeg,
                     Damage = crit ? (int)Math.Round(baseDmg * 1.65f) : baseDmg,
-                    Tier = tier,
-                    PierceLeft = (tier >= 4 ? 2 : (tier >= 3 ? 1 : 0)) + (isFocused ? 1 : 0),
-                    IsCrit = crit || isFocused,
-                    IsFrost = hasFrost,
-                    IsExplosive = tier >= 3 || hasFrost,
-                    Life = 1.05f,
+                    Tier = lv,
+                    PierceLeft = lv >= 4 ? 2 : (lv >= 3 ? 1 : 0),
+                    IsCrit = crit,
+                    IsFrost = frostTip,
+                    IsExplosive = lv >= 3,
+                    Life = 1.15f,
                     Alive = true,
                 });
             }
-            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.HarpoonFired, X = BoatX, Y = BoatY + 46f, Value = tier, IsCrit = tier >= 3 });
+            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.HarpoonFired, X = BoatX, Y = BoatY + 72f, Value = lv, IsCrit = lv >= 3 });
         }
 
-        void FireDeckTeslaCoil(CargoLootItem wpn, SeaMonster first)
+        SeaMonster FindConeForwardTarget()
         {
-            int tier = wpn.MergeTier;
-            int jumps = tier switch { 1 => 2, 2 => 4, 3 => 6, _ => 9 };
-            int boltDmg = tier switch { 1 => 38, 2 => 62, 3 => 96, _ => 154 };
-            boltDmg = (int)Math.Round(boltDmg * (1f + (Progress.WinchLevel - 1) * 0.12f));
-            bool superconduct = Hold.HasAdjacentWeaponKind(wpn, DeckItemKind.FrostAnchor, out _);
+            SeaMonster best = null;
+            float bestDist = 920f;
+            for (int i = 0; i < Monsters.Count; i++)
+            {
+                var m = Monsters[i];
+                if (!m.Alive || m.Y < BoatY + 40f || m.Y > 980f) continue;
+                float dx = Math.Abs(m.X - BoatX);
+                float dy = m.Y - BoatY;
+                if (dx > dy * 0.55f + 90f) continue;
+                float d = (float)Math.Sqrt(dx * dx + dy * dy);
+                if (d < bestDist) { bestDist = d; best = m; }
+            }
+            return best;
+        }
+
+        bool FireChainLightning(int lv, float dmgMul)
+        {
+            SeaMonster first = null;
+            float bestD = 880f;
+            for (int i = 0; i < Monsters.Count; i++)
+            {
+                var m = Monsters[i];
+                if (!m.Alive || m.Y > 980f || m.Y < BoatY - 120f) continue;
+                float d = Dist(BoatX, BoatY, m.X, m.Y);
+                if (d < bestD) { bestD = d; first = m; }
+            }
+            if (first == null) return false;
+
+            int jumps = lv switch { 1 => 3, 2 => 5, 3 => 7, _ => 10 };
+            int boltDmg = (int)Math.Round((lv switch { 1 => 42, 2 => 68, 3 => 104, _ => 155 }) * dmgMul);
+            bool superconduct = SkillLevels[(int)RogueSkillId.FrostNova] > 0;
 
             var hitIds = new HashSet<int>();
-            float fromX = BoatX;
-            float fromY = BoatY + 34f;
+            float fx = BoatX, fy = BoatY + 30f;
             SeaMonster cur = first;
-
             for (int j = 0; j < jumps && cur != null; j++)
             {
                 hitIds.Add(cur.Id);
                 FrameEvents.Add(new SimCombatEvent
                 {
                     Kind = SimEventKind.ChainLightningArc,
-                    X = fromX, Y = fromY, AuxX = cur.X, AuxY = cur.Y,
-                    Value = boltDmg, IsCrit = tier >= 3 || superconduct,
+                    X = fx, Y = fy, AuxX = cur.X, AuxY = cur.Y, Value = boltDmg, IsCrit = lv >= 3 || superconduct,
                 });
-                ApplyDamageToMonster(cur, boltDmg, tier >= 3 || superconduct, 0f, 1f);
-                if (tier >= 2 && cur.Alive) cur.SlowTimer = Math.Max(cur.SlowTimer, 1.4f);
-
-                if (superconduct)
+                ApplyDamageToMonster(cur, boltDmg, lv >= 3 || superconduct);
+                if (superconduct && cur.SlowTimer > 0f)
                 {
-                    int blastDmg = (int)Math.Round(boltDmg * 0.65f);
-                    FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.SuperconductBlast, X = cur.X, Y = cur.Y, Value = blastDmg, IsCrit = true });
+                    int blast = (int)Math.Round(boltDmg * 0.65f);
+                    FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.SuperconductBlast, X = cur.X, Y = cur.Y, Value = blast, IsCrit = true });
                     for (int k = 0; k < Monsters.Count; k++)
                     {
                         var o = Monsters[k];
-                        if (!o.Alive || o.Id == cur.Id || o.TelegraphTimer > 0f) continue;
-                        if (Dist(cur.X, cur.Y, o.X, o.Y) <= 135f)
-                        {
-                            o.SlowTimer = Math.Max(o.SlowTimer, 1.8f);
-                            ApplyDamageToMonster(o, blastDmg, true, 0f, 1f);
-                        }
+                        if (!o.Alive || o.Id == cur.Id) continue;
+                        if (Dist(cur.X, cur.Y, o.X, o.Y) <= 155f) ApplyDamageToMonster(o, blast, true);
                     }
                 }
-
-                fromX = cur.X; fromY = cur.Y;
+                fx = cur.X; fy = cur.Y;
                 SeaMonster next = null;
-                float bestD = 320f;
+                float nd = 380f;
                 for (int k = 0; k < Monsters.Count; k++)
                 {
                     var o = Monsters[k];
-                    if (!o.Alive || o.TelegraphTimer > 0f || hitIds.Contains(o.Id)) continue;
-                    float d = Dist(fromX, fromY, o.X, o.Y);
-                    if (d < bestD) { bestD = d; next = o; }
+                    if (!o.Alive || hitIds.Contains(o.Id) || o.Y > 980f) continue;
+                    float d = Dist(fx, fy, o.X, o.Y);
+                    if (d < nd) { nd = d; next = o; }
                 }
                 cur = next;
             }
+            return true;
         }
 
-        void FireDeckFrostAnchor(CargoLootItem wpn)
+        void FireFrostNova(int lv, float dmgMul)
         {
-            int tier = wpn.MergeTier;
-            float rad = tier switch { 1 => 340f, 2 => 410f, 3 => 480f, _ => 560f };
-            int dmg = tier switch { 1 => 32, 2 => 54, 3 => 88, _ => 142 };
-            float slowDur = tier switch { 1 => 2.4f, 2 => 3.0f, 3 => 3.8f, _ => 4.5f };
-
-            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.FrostNovaBlast, X = BoatX, Y = BoatY + 40f, Value = (int)rad, IsCrit = tier >= 3 });
+            float rad = 280f + lv * 65f;
+            int dmg = (int)Math.Round((36 + lv * 28) * dmgMul);
+            float slowDur = 2.2f + lv * 0.6f;
+            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.FrostNovaBlast, X = BoatX, Y = BoatY, Value = (int)rad, IsCrit = lv >= 3 });
             for (int i = 0; i < Monsters.Count; i++)
             {
                 var m = Monsters[i];
-                if (!m.Alive || m.TelegraphTimer > 0f) continue;
+                if (!m.Alive) continue;
                 if (Dist(BoatX, BoatY, m.X, m.Y) <= rad)
                 {
                     m.SlowTimer = Math.Max(m.SlowTimer, slowDur);
-                    ApplyDamageToMonster(m, dmg, tier >= 3, 0f, 1f);
+                    ApplyDamageToMonster(m, dmg, lv >= 3);
                 }
             }
+        }
+
+        void RebuildOrbitMines()
+        {
+            int lv = SkillLevels[(int)RogueSkillId.OrbitMines];
+            int count = lv switch { 0 => 0, 1 => 2, 2 => 4, 3 => 6, _ => 8 };
+            while (OrbitMines.Count < count) OrbitMines.Add(new OrbitMine { Index = OrbitMines.Count, PowerTier = lv });
+            while (OrbitMines.Count > count) OrbitMines.RemoveAt(OrbitMines.Count - 1);
+            for (int i = 0; i < OrbitMines.Count; i++) OrbitMines[i].PowerTier = lv;
         }
 
         void StepOrbitMines(float dt)
         {
             if (OrbitMines.Count == 0) return;
-            _orbitMineBaseAngle += dt * (_maxMineTier >= 3 ? 3.0f : 2.3f);
-            int mineDmg = _maxMineTier switch { 1 => 82, 2 => 132, 3 => 210, _ => 325 };
-            float blastRad = _maxMineTier >= 3 ? 175f : 140f;
-            float recharge = _maxMineTier >= 4 ? 1.4f : (_maxMineTier >= 3 ? 2.0f : 2.6f);
+            int lv = Math.Max(1, SkillLevels[(int)RogueSkillId.OrbitMines]);
+            _orbitMineBaseAngle += dt * (2.6f + lv * 0.45f);
+            int mineDmg = (int)Math.Round((lv switch { 1 => 78, 2 => 125, 3 => 195, _ => 290 }) * (1f + GateDamageBonus));
+            float blastRad = lv >= 3 ? 175f : 140f;
+            float recharge = lv >= 4 ? 1.1f : 2.1f;
 
-            // 舰首弧形护航雷阵：浮雷在船首前方 125~175px 宽弧扫荡，直接拦爆所有扑向船头的怪群！
             for (int i = 0; i < OrbitMines.Count; i++)
             {
                 var mine = OrbitMines[i];
                 if (mine.Cooldown > 0f) mine.Cooldown = Math.Max(0f, mine.Cooldown - dt);
-                float arc = (float)Math.Sin(_orbitMineBaseAngle + i * (Math.PI * 2.0 / OrbitMines.Count)) * 1.15f;
-                mine.AngleRad = (float)(Math.PI * 0.5) + arc;
-                float rX = 165f + (i % 2) * 35f;
-                float rY = 128f + (i % 2) * 28f;
-                mine.X = BoatX + (float)Math.Cos(mine.AngleRad) * rX;
-                mine.Y = BoatY + (float)Math.Sin(mine.AngleRad) * rY;
+                mine.AngleRad = _orbitMineBaseAngle + i * (float)(Math.PI * 2.0 / OrbitMines.Count);
+                float r = 162f + (lv >= 4 ? 18f : 0f);
+                mine.X = BoatX + (float)Math.Cos(mine.AngleRad) * r;
+                mine.Y = BoatY + (float)Math.Sin(mine.AngleRad) * r;
                 if (!mine.Ready) continue;
 
                 for (int j = 0; j < Monsters.Count; j++)
                 {
                     var m = Monsters[j];
-                    if (!m.Alive || m.TelegraphTimer > 0f) continue;
-                    if (Dist(mine.X, mine.Y, m.X, m.Y) <= m.Radius + 34f)
+                    if (!m.Alive) continue;
+                    if (Dist(mine.X, mine.Y, m.X, m.Y) <= m.Radius + 36f)
                     {
                         mine.Cooldown = recharge;
-                        FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.MineExploded, X = mine.X, Y = mine.Y, Value = mineDmg, IsCrit = _maxMineTier >= 3 });
+                        FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.MineExploded, X = mine.X, Y = mine.Y, Value = mineDmg, IsCrit = lv >= 3 });
                         for (int k = 0; k < Monsters.Count; k++)
                         {
                             var o = Monsters[k];
-                            if (!o.Alive || o.TelegraphTimer > 0f) continue;
+                            if (!o.Alive) continue;
                             if (Dist(mine.X, mine.Y, o.X, o.Y) <= blastRad)
-                                ApplyDamageToMonster(o, mineDmg, true, 0f, 1f);
+                                ApplyDamageToMonster(o, mineDmg, true);
                         }
                         break;
                     }
@@ -1344,32 +989,30 @@ namespace BlueDiver.Sim
                 p.Life -= dt;
                 p.X += p.Vx * dt;
                 p.Y += p.Vy * dt;
-                if (p.Life <= 0f || Math.Abs(p.X) > SeaHalfW + 80f || p.Y < SeaMinY - 80f || p.Y > SeaMaxY + 120f)
+                if (p.Life <= 0f || Math.Abs(p.X) > SeaHalfW + 100f || p.Y > SpawnTopY + 80f || p.Y < DespawnBottomY)
                 {
                     p.Alive = false; Projectiles.RemoveAt(i); continue;
                 }
-
                 for (int j = 0; j < Monsters.Count; j++)
                 {
                     var m = Monsters[j];
-                    if (!m.Alive || m.TelegraphTimer > 0f) continue;
-                    if (Dist(p.X, p.Y, m.X, m.Y) <= m.Radius + 20f)
+                    if (!m.Alive || m.Y > SpawnTopY - 40f) continue;
+                    if (Dist(p.X, p.Y, m.X, m.Y) <= m.Radius + 24f)
                     {
-                        ApplyDamageToMonster(m, p.Damage, p.IsCrit, p.Vx, p.Vy);
+                        ApplyDamageToMonster(m, p.Damage, p.IsCrit);
                         if (p.IsFrost && m.Alive) m.SlowTimer = Math.Max(m.SlowTimer, 2.0f);
                         if (p.IsExplosive)
                         {
-                            int splashDmg = (int)Math.Round(p.Damage * 0.55f);
-                            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.MineExploded, X = p.X, Y = p.Y, Value = splashDmg, IsCrit = p.Tier >= 3 });
+                            int splash = (int)Math.Round(p.Damage * 0.55f);
+                            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.MineExploded, X = p.X, Y = p.Y, Value = splash, IsCrit = p.Tier >= 3 });
                             for (int k = 0; k < Monsters.Count; k++)
                             {
                                 var o = Monsters[k];
-                                if (!o.Alive || o.Id == m.Id || o.TelegraphTimer > 0f) continue;
-                                if (Dist(p.X, p.Y, o.X, o.Y) <= 110f)
-                                    ApplyDamageToMonster(o, splashDmg, false, 0f, 1f);
+                                if (!o.Alive || o.Id == m.Id) continue;
+                                if (Dist(p.X, p.Y, o.X, o.Y) <= 120f) ApplyDamageToMonster(o, splash, false);
                             }
                         }
-                        if (p.PierceLeft > 0) { p.PierceLeft--; p.X += p.Vx * 0.04f; p.Y += p.Vy * 0.04f; }
+                        if (p.PierceLeft > 0) { p.PierceLeft--; p.X += p.Vx * 0.03f; p.Y += p.Vy * 0.03f; }
                         else { p.Alive = false; Projectiles.RemoveAt(i); }
                         break;
                     }
@@ -1377,14 +1020,32 @@ namespace BlueDiver.Sim
             }
         }
 
-        void ApplyDamageToMonster(SeaMonster m, int dmg, bool isCrit, float pushDx, float pushDy)
+        // =========================================================================
+        // 受击与击杀（彻底根除 +Y 倒退瞬移，改用瞬时闪白 + 挤压弹跳 + 微受击减速！）
+        // =========================================================================
+
+        void ApplyDamageToMonster(SeaMonster m, int dmg, bool isCrit)
         {
             if (m == null || !m.Alive) return;
             m.Hp = Math.Max(0, m.Hp - dmg);
-            m.HitFlashTimer = 0.14f;
-            if (m.Kind == SeaMonsterKind.Piranha || m.Kind == SeaMonsterKind.SawShark)
-                m.Y = Math.Min(SeaMaxY, m.Y + (m.Kind == SeaMonsterKind.Piranha ? 20f : 10f));
+            m.HitFlashTimer = 0.09f;
+            m.HitBounceTimer = 0.14f;
+            m.HitSlowTimer = 0.06f; // 极短受击顿挫（只减游泳加速度，绝不减海流，永不倒退！）
             FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.MonsterHit, X = m.X, Y = m.Y, Value = dmg, IsCrit = isCrit });
+
+            // BOSS 每打掉 25% 血量现场喷一波金币与经验，战斗全程爽感不断！
+            if (m.Kind == SeaMonsterKind.KrakenBoss && m.Alive && m.Hp > 0)
+            {
+                float ratio = m.Hp / (float)Math.Max(1, m.MaxHp);
+                int bit = ratio <= 0.25f ? 4 : (ratio <= 0.50f ? 2 : (ratio <= 0.75f ? 1 : 0));
+                if (bit > 0 && (m.BossMilestoneMask & bit) == 0)
+                {
+                    m.BossMilestoneMask |= bit;
+                    SpawnRewardOrbs(m.X, m.Y, 6, 180, 5);
+                    SetBanner("击伤巨妖王触手！喷出深海金雨！", 1.8f);
+                }
+            }
+
             if (m.Hp <= 0) KillMonster(m);
         }
 
@@ -1394,255 +1055,647 @@ namespace BlueDiver.Sim
             m.Alive = false;
             MonstersKilled++;
             ComboCount++;
-            ComboTimer = 3.4f;
+            ComboTimer = 3.6f;
             if (ComboCount > BestCombo) BestCombo = ComboCount;
-            WaveCoins += (m.Kind == SeaMonsterKind.Piranha ? 9 : 24);
-
-            // 推进实时空投补给能量条：每斩杀约 8 只怪即自动往底部托盘空投 1 件新武备/扩建板！
-            SupplyCharge += (m.Kind == SeaMonsterKind.Piranha ? 0.125f : 0.35f);
-            if (SupplyCharge >= 1.0f)
-            {
-                SupplyCharge -= 1.0f;
-                DropOneLiveSupplyIntoTray();
-            }
 
             bool isBig = m.Kind == SeaMonsterKind.KrakenBoss || m.Kind == SeaMonsterKind.GhostGalleon
-                      || m.Kind == SeaMonsterKind.MimicLighthouse || m.Kind == SeaMonsterKind.TreasureWreck;
-            if (m.Kind == SeaMonsterKind.KrakenBoss) BossesKilled++;
-
+                      || m.Kind == SeaMonsterKind.TreasureWreck || m.Kind == SeaMonsterKind.MimicLighthouse;
             FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.MonsterKilled, X = m.X, Y = m.Y, Value = m.GoldBounty, IsCrit = isBig });
 
-            int orbCount = isBig ? 5 : 2;
-            int eachGold = Math.Max(20, m.GoldBounty / orbCount);
-            for (int k = 0; k < orbCount; k++)
-            {
-                double ang = _rng.NextDouble() * Math.PI * 2.0;
-                GoldOrbs.Add(new GoldOrb
-                {
-                    Id = _nextEntityId++, X = m.X, Y = m.Y,
-                    Vx = (float)Math.Cos(ang) * 140f, Vy = (float)Math.Sin(ang) * 140f,
-                    Amount = eachGold, Alive = true,
-                });
-            }
+            int orbCnt = isBig ? 6 : 2;
+            SpawnRewardOrbs(m.X, m.Y, orbCnt, Math.Max(20, m.GoldBounty / orbCnt), Math.Max(2, m.ExpValue / orbCnt));
 
             if (m.Kind == SeaMonsterKind.TreasureWreck)
             {
-                var td = RollSectorTreasure(CurrentSector, false);
-                _queuedBonusTreasures.Add(td.Id);
-                DropOneLiveSupplyIntoTray();
-                SetBanner($"轰开秘宝残骸！【{td.Name}】飞入甲板补给槽！", 2.5f);
+                GrantFoundTreasure(RollTreasureForStage(CurrentStage, false));
             }
             else if (m.Kind == SeaMonsterKind.GhostGalleon)
             {
-                _queuedBonusTreasures.Add(CurrentSector >= 4 ? "emperor_crown" : "abyss_pearl");
-                DropOneLiveSupplyIntoTray();
-                SetBanner("击沉幽灵宝船！传世大红空降底部托盘！", 2.8f);
+                VacuumAllOrbsNow();
+                GrantFoundTreasure(GameDefs.FindLoot(CurrentStage >= 2 ? "abyss_pearl" : "cthulhu_idol"), true);
             }
             else if (m.Kind == SeaMonsterKind.MimicLighthouse)
             {
-                _queuedBonusTreasures.Add("cthulhu_idol");
-                DropOneLiveSupplyIntoTray();
-                SetBanner("反杀拟态灯妖！翡翠深渊权杖空降托盘！", 2.6f);
+                GrantFoundTreasure(GameDefs.FindLoot("admiral_scepter"), true);
             }
             else if (m.Kind == SeaMonsterKind.KrakenBoss)
             {
-                var crown = Hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), (int)Math.Round(19800 * Zone.ValueMultiplier), true);
-                if (!Hold.TryAutoFit(crown))
-                {
-                    _queuedBonusTreasures.Add("emperor_crown");
-                    DropOneLiveSupplyIntoTray();
-                }
-                SetBanner("屠灭深渊巨妖王！传世黄金王冠到手，可随时返航暴富！", 3.2f);
+                BossesKilled++;
+                VacuumAllOrbsNow();
+                GrantFoundTreasure(GameDefs.FindLoot("emperor_crown"), true);
+                FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.BossSlain, X = m.X, Y = m.Y, Value = 19800, IsCrit = true, Label = "斩杀深渊巨妖王！黄金王冠到手！" });
+                FinalizeExtractionBonus();
+                Phase = VoyagePhase.Extracted;
             }
         }
 
-        void StepGoldOrbs(float dt)
+        void SpawnRewardOrbs(float x, float y, int count, int eachGold, int eachExp)
         {
-            for (int i = GoldOrbs.Count - 1; i >= 0; i--)
+            for (int k = 0; k < count; k++)
             {
-                var o = GoldOrbs[i];
-                if (!o.Alive) { GoldOrbs.RemoveAt(i); continue; }
-                o.Age += dt;
-                if (o.Age < 0.18f) { o.X += o.Vx * dt; o.Y += o.Vy * dt; o.Vx *= 0.9f; o.Vy *= 0.9f; }
-                else
+                double ang = _rng.NextDouble() * Math.PI * 2.0;
+                float spd = 110f + (float)_rng.NextDouble() * 90f;
+                GoldOrbs.Add(new GoldOrb
                 {
-                    float dx = BoatX - o.X, dy = BoatY - o.Y;
-                    float d = (float)Math.Sqrt(dx * dx + dy * dy);
-                    if (d <= 52f || o.Age > 2.0f)
-                    {
-                        RunBonusGold += o.Amount;
-                        o.Alive = false;
-                        FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.CoinCollected, X = BoatX, Y = BoatY, Value = o.Amount });
-                        GoldOrbs.RemoveAt(i);
-                        continue;
-                    }
-                    float pull = 620f + o.Age * 620f;
-                    o.X += (dx / d) * pull * dt;
-                    o.Y += (dy / d) * pull * dt;
-                }
+                    Id = _nextEntityId++, X = x, Y = y,
+                    Vx = (float)Math.Cos(ang) * spd, Vy = (float)Math.Sin(ang) * spd,
+                    GoldAmount = eachGold, ExpAmount = eachExp, IsExpGem = (k % 2 == 1), Alive = true,
+                });
             }
         }
 
-        bool StepBossTelegraphs(float dt)
+        public void VacuumAllOrbsNow()
         {
-            bool evt = false;
-            for (int i = 0; i < Monsters.Count; i++)
-            {
-                var m = Monsters[i];
-                if (m.TelegraphTimer > 0f)
-                {
-                    m.TelegraphTimer = Math.Max(0f, m.TelegraphTimer - dt);
-                    if (m.TelegraphTimer <= 0f)
-                    {
-                        m.Alive = true;
-                        evt = true;
-                        FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.BossBreached, X = m.X, Y = m.Y, Label = "深渊巨妖王破水而出！" });
-                        FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.LightningStrike, X = m.X, Y = m.Y + 80f, Value = 2 });
-                        SetBanner("深渊巨妖王破水而出！全舰齐射！", 2.8f);
-                    }
-                }
-            }
-            return evt;
+            for (int i = 0; i < GoldOrbs.Count; i++) GoldOrbs[i].Age = Math.Max(GoldOrbs[i].Age, 0.85f);
         }
 
-        bool StepMonsters(float dt)
+        LootDef RollTreasureForStage(int stage, bool mythicGuaranteed)
+        {
+            if (mythicGuaranteed)
+            {
+                string[] mythics = { "emperor_crown", "abyss_pearl", "admiral_scepter" };
+                return GameDefs.FindLoot(mythics[_rng.Next(mythics.Length)]);
+            }
+            string[] pool = stage >= 2
+                ? new[] { "abyss_pearl", "admiral_scepter", "cthulhu_idol", "locked_chest", "mutant_angler" }
+                : new[] { "mutant_angler", "locked_chest", "brass_sextant", "coral_trident", "kelp_anchor" };
+            return GameDefs.FindLoot(pool[_rng.Next(pool.Length)]);
+        }
+
+        void GrantFoundTreasure(LootDef def, bool deepMythic = false)
+        {
+            if (def == null) return;
+            float winchBonus = 1f + SkillLevels[(int)RogueSkillId.MagnetWinch] * 0.25f;
+            int val = (int)Math.Round(def.BaseValue * Zone.ValueMultiplier * winchBonus);
+            var t = new CarriedTreasure
+            {
+                InstanceId = _nextEntityId++,
+                Def = def,
+                EstimatedValue = val,
+                IsDeepSeaMythic = deepMythic || def.Rarity == LootRarity.Mythic,
+            };
+
+            if (CarriedTreasures.Count < TreasureCap)
+            {
+                CarriedTreasures.Add(t);
+                FrameEvents.Add(new SimCombatEvent
+                {
+                    Kind = SimEventKind.TreasurePicked, X = BoatX, Y = BoatY + 70f, Value = val,
+                    IsCrit = def.Rarity >= LootRarity.Epic,
+                    Label = def.Rarity == LootRarity.Mythic ? $"爆传世大红【{def.Name}】¥{val:N0}！" : $"捞得【{def.Name}】¥{val:N0}！",
+                });
+                SetBanner(def.Rarity == LootRarity.Mythic ? $"传世大红【{def.Name}】+¥{val:N0}！" : $"获得秘宝【{def.Name}】+¥{val:N0}", 2.5f);
+            }
+            else if (!EmergencyNetUsed && def.Rarity >= LootRarity.Epic && Phase == VoyagePhase.Sailing)
+            {
+                // 宝舱全满又爆大红/珍奇：触发高转化二选一（广告开应急金网 +3 槽全都要 vs 自动替换最便宜）！
+                PendingOverflowTreasure = t;
+                Phase = VoyagePhase.CargoFull;
+            }
+            else
+            {
+                TrySwapCheapestTreasure(t);
+            }
+        }
+
+        void TrySwapCheapestTreasure(CarriedTreasure incoming)
+        {
+            if (CarriedTreasures.Count == 0) { CarriedTreasures.Add(incoming); return; }
+            int minIdx = 0;
+            for (int i = 1; i < CarriedTreasures.Count; i++)
+                if (CarriedTreasures[i].EstimatedValue < CarriedTreasures[minIdx].EstimatedValue) minIdx = i;
+            if (incoming.EstimatedValue > CarriedTreasures[minIdx].EstimatedValue)
+            {
+                var dropped = CarriedTreasures[minIdx];
+                CarriedTreasures[minIdx] = incoming;
+                SetBanner($"以【{incoming.Def.Name}】替换【{dropped.Def.Name}】！", 2.2f);
+            }
+            else
+            {
+                RunBonusGold += incoming.EstimatedValue / 2;
+                SetBanner($"宝舱已满，【{incoming.Def.Name}】折算 +¥{incoming.EstimatedValue / 2:N0}！", 2.0f);
+            }
+        }
+
+        public bool ResolveCargoFullExpandByAd()
+        {
+            if (Phase != VoyagePhase.CargoFull || EmergencyNetUsed) return false;
+            EmergencyNetUsed = true;
+            TreasureCap += 3;
+            if (PendingOverflowTreasure != null)
+            {
+                CarriedTreasures.Add(PendingOverflowTreasure);
+                PendingOverflowTreasure = null;
+            }
+            InvulnTimer = Math.Max(InvulnTimer, 0.7f);
+            Phase = VoyagePhase.Sailing;
+            SetBanner("应急金网展开 +3 宝位！全舱大红一网打尽！", 2.4f);
+            return true;
+        }
+
+        public void ResolveCargoFullSwapCheapest()
+        {
+            if (Phase != VoyagePhase.CargoFull) return;
+            if (PendingOverflowTreasure != null)
+            {
+                TrySwapCheapestTreasure(PendingOverflowTreasure);
+                PendingOverflowTreasure = null;
+            }
+            InvulnTimer = Math.Max(InvulnTimer, 0.7f);
+            Phase = VoyagePhase.Sailing;
+        }
+
+        // =========================================================================
+        // 严格伽利略海流运动（怪物永不倒游！沉船/浮标/灯塔 1:1 咬合海水！）
+        // =========================================================================
+
+        bool StepMonsters(float dt, float scrollDy)
         {
             bool hitBoat = false;
             for (int i = Monsters.Count - 1; i >= 0; i--)
             {
                 var m = Monsters[i];
+                if (!m.Alive) { Monsters.RemoveAt(i); continue; }
                 if (m.HitFlashTimer > 0f) m.HitFlashTimer = Math.Max(0f, m.HitFlashTimer - dt);
+                if (m.HitBounceTimer > 0f) m.HitBounceTimer = Math.Max(0f, m.HitBounceTimer - dt);
                 if (m.SlowTimer > 0f) m.SlowTimer = Math.Max(0f, m.SlowTimer - dt);
-                if (!m.Alive)
-                {
-                    if (m.TelegraphTimer <= 0f) Monsters.RemoveAt(i);
-                    continue;
-                }
-                if (m.AttackCooldown > 0f) m.AttackCooldown = Math.Max(0f, m.AttackCooldown - dt);
-                if (m.StunTimer > 0f) { m.StunTimer = Math.Max(0f, m.StunTimer - dt); continue; }
-
-                float slowMul = m.SlowTimer > 0f ? 0.50f : 1.0f;
-
-                if (m.Kind == SeaMonsterKind.GhostGalleon)
-                {
-                    // 横穿海峡：没打沉会逃出画外，强迫玩家立刻点击海面聚光集火拦截！
-                    m.X += m.HorizontalDir * m.Speed * slowMul * dt;
-                    m.Y += (float)Math.Sin(ElapsedTime * 1.4f + m.LateralPhase) * 18f * dt;
-                    m.AngleDeg = m.HorizontalDir > 0f ? 0f : 180f;
-                    if (Math.Abs(m.X) > SeaHalfW + 140f) { m.Alive = false; Monsters.RemoveAt(i); }
-                    continue;
-                }
+                if (m.HitSlowTimer > 0f) m.HitSlowTimer = Math.Max(0f, m.HitSlowTimer - dt);
+                if (m.StunTimer > 0f) m.StunTimer = Math.Max(0f, m.StunTimer - dt);
 
                 if (m.Kind == SeaMonsterKind.TreasureWreck)
                 {
-                    // 随波涛匀速漂过海峡，打碎即爆秘宝，放过则漂走！
-                    m.Y -= m.Speed * dt;
-                    if (m.Y < SeaMinY - 110f) { m.Alive = false; Monsters.RemoveAt(i); }
+                    // 漂浮沉船：严格 1:1 随海流南下（绝不逆流打滑！）
+                    m.Vx = 0f;
+                    m.Vy = -OceanScrollSpeed;
+                    m.Y -= scrollDy;
+                    if (Dist(BoatX, BoatY, m.X, m.Y) <= m.Radius + 46f)
+                    {
+                        // 开船直接撞开/贴脸瞬间抢宝！
+                        KillMonster(m);
+                        continue;
+                    }
+                    if (m.Y < DespawnBottomY) { m.Alive = false; Monsters.RemoveAt(i); }
                     continue;
                 }
 
-                // 自北方地平线成群压向舰首！
-                float dx = BoatX - m.X;
-                float dy = BoatY - m.Y;
-                float d = (float)Math.Sqrt(dx * dx + dy * dy);
-                if (d > 2f)
+                if (m.Kind == SeaMonsterKind.GhostGalleon)
                 {
-                    float sway = (float)Math.Sin(ElapsedTime * 2.4f + m.LateralPhase) * m.LateralAmp;
-                    m.X = Clamp(m.X + ((dx / d) * m.Speed * 0.55f + sway) * slowMul * dt, -SeaHalfW + 42f, SeaHalfW - 42f);
-                    m.Y += (dy / d) * m.Speed * slowMul * dt;
-                    m.AngleDeg = (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI);
+                    // 向北逃窜的幽灵宝船：头朝上(90°)，因速度慢于我方所以顺滑被我方追尾接近！
+                    float slowMul = m.SlowTimer > 0f ? 0.55f : 1.0f;
+                    float netSouth = Math.Max(42f, OceanScrollSpeed + m.SwimSpeed * slowMul); // 192 - 92 = 100 px/s 顺滑南下
+                    m.Vx = (float)Math.Sin(ElapsedTime * 1.4f + m.LateralPhase) * 62f;
+                    m.Vy = -netSouth;
+                    m.X = Clamp(m.X + m.Vx * dt, -BoatClampX + 45f, BoatClampX - 45f);
+                    m.Y += m.Vy * dt;
+                    m.AngleDeg = 90f - m.Vx * 0.14f; // 保持直立 3/4 透视船头向北，绝不横躺 90°！
+                    if (m.Y < DespawnBottomY) { m.Alive = false; Monsters.RemoveAt(i); }
+                    continue;
                 }
 
-                if (d <= m.Radius + BoatCollisionRadius && m.AttackCooldown <= 0f && InvulnTimer <= 0f)
+                if (m.Kind == SeaMonsterKind.KrakenBoss)
                 {
-                    m.AttackCooldown = 1.4f;
-                    InvulnTimer = 0.95f;
-                    HullHp = Math.Max(0, HullHp - 1);
-                    hitBoat = true;
-                    FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.BoatHit, X = BoatX, Y = BoatY, Value = 1 });
-                    // 撞船后弹回上方留出反打空间
-                    m.Y += 125f;
+                    StepKrakenBoss(m, dt);
+                    continue;
+                }
 
-                    if (HullHp <= 0)
+                // Piranha & SawShark：严守伽利略定律 Vy = -(OceanScrollSpeed + effectiveSwim) < -OceanScrollSpeed！
+                float swimFactor = m.StunTimer > 0f ? 0f : ((m.SlowTimer > 0f ? 0.45f : 1f) * (m.HitSlowTimer > 0f ? 0.40f : 1f));
+
+                if (m.Kind == SeaMonsterKind.SawShark)
+                {
+                    if (!m.IsCharging && m.ChargeTelegraphTimer <= 0f && m.Y <= 520f && m.Y > BoatY + 180f)
                     {
-                        Phase = RescueAdUsed ? VoyagePhase.LostAtSea : VoyagePhase.SinkingRescue;
-                        SetBanner(Phase == VoyagePhase.SinkingRescue ? "船体破裂！紧急满甲复活震碎怪潮！" : "船毁沉海...", 2.5f);
-                        return hitBoat;
+                        m.ChargeTelegraphTimer = 0.65f;
+                    }
+                    if (m.ChargeTelegraphTimer > 0f)
+                    {
+                        m.ChargeTelegraphTimer -= dt;
+                        // 预警瞄准阶段稳稳随海流前移并微调对准玩家 X，绝不倒退！
+                        float trackVx = Clamp((BoatX - m.X) * 2.2f, -140f, 140f);
+                        m.Vx = trackVx;
+                        m.Vy = -(OceanScrollSpeed + 18f);
+                        m.X = Clamp(m.X + m.Vx * dt, -BoatClampX + 20f, BoatClampX - 20f);
+                        m.Y += m.Vy * dt;
+                        m.AngleDeg = 270f;
+                        if (m.ChargeTelegraphTimer <= 0f) m.IsCharging = true;
+                    }
+                    else
+                    {
+                        float boost = m.IsCharging ? 340f : m.SwimSpeed;
+                        m.Vx = 0f;
+                        m.Vy = -(OceanScrollSpeed + boost * swimFactor);
+                        m.Y += m.Vy * dt;
+                        m.AngleDeg = 270f;
                     }
                 }
+                else
+                {
+                    // Piranha：迎面直扑 + 柔和向船微偏（越过船头后绝不掉头追尾！）
+                    float steerVx = 0f;
+                    if (m.Y > BoatY + 65f && m.StunTimer <= 0f)
+                        steerVx = Clamp((BoatX - m.X) * 0.55f, -75f, 75f) + (float)Math.Sin(ElapsedTime * 3.0f + m.LateralPhase) * m.LateralAmp;
+                    m.Vx = steerVx;
+                    m.Vy = -(OceanScrollSpeed + m.SwimSpeed * swimFactor);
+                    m.X = Clamp(m.X + m.Vx * dt, -BoatClampX + 16f, BoatClampX - 16f);
+                    m.Y += m.Vy * dt;
+                    // 朝向严格匹配真实合速度方向，绝不倒游穿帮！
+                    m.AngleDeg = (float)(Math.Atan2(m.Vy, m.Vx) * 180.0 / Math.PI);
+                }
+
+                // 宽容受击核心判定（45% 船舱核心）
+                if (InvulnTimer <= 0f && Dist(BoatX, BoatY, m.X, m.Y) <= m.Radius * 0.72f + BoatCoreHitRadius)
+                {
+                    hitBoat = ApplyBoatDamage(1);
+                    // 撞击鱼怪直接被钢甲船首撞碎消散（绝不弹回上方倒退！）
+                    m.Alive = false;
+                    Monsters.RemoveAt(i);
+                    if (Phase != VoyagePhase.Sailing) return hitBoat;
+                    continue;
+                }
+
+                if (m.Y < DespawnBottomY) { m.Alive = false; Monsters.RemoveAt(i); }
             }
             return hitBoat;
         }
 
-        void StepStormLightning(float dt)
+        void StepKrakenBoss(SeaMonster boss, float dt)
         {
-            if (SeaDangerLevel < 0.55f) return;
-            _lightningTimer -= dt;
-            if (_lightningTimer <= 0f)
+            if (boss.Y > 300f)
             {
-                _lightningTimer = 4.2f + (float)_rng.NextDouble() * 3.0f;
-                FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.LightningStrike, X = (float)(_rng.NextDouble() * 440.0 - 220.0), Y = 260f, Value = SeaStateTier });
+                boss.Vy = -260f;
+                boss.Y = Math.Max(300f, boss.Y + boss.Vy * dt);
+            }
+            else
+            {
+                boss.Vx = (float)Math.Cos(ElapsedTime * 1.15f) * 165f;
+                boss.Vy = 0f;
+                boss.X = Clamp(boss.X + boss.Vx * dt, -220f, 220f);
+            }
+            boss.AngleDeg = 270f;
+            if (boss.StunTimer > 0f) return;
+
+            // 1) 规律发射 5 发扇形可擦弹深海墨球
+            boss.BossShootTimer -= dt;
+            if (boss.BossShootTimer <= 0f)
+            {
+                boss.BossShootTimer = 2.05f;
+                float baseAng = (float)(Math.Atan2(BoatY - boss.Y, BoatX - boss.X) * 180.0 / Math.PI);
+                for (int k = -2; k <= 2; k++)
+                {
+                    float rad = (baseAng + k * 15f) * (float)(Math.PI / 180.0);
+                    float spd = 340f;
+                    EnemyBullets.Add(new EnemyBullet
+                    {
+                        Id = _nextEntityId++, X = boss.X, Y = boss.Y - 40f,
+                        Vx = (float)Math.Cos(rad) * spd, Vy = (float)Math.Sin(rad) * spd,
+                        Radius = 18f, Life = 4.2f, Alive = true,
+                    });
+                }
+            }
+
+            // 2) 规律在玩家位置落下 0.85s 红圈预警触手砸击，引导走位！
+            boss.BossSlamTimer -= dt;
+            if (boss.BossSlamTimer <= 0f)
+            {
+                boss.BossSlamTimer = 3.4f;
+                DangerRings.Add(new DangerRing
+                {
+                    Id = _nextEntityId++, X = BoatX, Y = BoatY,
+                    Radius = 112f, Timer = 0.85f, Duration = 0.85f, Alive = true,
+                });
             }
         }
 
-        public void RefreshSeaDangerState()
+        bool StepEnemyBulletsAndRings(float dt, float scrollDy)
         {
-            float d = Clamp((VoyageDistance / (SectorDistanceSpan * 4.2f)), 0f, 1f);
-            SeaDangerLevel = d;
-        }
-
-        SeaMonster FindAliveMonsterById(int id)
-        {
-            for (int i = 0; i < Monsters.Count; i++)
-                if (Monsters[i].Id == id && Monsters[i].Alive) return Monsters[i];
-            return null;
-        }
-
-        int CountAliveMonsters()
-        {
-            int c = 0;
-            for (int i = 0; i < Monsters.Count; i++)
-                if (Monsters[i].Alive || Monsters[i].TelegraphTimer > 0f) c++;
-            return c;
-        }
-
-        // =========================================================================
-        // 主动重击声呐大招 & IAA 激励复活 & 巡检演示钩子
-        // =========================================================================
-
-        public bool TryTriggerSonarPulse(out int hitCount, out int killedCount)
-        {
-            hitCount = 0;
-            killedCount = 0;
-            if (Phase != VoyagePhase.Sailing || SonarCooldown > 0f) return false;
-
-            SonarCooldown = SonarCooldownMax;
-            SonarWaveTimer = 1.05f;
-            float stunDur = GameDefs.GetSonarStunDuration(Progress.SonarLevel);
-            int sonarDmg = GameDefs.GetSonarDamage(Progress.SonarLevel) + CurrentSector * 22;
-            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.SonarBlast, X = BoatX, Y = BoatY + 40f, Value = sonarDmg });
-
-            for (int i = 0; i < Monsters.Count; i++)
+            bool hit = false;
+            for (int i = EnemyBullets.Count - 1; i >= 0; i--)
             {
-                var m = Monsters[i];
-                if (!m.Alive || m.TelegraphTimer > 0f) continue;
-                m.StunTimer = stunDur;
-                if (m.Kind != SeaMonsterKind.GhostGalleon && m.Kind != SeaMonsterKind.TreasureWreck)
-                    m.Y = Math.Min(SeaMaxY - 30f, m.Y + (m.Kind == SeaMonsterKind.KrakenBoss ? 120f : 220f));
-                bool wasAlive = m.Alive;
-                ApplyDamageToMonster(m, sonarDmg, true, 0f, 1f);
-                hitCount++;
-                if (wasAlive && !m.Alive) killedCount++;
+                var b = EnemyBullets[i];
+                if (!b.Alive) { EnemyBullets.RemoveAt(i); continue; }
+                b.Life -= dt;
+                b.X += b.Vx * dt;
+                b.Y += b.Vy * dt;
+                if (b.Life <= 0f || Math.Abs(b.X) > SeaHalfW + 80f || b.Y < DespawnBottomY || b.Y > SpawnTopY)
+                {
+                    b.Alive = false; EnemyBullets.RemoveAt(i); continue;
+                }
+                if (InvulnTimer <= 0f && Dist(BoatX, BoatY, b.X, b.Y) <= b.Radius + BoatCoreHitRadius)
+                {
+                    b.Alive = false; EnemyBullets.RemoveAt(i);
+                    hit = ApplyBoatDamage(1);
+                    if (Phase != VoyagePhase.Sailing) return hit;
+                }
             }
-            SetBanner(killedCount > 0 ? $"舰首声呐震杀 {killedCount} 只海怪！" : $"重击声呐击退全屏 {hitCount} 只海怪！", 2.0f);
+
+            for (int i = DangerRings.Count - 1; i >= 0; i--)
+            {
+                var r = DangerRings[i];
+                if (!r.Alive) { DangerRings.RemoveAt(i); continue; }
+                r.Timer -= dt;
+                if (r.Timer <= 0f)
+                {
+                    r.Alive = false;
+                    FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.MineExploded, X = r.X, Y = r.Y, Value = 0 });
+                    if (InvulnTimer <= 0f && Dist(BoatX, BoatY, r.X, r.Y) <= r.Radius * 0.82f + BoatCoreHitRadius)
+                    {
+                        hit = ApplyBoatDamage(1);
+                        if (Phase != VoyagePhase.Sailing) return hit;
+                    }
+                    DangerRings.RemoveAt(i);
+                }
+            }
+            return hit;
+        }
+
+        bool ApplyBoatDamage(int dmg)
+        {
+            InvulnTimer = 0.85f;
+            HullHp = Math.Max(0, HullHp - dmg);
+            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.BoatHit, X = BoatX, Y = BoatY, Value = dmg });
+            if (HullHp <= 0)
+            {
+                Phase = RescueAdUsed ? VoyagePhase.LostAtSea : VoyagePhase.SinkingRescue;
+                SetBanner(Phase == VoyagePhase.SinkingRescue ? "船体破裂！紧急满血复活保住全舱大红！" : "船毁沉海...", 2.6f);
+            }
             return true;
         }
 
-        public bool ApplyAdEmergencyBasket()
+        // =========================================================================
+        // 海面双选武装门（零弹窗！） & 实体绿光灯塔分岔抉择
+        // =========================================================================
+
+        void StepSeaGates(float scrollDy)
         {
-            if (!Hold.ActivateEmergencyBasket()) return false;
-            RefreshDeckState();
-            SetBanner("船舷紧急扩建完成！新增战舰甲板炮位！", 2.0f);
+            for (int i = SeaGates.Count - 1; i >= 0; i--)
+            {
+                var g = SeaGates[i];
+                if (g.Consumed) { SeaGates.RemoveAt(i); continue; }
+                g.Y -= scrollDy;
+                if (Math.Abs(g.Y - BoatY) <= 58f && Math.Abs(g.X - BoatX) <= g.HalfWidth)
+                {
+                    ApplySeaGateBuff(g);
+                    // 消费同对另一扇门
+                    int pid = g.PairId;
+                    for (int k = 0; k < SeaGates.Count; k++)
+                        if (SeaGates[k].PairId == pid) SeaGates[k].Consumed = true;
+                    continue;
+                }
+                if (g.Y < DespawnBottomY) SeaGates.RemoveAt(i);
+            }
+        }
+
+        void ApplySeaGateBuff(SeaGateOption g)
+        {
+            switch (g.Buff)
+            {
+                case SeaGateBuffKind.FireRateUp: GateFireRateBonus += 0.25f; break;
+                case SeaGateBuffKind.DamageUp: GateDamageBonus += 0.30f; break;
+                case SeaGateBuffKind.HealAndMagnet:
+                    HullHp = Math.Min(MaxHullHp, HullHp + 1);
+                    VacuumAllOrbsNow();
+                    break;
+                case SeaGateBuffKind.BonusTreasure:
+                    GrantFoundTreasure(RollTreasureForStage(CurrentStage, false));
+                    break;
+            }
+            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.GatePassed, X = g.X, Y = g.Y, Label = $"冲过海门！【{g.Label}】" });
+            SetBanner($"武装增益到手：【{g.Label}】！", 2.0f);
+        }
+
+        void StepExtractionFork(float scrollDy)
+        {
+            if (ActiveFork == null || ActiveFork.Resolved) return;
+            ActiveFork.Y -= scrollDy;
+
+            if (ActiveFork.Y <= BoatY + 55f)
+            {
+                ActiveFork.Resolved = true;
+                if (BoatX < 0f)
+                {
+                    // 左航道：冲进救赎绿光灯塔，稳赚返航上秤鉴宝！
+                    FinalizeExtractionBonus();
+                    Phase = VoyagePhase.Extracted;
+                    SetBanner("冲入绿光灯塔！满载大红安全返航！", 2.5f);
+                }
+                else
+                {
+                    // 右航道：赌命闯入更深风暴海区，倍率暴涨 + 回 1 血！
+                    CurrentStage = ActiveFork.TargetNextStage;
+                    if (HullHp < MaxHullHp) HullHp++;
+                    FrameEvents.Add(new SimCombatEvent
+                    {
+                        Kind = SimEventKind.StageEntered, X = BoatX, Y = BoatY, Value = CurrentStage,
+                        Label = $"闯入【{GetStageTitle(CurrentStage)}】· 赏金飙升 ×{PayoutMultiplier:0.0}！",
+                    });
+                    SetBanner($"赌命深潜【{GetStageTitle(CurrentStage)}】！收益 ×{PayoutMultiplier:0.0}！", 2.8f);
+                }
+                ActiveFork = null;
+            }
+        }
+
+        // =========================================================================
+        // 金币/经验磁吸与肉鸽 3 选 1 进化
+        // =========================================================================
+
+        void StepGoldAndExpOrbs(float dt)
+        {
+            float magnetRad = 210f + SkillLevels[(int)RogueSkillId.MagnetWinch] * 135f;
+            for (int i = GoldOrbs.Count - 1; i >= 0; i--)
+            {
+                var o = GoldOrbs[i];
+                if (!o.Alive) { GoldOrbs.RemoveAt(i); continue; }
+                o.Age += dt;
+                if (o.Age < 0.16f)
+                {
+                    o.X += o.Vx * dt; o.Y += o.Vy * dt;
+                    o.Vx *= 0.90f; o.Vy *= 0.90f;
+                }
+                else
+                {
+                    float dx = BoatX - o.X, dy = BoatY - o.Y;
+                    float d = (float)Math.Sqrt(dx * dx + dy * dy);
+                    if (d <= 54f)
+                    {
+                        RunBonusGold += o.GoldAmount;
+                        AddExp(o.ExpAmount);
+                        o.Alive = false;
+                        FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.CoinCollected, X = BoatX, Y = BoatY, Value = o.GoldAmount });
+                        GoldOrbs.RemoveAt(i);
+                        continue;
+                    }
+                    if (d <= magnetRad || o.Age > 0.78f)
+                    {
+                        float pull = 780f + o.Age * 580f;
+                        o.X += (dx / d) * pull * dt;
+                        o.Y += (dy / d) * pull * dt;
+                    }
+                    else
+                    {
+                        // 未进入磁吸圈时随海流 1:1 飘过
+                        o.Y -= OceanScrollSpeed * dt;
+                        if (o.Y < DespawnBottomY) { o.Alive = false; GoldOrbs.RemoveAt(i); }
+                    }
+                }
+            }
+        }
+
+        void AddExp(int amount)
+        {
+            if (amount <= 0) return;
+            CurrentExp += amount;
+            if (CurrentExp >= ExpToNextLevel && Phase == VoyagePhase.Sailing)
+            {
+                CurrentExp -= ExpToNextLevel;
+                RunLevel++;
+                ExpToNextLevel = 16 + (int)Math.Round(9.5 * Math.Pow(RunLevel, 1.28));
+                BuildRogueDraftOptions();
+                if (DraftOptions.Count > 0)
+                {
+                    Phase = VoyagePhase.SkillDraft;
+                    FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.LevelUpReady, X = BoatX, Y = BoatY, Value = RunLevel });
+                }
+            }
+        }
+
+        void BuildRogueDraftOptions()
+        {
+            DraftOptions.Clear();
+            var candidates = new List<RogueSkillId>();
+            for (int i = 0; i < 6; i++)
+                if (SkillLevels[i] < 4) candidates.Add((RogueSkillId)i);
+
+            // 首次升级保底把核心爽感炮/雷/浮雷放前面！
+            if (RunLevel == 2)
+            {
+                candidates.Clear();
+                candidates.Add(RogueSkillId.HarpoonCannon);
+                candidates.Add(RogueSkillId.TeslaCoil);
+                candidates.Add(RogueSkillId.OrbitMines);
+            }
+            else
+            {
+                // 洗牌取 3 项
+                for (int i = candidates.Count - 1; i > 0; i--)
+                {
+                    int j = _rng.Next(i + 1);
+                    var tmp = candidates[i]; candidates[i] = candidates[j]; candidates[j] = tmp;
+                }
+            }
+
+            for (int i = 0; i < candidates.Count && DraftOptions.Count < 3; i++)
+            {
+                var sk = candidates[i];
+                int nextLv = SkillLevels[(int)sk] + 1;
+                DraftOptions.Add(CreateSkillOption(sk, nextLv));
+            }
+        }
+
+        public static RogueSkillOption CreateSkillOption(RogueSkillId sk, int nextLv)
+        {
+            bool super = nextLv >= 4;
+            return sk switch
+            {
+                RogueSkillId.HarpoonCannon => new RogueSkillOption
+                {
+                    Skill = sk, NextLevel = nextLv, IsSuperEvolution = super,
+                    IconArt = "Sprites/mod_harpoon_cannon",
+                    Title = super ? "超武·猩红加特林" : (nextLv == 3 ? "五联爆裂叉炮" : "三联扇射叉炮"),
+                    Desc = super ? "7道猩红穿透狂潮，全屏清怪！" : (nextLv == 3 ? "5连发烈焰爆裂鱼叉 + 穿透!" : "升级3联扇形齐射，伤害暴涨!"),
+                },
+                RogueSkillId.TeslaCoil => new RogueSkillOption
+                {
+                    Skill = sk, NextLevel = nextLv, IsSuperEvolution = super,
+                    IconArt = "Sprites/mod_tesla_coil",
+                    Title = super ? "超武·雷神风暴" : $"高压雷电链 Lv.{nextLv}",
+                    Desc = super ? "10连跳毁灭天雷 + 冰雷超导核爆!" : $"自动劈落 {nextLv * 2 + 1} 跳高压连锁电弧!",
+                },
+                RogueSkillId.OrbitMines => new RogueSkillOption
+                {
+                    Skill = sk, NextLevel = nextLv, IsSuperEvolution = super,
+                    IconArt = "Sprites/prop_naval_mine",
+                    Title = super ? "超武·深渊核爆雷阵" : $"环船爆裂雷 Lv.{nextLv}",
+                    Desc = super ? "8枚极速护航核雷，近身即灭!" : $"{nextLv * 2} 枚环船浮雷高速绞杀海怪!",
+                },
+                RogueSkillId.FrostNova => new RogueSkillOption
+                {
+                    Skill = sk, NextLevel = nextLv, IsSuperEvolution = super,
+                    IconArt = "Sprites/mod_frost_anchor",
+                    Title = super ? "超武·绝对零度" : $"寒潮极光环 Lv.{nextLv}",
+                    Desc = super ? "超大冰爆冻结全场 + 引爆超导链雷!" : "周期爆发寒潮冰环减速伤敌!",
+                },
+                RogueSkillId.MagnetWinch => new RogueSkillOption
+                {
+                    Skill = sk, NextLevel = nextLv, IsSuperEvolution = super,
+                    IconArt = "Sprites/mod_overclock_gear",
+                    Title = $"强磁摸金绞盘 Lv.{nextLv}",
+                    Desc = "吸金吸经验半径大涨 + 沉船大红估值 +25%!",
+                },
+                _ => new RogueSkillOption
+                {
+                    Skill = sk, NextLevel = nextLv, IsSuperEvolution = super,
+                    IconArt = "Sprites/loot_crown",
+                    Title = $"贪婪过载核心 Lv.{nextLv}",
+                    Desc = "每携带1件秘宝，射速 +16% · 炮伤 +15%!",
+                },
+            };
+        }
+
+        public bool ChooseDraftSkill(int index)
+        {
+            if (Phase != VoyagePhase.SkillDraft || index < 0 || index >= DraftOptions.Count) return false;
+            var opt = DraftOptions[index];
+            SkillLevels[(int)opt.Skill] = Math.Min(4, opt.NextLevel);
+            if (opt.Skill == RogueSkillId.OrbitMines) RebuildOrbitMines();
+            if (opt.Skill == RogueSkillId.MagnetWinch) VacuumAllOrbsNow();
+            DraftOptions.Clear();
+            // 关窗保护铁律：赠送 0.65s 护盾无敌帧，彻底消灭关窗瞬间暴毙！
+            InvulnTimer = Math.Max(InvulnTimer, 0.65f);
+            Phase = VoyagePhase.Sailing;
+            SetBanner(opt.IsSuperEvolution ? $"超武觉醒！【{opt.Title}】全屏割草！" : $"武装进化：【{opt.Title}】！", 2.2f);
+            return true;
+        }
+
+        public bool ChooseAllDraftSkillsByAd()
+        {
+            if (Phase != VoyagePhase.SkillDraft || DraftOptions.Count == 0) return false;
+            for (int i = 0; i < DraftOptions.Count; i++)
+                SkillLevels[(int)DraftOptions[i].Skill] = Math.Min(4, DraftOptions[i].NextLevel);
+            RebuildOrbitMines();
+            VacuumAllOrbsNow();
+            DraftOptions.Clear();
+            InvulnTimer = Math.Max(InvulnTimer, 0.85f);
+            Phase = VoyagePhase.Sailing;
+            SetBanner("全副武装！三项神技同时觉醒！", 2.4f);
+            return true;
+        }
+
+        // =========================================================================
+        // 主动重击声呐（清弹 + 全屏眩晕 + 伤害） & 复活 & 巡检钩子
+        // =========================================================================
+
+        public bool TryTriggerSonarPulse(out int hitCount, out int clearedBullets)
+        {
+            hitCount = 0;
+            clearedBullets = 0;
+            if (Phase != VoyagePhase.Sailing || SonarCooldown > 0f) return false;
+            SonarCooldown = SonarCooldownMax;
+            SonarWaveTimer = 0.95f;
+            float stunDur = GameDefs.GetSonarStunDuration(Progress.SonarLevel);
+            int sonarDmg = GameDefs.GetSonarDamage(Progress.SonarLevel) + CurrentStage * 30;
+            FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.SonarBlast, X = BoatX, Y = BoatY, Value = sonarDmg });
+
+            // 声呐一键震碎全屏敌方墨球弹幕（顶级保命手感！）
+            for (int i = EnemyBullets.Count - 1; i >= 0; i--) { EnemyBullets.RemoveAt(i); clearedBullets++; }
+            for (int i = 0; i < Monsters.Count; i++)
+            {
+                var m = Monsters[i];
+                if (!m.Alive || m.Y > 980f) continue;
+                m.StunTimer = stunDur;
+                ApplyDamageToMonster(m, sonarDmg, true);
+                hitCount++;
+            }
+            SetBanner(clearedBullets > 0 ? $"重击声呐清弹 {clearedBullets} 发 + 震晕全场！" : $"重击声呐震击全场 {hitCount} 只海怪！", 2.0f);
             return true;
         }
 
@@ -1651,90 +1704,173 @@ namespace BlueDiver.Sim
             if (Phase != VoyagePhase.SinkingRescue || RescueAdUsed) return false;
             RescueAdUsed = true;
             HullHp = MaxHullHp;
-            InvulnTimer = 3.5f;
+            InvulnTimer = 3.2f;
             Phase = VoyagePhase.Sailing;
-            SonarWaveTimer = 1.15f;
+            SonarWaveTimer = 1.1f;
+            EnemyBullets.Clear();
+            DangerRings.Clear();
             for (int i = 0; i < Monsters.Count; i++)
             {
                 var m = Monsters[i];
                 if (!m.Alive) continue;
                 if (m.Kind != SeaMonsterKind.KrakenBoss) KillMonster(m);
-                else { m.StunTimer = 4.0f; m.Y = Math.Min(SeaMaxY - 40f, m.Y + 240f); }
+                else m.StunTimer = 3.5f;
             }
-            SetBanner("满血复活！震碎周边狂潮！", 2.2f);
+            SetBanner("满血复活！震碎周边狂潮保住大红！", 2.4f);
             return true;
         }
 
         public void ConfirmAbandonAtSea()
         {
             if (Phase != VoyagePhase.SinkingRescue) return;
-            Hold.ClearAll();
+            CarriedTreasures.Clear();
             RunBonusGold = 0;
             Phase = VoyagePhase.LostAtSea;
         }
 
-        public void SetupForShowcaseSector(int sector, VoyagePhase targetPhase)
+        public bool ForceExtractForTest()
         {
-            CurrentSector = Math.Max(1, sector);
-            VoyageDistance = (CurrentSector - 1) * SectorDistanceSpan + 95f;
-            _highestSectorEventTriggered = CurrentSector;
-            RefreshDeckState();
-            RefreshSeaDangerState();
-            Phase = targetPhase;
+            FinalizeExtractionBonus();
+            Phase = VoyagePhase.Extracted;
+            return true;
+        }
+
+        void FinalizeExtractionBonus()
+        {
+            int baseSum = ComputeCarriedTreasureGold() + RunBonusGold;
+            EscapeBonusGold = (int)Math.Round(baseSum * Math.Max(0f, PayoutMultiplier - 1f));
+        }
+
+        void StepStormLightning(float dt)
+        {
+            if (SeaDangerLevel < 0.45f) return;
+            _lightningTimer -= dt;
+            if (_lightningTimer <= 0f)
+            {
+                _lightningTimer = 3.8f + (float)_rng.NextDouble() * 2.8f;
+                FrameEvents.Add(new SimCombatEvent { Kind = SimEventKind.LightningStrike, X = (float)(_rng.NextDouble() * 520.0 - 260.0), Y = 360f, Value = CurrentStage });
+            }
+        }
+
+        public void RefreshSeaDangerState()
+        {
+            float baseD = CurrentStage == 1 ? Clamp(ElapsedTime / Stage1Duration, 0f, 1f) * 0.28f
+                : (CurrentStage == 2 ? 0.46f + Clamp((ElapsedTime - Stage1Duration) / 30f, 0f, 1f) * 0.26f : 0.92f);
+            SeaDangerLevel = Clamp(baseD + CarriedTreasures.Count * 0.04f, 0f, 1f);
+        }
+
+        int CountRegularMonsters()
+        {
+            int c = 0;
+            for (int i = 0; i < Monsters.Count; i++)
+                if (Monsters[i].Alive && (Monsters[i].Kind == SeaMonsterKind.Piranha || Monsters[i].Kind == SeaMonsterKind.SawShark)) c++;
+            return c;
+        }
+
+        bool HasActiveGalleon()
+        {
+            for (int i = 0; i < Monsters.Count; i++)
+                if (Monsters[i].Alive && Monsters[i].Kind == SeaMonsterKind.GhostGalleon) return true;
+            return false;
+        }
+
+        // =========================================================================
+        // 巡检展示场景设置钩子
+        // =========================================================================
+
+        public void SetupForShowcase(int stage, VoyagePhase phase, bool withFork = false)
+        {
+            CurrentStage = Math.Max(1, Math.Min(3, stage));
+            ElapsedTime = stage == 1 ? 14f : (stage == 2 ? 48f : 76f);
+            Monsters.Clear();
+            EnemyBullets.Clear();
+            DangerRings.Clear();
+            SeaGates.Clear();
+            ActiveFork = null;
             EventBannerTimer = 0f;
             LastEventBanner = "";
-            if (targetPhase == VoyagePhase.Sailing)
+            BoatX = 0f;
+            BoatY = BoatStartY;
+
+            SkillLevels[(int)RogueSkillId.HarpoonCannon] = stage >= 3 ? 4 : (stage == 2 ? 3 : 2);
+            SkillLevels[(int)RogueSkillId.TeslaCoil] = stage >= 2 ? 2 : 1;
+            SkillLevels[(int)RogueSkillId.OrbitMines] = stage >= 2 ? 2 : 1;
+            SkillLevels[(int)RogueSkillId.FrostNova] = stage >= 3 ? 2 : 0;
+            RebuildOrbitMines();
+
+            CarriedTreasures.Clear();
+            GrantFoundTreasure(GameDefs.FindLoot("brass_sextant"));
+            if (stage >= 2) GrantFoundTreasure(GameDefs.FindLoot("abyss_pearl"), true);
+            if (stage >= 3) GrantFoundTreasure(GameDefs.FindLoot("locked_chest"));
+            RunBonusGold = stage * 2400;
+            EventBannerTimer = 0f;
+
+            OceanScrollSpeed = ComputeOceanScrollSpeed();
+            RefreshSeaDangerState();
+
+            if (withFork)
             {
-                Monsters.Clear();
-                SpawnForwardSquad(6, CurrentSector >= 2);
-                // 将先头部队直接带入海面中段激战带，一眼呈现高密度弹幕与链雷割草爽感！
-                for (int i = 0; i < Monsters.Count; i++)
+                ActiveFork = new ExtractionFork
                 {
-                    Monsters[i].X = -240f + i * 95f;
-                    Monsters[i].Y = 175f + (i % 2) * 90f;
-                }
-                if (CurrentSector == 2)
-                {
-                    SpawnGhostGalleonPass();
-                    var g = Monsters[Monsters.Count - 1];
-                    g.X = 115f;
-                    g.Y = 205f;
-                    g.HorizontalDir = -1f;
-                    EventBannerTimer = 0f;
-                    SpawnMonsterAt(-180f, 130f, SeaMonsterKind.TreasureWreck);
-                }
-                if (CurrentSector >= 5)
-                {
-                    var boss = SpawnBossWithTelegraph(true);
-                    boss.TelegraphTimer = 0f;
-                    boss.Alive = true;
-                    boss.X = 25f;
-                    boss.Y = 148f;
-                    EventBannerTimer = 0f;
-                }
+                    Id = _nextEntityId++, Y = 260f, LeftX = -235f, RightX = 235f,
+                    TargetNextStage = 2, NextStageMultiplier = 1.8f,
+                };
+                Phase = VoyagePhase.Sailing;
+                return;
+            }
+
+            if (phase == VoyagePhase.SkillDraft)
+            {
+                RunLevel = 3;
+                BuildRogueDraftOptions();
+                Phase = VoyagePhase.SkillDraft;
+                return;
+            }
+
+            Phase = VoyagePhase.Sailing;
+            for (int i = 0; i < 6; i++)
+                SpawnMonsterAt(-280f + i * 112f, 220f + (i % 2) * 140f, (i == 2 || i == 4) ? SeaMonsterKind.SawShark : SeaMonsterKind.Piranha);
+
+            if (stage == 1)
+            {
+                SpawnMonsterAt(-180f, 90f, SeaMonsterKind.TreasureWreck);
+                SpawnSeaGatePair();
+                SeaGates[0].Y = 390f; SeaGates[1].Y = 390f;
+            }
+            else if (stage == 2)
+            {
+                SpawnMonsterAt(120f, 340f, SeaMonsterKind.GhostGalleon);
+                SpawnMonsterAt(-210f, 180f, SeaMonsterKind.TreasureWreck);
+            }
+            else if (stage >= 3)
+            {
+                _bossSpawned = true;
+                var boss = SpawnKrakenBoss();
+                boss.Y = 285f;
+                boss.BossShootTimer = 0.05f;
+                boss.BossSlamTimer = 0.08f;
+                EventBannerTimer = 0f;
             }
         }
 
         // =========================================================================
-        // 黑市上秤鉴宝报告
+        // 黑市上秤鉴宝报告（无缝对接 AppraisalModalView！）
         // =========================================================================
 
         public AppraisalReport BuildAppraisalReport()
         {
-            RefreshDeckState();
             var report = new AppraisalReport
             {
                 WasRescueExtracted = WasRescueExtracted,
                 CombatBountyGold = RunBonusGold,
-                WavesCleared = CurrentSector,
+                WavesCleared = CurrentStage,
                 WavePayoutMultiplier = PayoutMultiplier,
             };
             var newlySeen = new HashSet<string>();
 
-            for (int i = 0; i < Hold.Items.Count; i++)
+            for (int i = 0; i < CarriedTreasures.Count; i++)
             {
-                var item = Hold.Items[i];
-                if (!item.IsTreasure) continue;
+                var item = CarriedTreasures[i];
                 var def = item.Def;
                 float mult = 1.0f;
                 string trait = "标准品相";
@@ -1743,8 +1879,8 @@ namespace BlueDiver.Sim
                     if (def.Rarity == LootRarity.Mythic)
                     {
                         double r = _rng.NextDouble();
-                        if (r < 0.25) { mult = 1.8f; trait = "深渊神迹 ×1.8"; }
-                        else if (r < 0.65) { mult = 1.5f; trait = "皇室御印 ×1.5"; }
+                        if (r < 0.28) { mult = 1.8f; trait = "深渊神迹 ×1.8"; }
+                        else if (r < 0.68) { mult = 1.5f; trait = "皇室御印 ×1.5"; }
                         else { mult = 1.25f; trait = "传世完品 ×1.25"; }
                     }
                     else if (def.Rarity == LootRarity.Epic)
@@ -1775,8 +1911,6 @@ namespace BlueDiver.Sim
                 report.BaseTotalGold += finalVal;
             }
 
-            if (DeckPower.TreasureValueBonusRatio > 0f && report.BaseTotalGold > 0)
-                report.SynergyBonusGold = (int)Math.Round(report.BaseTotalGold * DeckPower.TreasureValueBonusRatio);
             FinalizeExtractionBonus();
             report.EscapeBonusGold = EscapeBonusGold;
             return report;
@@ -1828,16 +1962,11 @@ namespace BlueDiver.Sim
 
         public static float Dist(float x1, float y1, float x2, float y2)
         {
-            float dx = x1 - x2, dy = y1 - y2;
+            float dx = x2 - x1, dy = y2 - y1;
             return (float)Math.Sqrt(dx * dx + dy * dy);
         }
 
         static float Clamp(float v, float min, float max) => v < min ? min : (v > max ? max : v);
         static float Lerp(float a, float b, float t) => a + (b - a) * t;
-        public static float LerpAngleDeg(float a, float b, float t)
-        {
-            float d = ((b - a + 540f) % 360f) - 180f;
-            return a + d * t;
-        }
     }
 }
