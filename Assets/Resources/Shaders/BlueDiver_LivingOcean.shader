@@ -6,7 +6,8 @@ Shader "BlueDiver/LivingOcean"
         _Color ("Tint", Color) = (1,1,1,1)
         _StormIntensity ("Storm Intensity", Range(0, 1)) = 0.0
         _LightningFlash ("Lightning Flash", Range(0, 1)) = 0.0
-        _WorldOrigin ("World Center & Size", Vector) = (0, 110, 4680, 4900)
+        _WorldOrigin ("World Center & Size", Vector) = (0, 0, 1400, 1400)
+        _ScrollOffset ("Endless Voyage Scroll XY + BiomeDepth Z", Vector) = (0, 0, 0, 0)
         _CalmTint ("Calm Bay Tint", Color) = (0.78, 1.24, 1.18, 1)
         _MidTint ("Mid Fog Tint", Color) = (0.44, 0.74, 0.90, 1)
         _AbyssTint ("Abyss Storm Tint", Color) = (0.24, 0.34, 0.56, 1)
@@ -85,6 +86,7 @@ Shader "BlueDiver/LivingOcean"
             float _StormIntensity;
             float _LightningFlash;
             float4 _WorldOrigin; // xy = center in sim world, zw = rect size in sim px
+            float4 _ScrollOffset; // xy = endless voyage distance scrolled (px), z = biome depth 0..1
             fixed4 _CalmTint;
             fixed4 _MidTint;
             fixed4 _AbyssTint;
@@ -118,9 +120,8 @@ Shader "BlueDiver/LivingOcean"
                 o.worldPosition = v.vertex;
                 o.vertex = UnityObjectToClipPos(v.vertex);
                 o.uv = v.texcoord;
-                // Use rect-local UV (0..1) so ocean waves & biomes stay 100% pixel-locked to world reefs/rocks!
-                // (uGUI batches v.vertex.xy into screen/canvas space, which previously froze water to screen!)
-                o.localWorldXY = (v.texcoord - 0.5) * _WorldOrigin.zw + _WorldOrigin.xy;
+                // Endless forward-scrolling world coordinates locked 1:1 to screen geometry + voyage scroll!
+                o.localWorldXY = (v.texcoord - 0.5) * _WorldOrigin.zw + _WorldOrigin.xy + _ScrollOffset.xy;
                 o.color = v.color * _Color;
                 return o;
             }
@@ -130,10 +131,10 @@ Shader "BlueDiver/LivingOcean"
                 float2 wp = i.localWorldXY;
                 float storm = saturate(_StormIntensity);
 
-                // 1. 3-Biome Geographic Depth Gradient (Calm Turquoise South Cove -> Mid Storm Teal -> Abyssal North Trench)
-                float geoMid = smoothstep(-280.0, 120.0, wp.y);
-                float geoNorth = smoothstep(220.0, 680.0, wp.y);
-                // Also blend local storm intensity so even mid waters turn treacherous when carrying Mythic loot!
+                // 1. 3-Biome Expedition Depth Gradient driven smoothly by voyage distance (_ScrollOffset.z) + storm!
+                float depth01 = saturate(_ScrollOffset.z);
+                float geoMid = smoothstep(0.12, 0.52, depth01);
+                float geoNorth = smoothstep(0.50, 0.92, depth01);
                 float localChurn = saturate(max(storm, geoNorth * 0.85 + geoMid * 0.25));
 
                 fixed3 biomeCol = lerp(_CalmTint.rgb, _MidTint.rgb, geoMid);

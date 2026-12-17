@@ -128,7 +128,7 @@ namespace BlueDiver.Game
             row.rectTransform.sizeDelta = new Vector2(0f, 160f);
             row.rectTransform.anchoredPosition = new Vector2(0f, -14f);
             var txt = UiKit.CreateText("T", row.transform,
-                "别灰心！下次怨气飙红时果断用【声呐震怪】+【涡轮】冲回灯塔，\n或者船毁时激活【救生涡轮护金撤离】保住全舱大红！",
+                "别灰心！战中随时把同款炮台 2合1 进化，或者拖【甲板扩建板】扩宽炮位，\n血量危急时也可随时点顶栏【返航】保住全舱大红！",
                 26, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
             UiKit.Stretch(txt.rectTransform, 18f, 12f, 18f, 12f);
             _listContent.sizeDelta = new Vector2(0f, 200f);
@@ -192,9 +192,9 @@ namespace BlueDiver.Game
             {
                 int bonusSum = _report.SynergyBonusGold + _report.EscapeBonusGold;
                 string bonusTitle = (_report.EscapeBonusGold > 0 && _report.SynergyBonusGold > 0)
-                    ? $"第 {_report.WavesCleared} 波翻倍 ×{_report.WavePayoutMultiplier:0.00} + 连线溢价"
+                    ? $"第 {_report.WavesCleared} 海区倍率 ×{_report.WavePayoutMultiplier:0.0} + 连线溢价"
                     : (_report.EscapeBonusGold > 0
-                        ? $"第 {_report.WavesCleared} 波贪婪翻倍赏金 ×{_report.WavePayoutMultiplier:0.00}"
+                        ? $"第 {_report.WavesCleared} 海区远航倍率赏金 ×{_report.WavePayoutMultiplier:0.0}"
                         : "甲板能量连线 · 珍宝溢价");
                 var synRow = UiKit.CreateSkinPanel("SynergyBonusRow", _listContent, "UI/ui_card_gold", Color.white, true);
                 synRow.rectTransform.anchorMin = new Vector2(0.01f, 1f);

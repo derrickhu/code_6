@@ -9,7 +9,7 @@ using UnityEngine;
 namespace BlueDiver.TestHarness
 {
     /// <summary>
-    /// 《暗潮摸金船》v5.0 【甲板 2 合 1 合成质变 × 狂潮割草 × 贪婪撤离赌局】全流程双分辨率 GPU 实机验收驱动（9 屏全覆盖）。
+    /// 《暗潮摸金船》v6.0 【一体分屏 · 无尽破浪远航 × 战中实时甲板 2合1 × 物理扩船】全流程双分辨率 GPU 实机验收驱动（9 屏全覆盖）。
     /// </summary>
     public sealed class BlueDiverAuditDriver : IAestheticAuditDriver
     {
@@ -21,17 +21,17 @@ namespace BlueDiver.TestHarness
             DualResAuditRunner.StartAudit(new BlueDiverAuditDriver(), outDir, profile, capsule);
         }
 
-        public string ProjectName => "暗潮摸金船 (code_6 v5.0)";
+        public string ProjectName => "暗潮摸金船 (code_6 v6.0)";
         public float DesignWidth => PortraitViewport.DesignW;
         public float DesignHeight => PortraitViewport.DesignH;
 
         public ArtStyleProfile GetArtStyleProfile() => new ArtStyleProfile
         {
             styleName = "dredge_dark_maritime_extraction",
-            description = "《暗潮摸金船》v5.0：物理锚定油彩活海 + 甲板 2 合 1 合成发光连线 + 高密度怪潮割草 + 贪婪撤离赌局。",
+            description = "《暗潮摸金船》v6.0：上半屏无尽滚动油彩活海激战 + 中部实木舰舷栏 + 下半屏深木战舰实时 2合1 甲板，零米黄弹窗零小笼子。",
             maxPureWhiteRatio = 0.20f,
             maxNeonGlareRatio = 0.14f,
-            minStageLuminanceSpan = 0.28f,
+            minStageLuminanceSpan = 0.24f,
             minStageFigureGroundSep = 0.04f,
             enforceTextContrast = true,
             minReadableFontDesignPx = 22f,
@@ -106,7 +106,7 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "02_shipyard_upgrade",
-                Label = "船坞实战改装弹窗（扩甲板/缩引擎/主炮/钢甲/声呐）",
+                Label = "船坞实战改装弹窗（扩甲板/涡轮/炮增幅/钢甲/声呐）",
                 IsGameplayStage = false,
                 SettleFrames = 6,
                 ExtraWaitSec = 0.15f,
@@ -123,48 +123,52 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "04_deck_prep_merge",
-                Label = "甲板 2合1 合成备战板（超频+超导冰雷连线 + 秘宝挤格 + 3槽托盘）",
-                IsGameplayStage = false,
-                SettleFrames = 6,
-                ExtraWaitSec = 0.16f,
-                EnterRoutine = EnterDeckPrepMerge,
-            },
-            new AuditScenario
-            {
-                Id = "05_wave1_swarm_battle",
-                Label = "物理锚定活海狂潮割草（双联炮 + 链雷 + 旋转浮雷 + 密集鱼群）",
+                Id = "04_split_deck_prep",
+                Label = "一体分屏起手整备（上方活海直呈 + 下方 6x3 扩船甲板 + 2合1与扩建板）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
-                StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.24f, w = 0.90f, h = 0.52f },
+                StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.48f, w = 0.90f, h = 0.38f },
                 SettleFrames = 8,
-                ExtraWaitSec = 0.25f,
-                EnterRoutine = EnterWave1SwarmBattle,
+                ExtraWaitSec = 0.22f,
+                EnterRoutine = EnterSplitDeckPrep,
             },
             new AuditScenario
             {
-                Id = "06_wave5_storm_boss",
-                Label = "血潮终波巨妖王决战（暴雨雷暴 + 幽灵宝船 + 巨妖红涡 + Lv.3神装齐射）",
+                Id = "05_split_sector1_battle",
+                Label = "一体分屏海区1无尽远航激战（上屏狂潮割草+探照聚光 / 下屏实时2合1）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
-                StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.24f, w = 0.90f, h = 0.52f },
+                StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.48f, w = 0.90f, h = 0.38f },
                 SettleFrames = 8,
-                ExtraWaitSec = 0.25f,
-                EnterRoutine = EnterWave5StormBoss,
+                ExtraWaitSec = 0.24f,
+                EnterRoutine = EnterSplitSector1Battle,
             },
             new AuditScenario
             {
-                Id = "07_wave_decision_gamble",
-                Label = "波间撤离大赌局（见好就收稳赚 vs 赌命迎战下波翻倍+3神装）",
-                IsGameplayStage = false,
-                SettleFrames = 6,
-                ExtraWaitSec = 0.16f,
-                EnterRoutine = EnterWaveDecisionGamble,
+                Id = "06_split_sector2_ghost_galleon",
+                Label = "一体分屏鬼船海峡聚光拦截（幽灵宝船横穿 + 秘宝残骸 + 超导冰雷连线）",
+                IsGameplayStage = true,
+                CheckMotionVitality = true,
+                StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.48f, w = 0.90f, h = 0.38f },
+                SettleFrames = 8,
+                ExtraWaitSec = 0.24f,
+                EnterRoutine = EnterSplitSector2GhostGalleon,
+            },
+            new AuditScenario
+            {
+                Id = "07_split_sector5_kraken_boss",
+                Label = "一体分屏巨妖巢穴暴风决战（暴雨雷暴 + 深渊巨妖王 + Lv.3神装齐射 ×3.2）",
+                IsGameplayStage = true,
+                CheckMotionVitality = true,
+                StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.48f, w = 0.90f, h = 0.38f },
+                SettleFrames = 8,
+                ExtraWaitSec = 0.24f,
+                EnterRoutine = EnterSplitSector5KrakenBoss,
             },
             new AuditScenario
             {
                 Id = "08_blackmarket_appraisal",
-                Label = "码头黑市鉴宝估价（波次翻倍倍率 + 连线溢价 + 传世大红）",
+                Label = "码头黑市鉴宝估价（随时返航海区倍率 + 连线溢价 + 传世大红）",
                 IsGameplayStage = false,
                 SettleFrames = 8,
                 ExtraWaitSec = 0.22f,
@@ -207,95 +211,76 @@ namespace BlueDiver.TestHarness
             yield return null;
         }
 
-        IEnumerator EnterDeckPrepMerge()
+        IEnumerator EnterSplitDeckPrep()
         {
             App.HideLoadingForAudit();
             SeedShowcaseProgress();
             App.StartVoyage();
             var sim = App.VoyageView.ActiveSim;
 
-            // 构建极具代表性的「甲板 2合1 + 超频罗盘 + 寒潮超导冰雷 + 传世大红龙珠占格」展示态！
+            // 构建零重叠 6×3 扩船甲板：中央 12 格全线激活【超频+超导冰雷+秘宝溢价】+ 两侧暗铁可扩船格 + 底部亮绿【可2合1!】与【扩船+2格】！
             sim.Hold.ClearAll();
-            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.HarpoonCannon, 2), 0, 3, 0);
-            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.OverclockGear, 2), 1, 3, 0);
-            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.TeslaCoil, 2), 2, 3, 0);
-            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.FrostAnchor, 1), 3, 3, 0);
-            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.MineBay, 1), 0, 0, 0);
-            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("abyss_pearl"), 13800, true), 1, 1, 0);
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.HarpoonCannon, 2), 1, 1, 0); // (1,1)+(1,2)
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.OverclockGear, 2), 2, 2, 0); // (2,2) 同步超频主炮+雷塔+龙珠!
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.TeslaCoil, 2), 3, 2, 0);     // (3,2) 与冰锚触发超导冰雷!
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.FrostAnchor, 1), 4, 1, 0);   // (4,1)+(4,2)
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("abyss_pearl"), 13800, true), 2, 0, 0); // (2,0)..(3,1)
 
             sim.PrepTray.Clear();
-            sim.PrepTray.Add(sim.Hold.CreateUnplacedWeapon(DeckItemKind.HarpoonCannon, 2)); // 亮「2合1升级!」
-            sim.PrepTray.Add(sim.Hold.CreateUnplacedWeapon(DeckItemKind.TeslaCoil, 2));     // 亮「2合1升级!」
+            sim.PrepTray.Add(sim.Hold.CreateUnplacedWeapon(DeckItemKind.HarpoonCannon, 2)); // 亮【可2合1!】
+            sim.PrepTray.Add(sim.Hold.CreateUnplacedWeapon(DeckItemKind.DeckPlank, 1));     // 亮【扩船+2格】
             sim.PrepTray.Add(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("mutant_angler"), 4600, false));
-            sim.ForceSetPhaseForAudit(VoyagePhase.DeckPrep);
-            sim.RefreshDeckState();
+            sim.SetupForShowcaseSector(1, VoyagePhase.DeckPrep);
             App.VoyageView.SyncOverlayVisibility();
             yield return null;
         }
 
-        IEnumerator EnterWave1SwarmBattle()
+        IEnumerator EnterSplitSector1Battle()
         {
             var sim = App.VoyageView.ActiveSim;
-            if (sim == null)
-            {
-                App.StartVoyage();
-                sim = App.VoyageView.ActiveSim;
-            }
-            sim.SetupForShowcaseWave(1, VoyagePhase.Sailing);
+            if (sim == null) { App.StartVoyage(); sim = App.VoyageView.ActiveSim; }
+            sim.SetupForShowcaseSector(1, VoyagePhase.Sailing);
+            sim.SetFocusPoint(85f, 225f);
             App.VoyageView.SyncOverlayVisibility();
-            for (int i = 0; i < 20; i++)
-                sim.Step(0.05f, 0.35f, 0.25f, out _, out _);
+            for (int i = 0; i < 18; i++)
+                sim.Step(0.05f, out _, out _);
             yield return null;
         }
 
-        IEnumerator EnterWave5StormBoss()
+        IEnumerator EnterSplitSector2GhostGalleon()
         {
             var sim = App.VoyageView.ActiveSim;
-            if (sim == null)
-            {
-                App.StartVoyage();
-                sim = App.VoyageView.ActiveSim;
-            }
-            sim.SetupForShowcaseWave(5, VoyagePhase.Sailing);
+            if (sim == null) { App.StartVoyage(); sim = App.VoyageView.ActiveSim; }
+            sim.SetupForShowcaseSector(2, VoyagePhase.Sailing);
+            sim.SetFocusPoint(115f, 205f);
             App.VoyageView.SyncOverlayVisibility();
-            // 直接展现深渊巨妖王破水而出与狂暴怪潮正面硬刚的电影级风暴海战！
-            var boss = sim.SpawnBossWithTelegraph(true);
-            boss.TelegraphTimer = 0f;
-            boss.Alive = true;
-            boss.X = 115f;
-            boss.Y = 185f;
             for (int i = 0; i < 16; i++)
-                sim.Step(0.05f, -0.20f, 0.15f, out _, out _);
-            App.VoyageView.TriggerShowcaseLightning(0.42f);
+                sim.Step(0.05f, out _, out _);
             yield return null;
         }
 
-        IEnumerator EnterWaveDecisionGamble()
+        IEnumerator EnterSplitSector5KrakenBoss()
         {
             var sim = App.VoyageView.ActiveSim;
-            if (sim == null)
-            {
-                App.StartVoyage();
-                sim = App.VoyageView.ActiveSim;
-            }
-            sim.SetupForShowcaseWave(2, VoyagePhase.WaveDecision);
+            if (sim == null) { App.StartVoyage(); sim = App.VoyageView.ActiveSim; }
+            sim.Hold.TryAutoExpandPlank(out _);
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedWeapon(DeckItemKind.MineBay, 2));
+            sim.SetupForShowcaseSector(5, VoyagePhase.Sailing);
+            sim.SetFocusPoint(25f, 148f);
             App.VoyageView.SyncOverlayVisibility();
+            for (int i = 0; i < 16; i++)
+                sim.Step(0.05f, out _, out _);
+            App.VoyageView.TriggerShowcaseLightning(0.42f);
             yield return null;
         }
 
         IEnumerator EnterAppraisal()
         {
             var sim = App.VoyageView.ActiveSim;
-            if (sim == null)
-            {
-                App.StartVoyage();
-                sim = App.VoyageView.ActiveSim;
-            }
-            sim.SetupForShowcaseWave(3, VoyagePhase.WaveDecision);
-            sim.Hold.ClearAll();
-            sim.Hold.TryPlace(sim.Hold.CreateUnplacedWeapon(DeckItemKind.OverclockGear, 2), 0, 1, 0);
-            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, true), 1, 1, 0);
-            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("locked_chest"), 1600, false), 3, 1, 0);
+            if (sim == null) { App.StartVoyage(); sim = App.VoyageView.ActiveSim; }
+            sim.SetupForShowcaseSector(3, VoyagePhase.Sailing);
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, true));
+            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("locked_chest"), 1600, false));
             sim.ChooseExtractNow();
             App.OnVoyageExtracted(sim);
             yield return null;

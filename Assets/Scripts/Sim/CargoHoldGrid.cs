@@ -5,10 +5,10 @@ namespace BlueDiver.Sim
 {
     public struct CargoSynergySummary
     {
-        public int CannonPowerTier;   // 0=无, 1=炮口充能(+30%伤), 2=大红猩红爆燃炮(+55%伤+溅射)
-        public int LanternPowerTier;  // 0=无, 1=强光破雾(+28%光锥+减闪), 2=耀日破暗(+45%光锥+2x破拟态)
-        public int EnginePowerTier;   // 0=无, 1=引擎超频(+16%速+抗涡40%), 2=极速抗涡(+28%速+抗涡65%)
-        public int RoyalPairCount;    // 珍奇/大红相邻连携对数（每对+15%回港鉴宝溢价，上限+45%）
+        public int CannonPowerTier;
+        public int LanternPowerTier;
+        public int EnginePowerTier;
+        public int RoyalPairCount;
 
         public float CannonDamageMultiplier => CannonPowerTier >= 2 ? 1.55f : (CannonPowerTier == 1 ? 1.30f : 1.0f);
         public bool HasMythicCannonSplash => CannonPowerTier >= 2;
@@ -45,7 +45,7 @@ namespace BlueDiver.Sim
         public int SuperconductLinks;
         public int FrostHarpoonLinks;
         public int TreasureBoostLinks;
-        public float TreasureValueBonusRatio; // 最高 +80% 秘宝溢价！
+        public float TreasureValueBonusRatio;
     }
 
     public sealed class CargoLootItem
@@ -54,14 +54,17 @@ namespace BlueDiver.Sim
         public LootDef Def;
         public int GridX;
         public int GridY;
-        public int Rotation; // 0, 1, 2, 3 (90 deg clockwise steps)
+        public int Rotation;
         public int EstimatedValue;
         public bool IsCritUpgraded;
         public bool IsPlaced;
-        public int MergeTier = 1; // 1=Lv.1(绿), 2=Lv.2(蓝), 3=Lv.3(紫), 4=Lv.4(传世金红!)
+        public int MergeTier = 1;  // 1..4（绿->蓝->紫->传世金红！）
         public float FireTimer;
+        public float FireInterval = 1f;
+        public float RecoilPulse;  // 0..1 每次开火实时脉冲，驱动底部甲板格子同步后坐跳动！
 
-        public bool IsWeapon => Def != null && Def.ItemKind != DeckItemKind.Treasure;
+        public bool IsPlank => Def != null && Def.ItemKind == DeckItemKind.DeckPlank;
+        public bool IsWeapon => Def != null && Def.ItemKind != DeckItemKind.Treasure && Def.ItemKind != DeckItemKind.DeckPlank;
         public bool IsTreasure => Def != null && Def.ItemKind == DeckItemKind.Treasure;
 
         public bool CanMergeWith(CargoLootItem other)
@@ -75,24 +78,23 @@ namespace BlueDiver.Sim
     }
 
     /// <summary>
-    /// 《暗潮摸金船》核心俄罗斯方块船舱格盘引擎（纯 C# 零 Unity 依赖）：
-    /// - 支持任意不规则多联骨牌（1×1 / 2×1 / L型 / T型 / 2×2 / 2×3 / 1×4 / 5格大L）90°顺时针旋转与无碰撞检测；
-    /// - 支持实体「船载引擎」占格（引擎 Lv3 起从 2×1 浓缩为 1×1，真正释放船舱宝物格！）；
-    /// - 支持局内 IAA 原生神钩「甲板应急吊篮 +4 格」动态扩容（整行外挂 4 格立即可塞大红！）；
-    /// - 支持智能「一键速塞」与单指自由挪动、旋转、丢弃。
+    /// 《暗潮摸金船》v6.0 一体化战舰可扩建甲板格盘（对标《保卫向日葵》×《背包乱斗》）：
+    /// - 固定 6×3 巨舰船体骨架（18 格上限），开局解锁中央 10~18 格；
+    /// - 局内掉落「甲板扩建板」拖到锁定铁栅即可当场物理解锁相邻船舷格，亲眼把小渔船扩建成 18 格重装战列舰！
+    /// - 武器支持同型同星 2 合 1 升阶质变（Lv.1→Lv.4），且支持实时开火脉冲与四向化学反应连线！
     /// </summary>
     public sealed class CargoHoldGrid
     {
         public int BaseCols { get; private set; }
         public int BaseRows { get; private set; }
         public int Cols => BaseCols;
-        public int Rows => BaseRows + (EmergencyBasketActive ? 1 : 0);
+        public int Rows => BaseRows;
         public bool EmergencyBasketActive { get; private set; }
         public int EngineCellCount { get; private set; }
 
+        readonly bool[,] _unlocked;
         readonly List<CargoLootItem> _items = new List<CargoLootItem>();
         public IReadOnlyList<CargoLootItem> Items => _items;
-
         int _nextInstanceId = 1;
 
         public CargoHoldGrid(int cargoLevel, int engineLevel)
@@ -100,189 +102,122 @@ namespace BlueDiver.Sim
             GameDefs.GetHoldDimensions(cargoLevel, out int c, out int r);
             BaseCols = c;
             BaseRows = r;
-            EngineCellCount = GameDefs.GetEngineCellCount(engineLevel);
-        }
+            EngineCellCount = 0; // v6.0 一体化 6×3 战舰甲板：引擎独立为船尾动力推进，不浪费宝贵武器格！
+            _unlocked = new bool[BaseCols, BaseRows];
 
-        public bool IsEngineCell(int gx, int gy)
-        {
-            // 船尾（底部最右角）为船载引擎实体安装位
-            if (gy != 0) return false;
-            if (EngineCellCount <= 1) return gx == BaseCols - 1;
-            return gx == BaseCols - 1 || gx == BaseCols - 2;
-        }
-
-        /// <summary>顶舱壁「主炮弹药槽」感应格：把宝物贴放于此可直接强化鱼叉炮火力！</summary>
-        public bool IsCannonSocketCell(int gx, int gy)
-        {
-            if (gy != BaseRows - 1) return false;
-            int mid = BaseCols / 2;
-            return gx == mid - 1 || gx == mid;
-        }
-
-        /// <summary>左舱壁「探照灯槽」感应格：把宝物贴放于此可强化探照灯视野并撕裂风暴暗夜！</summary>
-        public bool IsLanternSocketCell(int gx, int gy)
-        {
-            if (gx != 0) return false;
-            return gy == BaseRows - 2 || gy == BaseRows - 1;
-        }
-
-        /// <summary>引擎室紧邻「超频联动格」：贴着引擎室放置宝物可提升航速并抵抗大红漩涡拉扯！</summary>
-        public bool IsEngineAdjacentCell(int gx, int gy)
-        {
-            if (!IsCellInBounds(gx, gy) || IsEngineCell(gx, gy)) return false;
-            return IsEngineCell(gx - 1, gy) || IsEngineCell(gx + 1, gy)
-                || IsEngineCell(gx, gy - 1) || IsEngineCell(gx, gy + 1);
-        }
-
-        /// <summary>实时计算活体船舱羁绊（主炮充能 + 探照强光 + 引擎超频 + 珍宝相邻连携溢价）。</summary>
-        public CargoSynergySummary ComputeSynergies()
-        {
-            var s = new CargoSynergySummary();
-            var pairs = new HashSet<long>();
-
-            for (int i = 0; i < _items.Count; i++)
+            // 从船心向两翼优雅对称解锁初始甲板格
+            int targetUnlock = GameDefs.GetStarterUnlockedDeckCells(cargoLevel);
+            GridCell[] order =
             {
-                var it = _items[i];
-                var cells = GetRotatedCells(it.Def.BaseCells, it.Rotation);
-                bool isMythic = it.Def.Rarity == LootRarity.Mythic;
-                bool isHigh = isMythic || it.Def.Rarity == LootRarity.Epic;
+                // 中央 3×3 核心区 (x=1..3, y=0..2)
+                new GridCell(2, 1), new GridCell(3, 1), new GridCell(1, 1),
+                new GridCell(2, 2), new GridCell(3, 2), new GridCell(1, 2),
+                new GridCell(2, 0), new GridCell(3, 0), new GridCell(1, 0),
+                // 右翼第 4 列 (x=4)
+                new GridCell(4, 1), new GridCell(4, 2), new GridCell(4, 0),
+                // 左翼第 0 列 (x=0)
+                new GridCell(0, 1), new GridCell(0, 2), new GridCell(0, 0),
+                // 最右翼第 5 列 (x=5)
+                new GridCell(5, 1), new GridCell(5, 2), new GridCell(5, 0),
+            };
+            for (int i = 0; i < order.Length && i < targetUnlock; i++)
+                _unlocked[order[i].X, order[i].Y] = true;
+        }
 
-                for (int k = 0; k < cells.Length; k++)
+        public bool IsRawGridCoord(int gx, int gy) => gx >= 0 && gy >= 0 && gx < Cols && gy < Rows;
+        public bool IsCellUnlocked(int gx, int gy) => IsRawGridCoord(gx, gy) && _unlocked[gx, gy];
+        public bool IsCellInBounds(int gx, int gy) => IsCellUnlocked(gx, gy);
+        public bool IsEngineCell(int gx, int gy) => false;
+        public bool IsEmergencyRow(int gy) => false;
+
+        public bool IsExpandableLockedCell(int gx, int gy)
+        {
+            if (!IsRawGridCoord(gx, gy) || _unlocked[gx, gy]) return false;
+            return IsCellUnlocked(gx - 1, gy) || IsCellUnlocked(gx + 1, gy)
+                || IsCellUnlocked(gx, gy - 1) || IsCellUnlocked(gx, gy + 1);
+        }
+
+        public int GetLockedCellCount()
+        {
+            int c = 0;
+            for (int y = 0; y < Rows; y++)
+                for (int x = 0; x < Cols; x++)
+                    if (!_unlocked[x, y]) c++;
+            return c;
+        }
+
+        /// <summary>在指定锁定船舷格打上「甲板扩建板」，一次性解锁最多 2 个相邻锁定格！</summary>
+        public bool TryExpandAt(int gx, int gy, out int unlockedNow)
+        {
+            unlockedNow = 0;
+            if (!IsExpandableLockedCell(gx, gy)) return false;
+            _unlocked[gx, gy] = true;
+            unlockedNow++;
+
+            // 同列优先连开第 2 格（1×2 木板一次扩 2 格，极度解压！）
+            int[] dyTry = { 1, -1, 0, 0 };
+            int[] dxTry = { 0, 0, 1, -1 };
+            for (int i = 0; i < 4; i++)
+            {
+                int nx = gx + dxTry[i];
+                int ny = gy + dyTry[i];
+                if (IsRawGridCoord(nx, ny) && !_unlocked[nx, ny])
                 {
-                    int cx = it.GridX + cells[k].X;
-                    int cy = it.GridY + cells[k].Y;
-
-                    if (IsCannonSocketCell(cx, cy))
-                        s.CannonPowerTier = Math.Max(s.CannonPowerTier, isMythic ? 2 : 1);
-                    if (IsLanternSocketCell(cx, cy))
-                        s.LanternPowerTier = Math.Max(s.LanternPowerTier, isHigh ? 2 : 1);
-                    if (IsEngineAdjacentCell(cx, cy))
-                        s.EnginePowerTier = Math.Max(s.EnginePowerTier, isHigh ? 2 : 1);
-
-                    // 珍奇/传世大红相邻连携（四向正交紧贴即可触发套装溢价！）
-                    if (isHigh)
-                    {
-                        CheckRoyalNeighbor(it, cx + 1, cy, pairs);
-                        CheckRoyalNeighbor(it, cx, cy + 1, pairs);
-                    }
+                    _unlocked[nx, ny] = true;
+                    unlockedNow++;
+                    break;
                 }
             }
-            s.RoyalPairCount = pairs.Count;
-            return s;
+            return unlockedNow > 0;
         }
 
-        void CheckRoyalNeighbor(CargoLootItem src, int nx, int ny, HashSet<long> pairs)
+        /// <summary>单点扩建板自动向相邻船舷扩建 +2 格！</summary>
+        public bool TryAutoExpandPlank(out int unlockedNow)
         {
-            if (!IsCellInBounds(nx, ny)) return;
-            var other = GetItemAt(nx, ny);
-            if (other == null || other.InstanceId == src.InstanceId) return;
-            if (other.Def.Rarity != LootRarity.Epic && other.Def.Rarity != LootRarity.Mythic) return;
-            int a = Math.Min(src.InstanceId, other.InstanceId);
-            int b = Math.Max(src.InstanceId, other.InstanceId);
-            pairs.Add(((long)a << 32) | (uint)b);
-        }
-
-        public bool IsItemSynergized(CargoLootItem it)
-        {
-            if (it == null || !it.IsPlaced) return false;
-            var cells = GetRotatedCells(it.Def.BaseCells, it.Rotation);
-            bool isHigh = it.Def.Rarity == LootRarity.Epic || it.Def.Rarity == LootRarity.Mythic;
-            for (int k = 0; k < cells.Length; k++)
+            unlockedNow = 0;
+            for (int x = 0; x < Cols; x++)
             {
-                int cx = it.GridX + cells[k].X;
-                int cy = it.GridY + cells[k].Y;
-                if (IsCannonSocketCell(cx, cy) || IsLanternSocketCell(cx, cy) || IsEngineAdjacentCell(cx, cy))
-                    return true;
-                if (isHigh)
+                for (int y = 1; y >= 0; y--) // 优先中排再下排
                 {
-                    int[] dxs = { 1, -1, 0, 0 };
-                    int[] dys = { 0, 0, 1, -1 };
-                    for (int d = 0; d < 4; d++)
-                    {
-                        var o = GetItemAt(cx + dxs[d], cy + dys[d]);
-                        if (o != null && o.InstanceId != it.InstanceId && (o.Def.Rarity == LootRarity.Epic || o.Def.Rarity == LootRarity.Mythic))
-                            return true;
-                    }
+                    if (IsExpandableLockedCell(x, y))
+                        return TryExpandAt(x, y, out unlockedNow);
                 }
+                if (IsExpandableLockedCell(x, Rows - 1))
+                    return TryExpandAt(x, Rows - 1, out unlockedNow);
             }
             return false;
         }
 
-        /// <summary>受重击时选取最暴露的外缘舱位宝物震落入海（藏在内侧安全核心的传世大红优先级最低，策略摆放真能护宝！）。</summary>
-        public CargoLootItem PickKnockOffCandidate()
-        {
-            if (_items.Count < 2) return null;
-            CargoLootItem best = null;
-            int bestScore = int.MinValue;
-            for (int i = 0; i < _items.Count; i++)
-            {
-                var it = _items[i];
-                var cells = GetRotatedCells(it.Def.BaseCells, it.Rotation);
-                int edgeTouches = 0;
-                for (int k = 0; k < cells.Length; k++)
-                {
-                    int cx = it.GridX + cells[k].X;
-                    int cy = it.GridY + cells[k].Y;
-                    if (cx == 0 || cx == BaseCols - 1 || cy == 0 || cy >= BaseRows - 1)
-                        edgeTouches++;
-                }
-                // 外缘接触格越多越容易被巨浪/怪撞震落；同等暴露度优先震落应急吊篮/外围件
-                int score = edgeTouches * 100 + (IsEmergencyRow(it.GridY) ? 180 : 0) - (it.Def.Rarity == LootRarity.Mythic ? 25 : 0);
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = it;
-                }
-            }
-            return best;
-        }
-
-        public bool IsEmergencyRow(int gy) => EmergencyBasketActive && gy == BaseRows;
-
-        public bool IsCellInBounds(int gx, int gy)
-        {
-            if (gx < 0 || gy < 0 || gx >= Cols || gy >= Rows) return false;
-            if (IsEmergencyRow(gy))
-            {
-                // 外挂应急吊篮精准提供 4 格（居中/靠左连续 4 格）
-                return gx < Math.Min(4, Cols);
-            }
-            return true;
-        }
-
+        /// <summary>应急扩舱（一次性解锁最多 4 格剩余锁定船舷，若已满则返回 false）。</summary>
         public bool ActivateEmergencyBasket()
         {
             if (EmergencyBasketActive) return false;
+            int opened = 0;
+            while (opened < 4 && TryAutoExpandPlank(out int n))
+                opened += n;
+            if (opened == 0) return false;
             EmergencyBasketActive = true;
             return true;
         }
 
         public int GetTotalUsableCells()
         {
-            int count = 0;
+            int c = 0;
             for (int y = 0; y < Rows; y++)
                 for (int x = 0; x < Cols; x++)
-                    if (IsCellInBounds(x, y) && !IsEngineCell(x, y))
-                        count++;
-            return count;
+                    if (_unlocked[x, y]) c++;
+            return c;
         }
 
         public int GetOccupiedLootCells()
         {
-            int count = 0;
+            int c = 0;
             for (int i = 0; i < _items.Count; i++)
-                count += _items[i].Def.BaseCells.Length;
-            return count;
+                c += _items[i].Def.BaseCells.Length;
+            return c;
         }
 
         public int GetFreeCellCount() => Math.Max(0, GetTotalUsableCells() - GetOccupiedLootCells());
-
-        public bool HasMythicLoot()
-        {
-            for (int i = 0; i < _items.Count; i++)
-                if (_items[i].IsTreasure && _items[i].Def.Rarity == LootRarity.Mythic) return true;
-            return false;
-        }
 
         public CargoLootItem CreateUnplacedItem(LootDef def, int value, bool critUpgraded, int mergeTier = 1)
         {
@@ -298,15 +233,13 @@ namespace BlueDiver.Sim
                 IsPlaced = false,
                 MergeTier = Math.Max(1, Math.Min(4, mergeTier)),
                 FireTimer = 0f,
+                FireInterval = 1f,
             };
         }
 
-        public CargoLootItem CreateUnplacedWeapon(DeckItemKind kind, int mergeTier = 1)
-        {
-            return CreateUnplacedItem(GameDefs.FindDeckWeapon(kind), 0, false, mergeTier);
-        }
+        public CargoLootItem CreateUnplacedWeapon(DeckItemKind kind, int mergeTier = 1) =>
+            CreateUnplacedItem(GameDefs.FindDeckWeapon(kind), 0, false, mergeTier);
 
-        /// <summary>甲板 2 合 1 升阶质变（支持托盘拖入甲板原地合成，也支持甲板内两件同类同星互拖合体腾格！）。</summary>
         public bool TryMergeInto(CargoLootItem incoming, CargoLootItem target)
         {
             if (incoming == null || target == null || !target.IsPlaced) return false;
@@ -314,10 +247,10 @@ namespace BlueDiver.Sim
             if (incoming.IsPlaced) RemoveItem(incoming.InstanceId);
             target.MergeTier = Math.Min(4, target.MergeTier + 1);
             target.FireTimer = 0f;
+            target.RecoilPulse = 1.0f;
             return true;
         }
 
-        /// <summary>检查某件已放置物品是否正交紧贴另一件指定类型的甲板模块。</summary>
         public bool HasAdjacentWeaponKind(CargoLootItem item, DeckItemKind kind, out int maxAdjacentTier)
         {
             maxAdjacentTier = 0;
@@ -343,7 +276,6 @@ namespace BlueDiver.Sim
             return found;
         }
 
-        /// <summary>计算单件武器受邻接「超频罗盘」加成的总射速倍率（可叠加多个超频罗盘！）。</summary>
         public float GetWeaponAttackSpeedMultiplier(CargoLootItem wpn)
         {
             if (wpn == null || !wpn.IsPlaced || !wpn.IsWeapon) return 1f;
@@ -366,7 +298,8 @@ namespace BlueDiver.Sim
             return 1f + Math.Min(2.4f, bonus);
         }
 
-        /// <summary>扫描当前甲板全部能量连线（超频攻速线 + 超导冰雷线 + 冰爆鱼叉线 + 秘宝溢价线）与综合战力面板。</summary>
+        public CargoSynergySummary ComputeSynergies() => new CargoSynergySummary();
+
         public DeckPowerSummary ComputeDeckPower(List<DeckLinkEdge> outEdges = null)
         {
             outEdges?.Clear();
@@ -385,17 +318,17 @@ namespace BlueDiver.Sim
                     float spd = GetWeaponAttackSpeedMultiplier(a);
                     int basePow = a.Def.ItemKind switch
                     {
-                        DeckItemKind.HarpoonCannon => 48,
-                        DeckItemKind.TeslaCoil     => 44,
-                        DeckItemKind.MineBay       => 52,
-                        DeckItemKind.FrostAnchor   => 40,
-                        DeckItemKind.OverclockGear => 30,
+                        DeckItemKind.HarpoonCannon => 52,
+                        DeckItemKind.TeslaCoil     => 48,
+                        DeckItemKind.MineBay       => 54,
+                        DeckItemKind.FrostAnchor   => 44,
+                        DeckItemKind.OverclockGear => 32,
                         _ => 30,
                     };
                     float tierMul = a.MergeTier switch { 1 => 1.0f, 2 => 2.15f, 3 => 3.9f, _ => 7.0f };
                     summary.TotalFirepower += (int)Math.Round(basePow * tierMul * spd);
                 }
-                else
+                else if (a.IsTreasure)
                 {
                     summary.TreasureCount++;
                 }
@@ -421,21 +354,21 @@ namespace BlueDiver.Sim
                             || (kb == DeckItemKind.OverclockGear && a.IsWeapon && ka != DeckItemKind.OverclockGear))
                         {
                             summary.OverclockLinks++;
-                            summary.TotalFirepower += 24;
+                            summary.TotalFirepower += 26;
                             outEdges?.Add(new DeckLinkEdge { FromInstanceId = a.InstanceId, ToInstanceId = b.InstanceId, Kind = DeckLinkKind.Overclock });
                         }
                         else if ((ka == DeckItemKind.FrostAnchor && kb == DeckItemKind.TeslaCoil)
                             || (kb == DeckItemKind.FrostAnchor && ka == DeckItemKind.TeslaCoil))
                         {
                             summary.SuperconductLinks++;
-                            summary.TotalFirepower += 85;
+                            summary.TotalFirepower += 90;
                             outEdges?.Add(new DeckLinkEdge { FromInstanceId = a.InstanceId, ToInstanceId = b.InstanceId, Kind = DeckLinkKind.Superconduct });
                         }
                         else if ((ka == DeckItemKind.FrostAnchor && kb == DeckItemKind.HarpoonCannon)
                             || (kb == DeckItemKind.FrostAnchor && ka == DeckItemKind.HarpoonCannon))
                         {
                             summary.FrostHarpoonLinks++;
-                            summary.TotalFirepower += 45;
+                            summary.TotalFirepower += 48;
                             outEdges?.Add(new DeckLinkEdge { FromInstanceId = a.InstanceId, ToInstanceId = b.InstanceId, Kind = DeckLinkKind.FrostHarpoon });
                         }
                         else if ((ka == DeckItemKind.OverclockGear && b.IsTreasure) || (kb == DeckItemKind.OverclockGear && a.IsTreasure)
@@ -447,12 +380,10 @@ namespace BlueDiver.Sim
                     }
                 }
             }
-
             summary.TreasureValueBonusRatio = Math.Min(0.80f, summary.TreasureBoostLinks * 0.20f);
             return summary;
         }
 
-        /// <summary>检查当前甲板上是否存在任意可 2 合 1 的武备对，优先返回最高星级对！</summary>
         public bool TryFindGridMergePair(out CargoLootItem src, out CargoLootItem dst)
         {
             src = null; dst = null;
@@ -466,9 +397,7 @@ namespace BlueDiver.Sim
                     var b = _items[j];
                     if (a.CanMergeWith(b) && a.MergeTier >= bestTier)
                     {
-                        bestTier = a.MergeTier;
-                        dst = a;
-                        src = b;
+                        bestTier = a.MergeTier; dst = a; src = b;
                     }
                 }
             }
@@ -483,13 +412,6 @@ namespace BlueDiver.Sim
             return null;
         }
 
-        public bool HasAnyTreasure()
-        {
-            for (int i = 0; i < _items.Count; i++)
-                if (_items[i].IsTreasure) return true;
-            return false;
-        }
-
         public int ComputeTotalEstimatedValue()
         {
             int sum = 0;
@@ -498,16 +420,21 @@ namespace BlueDiver.Sim
             return sum;
         }
 
+        public bool HasMythicLoot()
+        {
+            for (int i = 0; i < _items.Count; i++)
+                if (_items[i].IsTreasure && _items[i].Def.Rarity == LootRarity.Mythic) return true;
+            return false;
+        }
+
         public static GridCell[] GetRotatedCells(GridCell[] baseCells, int rotation)
         {
             int rot = ((rotation % 4) + 4) % 4;
             var result = new GridCell[baseCells.Length];
-            int minX = int.MaxValue;
-            int minY = int.MaxValue;
+            int minX = int.MaxValue, minY = int.MaxValue;
             for (int i = 0; i < baseCells.Length; i++)
             {
-                int x = baseCells[i].X;
-                int y = baseCells[i].Y;
+                int x = baseCells[i].X, y = baseCells[i].Y;
                 int rx, ry;
                 switch (rot)
                 {
@@ -544,10 +471,8 @@ namespace BlueDiver.Sim
                 var it = _items[i];
                 var cells = GetRotatedCells(it.Def.BaseCells, it.Rotation);
                 for (int k = 0; k < cells.Length; k++)
-                {
                     if (it.GridX + cells[k].X == gx && it.GridY + cells[k].Y == gy)
                         return it;
-                }
             }
             return null;
         }
@@ -559,8 +484,7 @@ namespace BlueDiver.Sim
             {
                 int cx = gx + cells[i].X;
                 int cy = gy + cells[i].Y;
-                if (!IsCellInBounds(cx, cy)) return false;
-                if (IsEngineCell(cx, cy)) return false;
+                if (!IsCellUnlocked(cx, cy)) return false;
                 var occ = GetItemAt(cx, cy);
                 if (occ != null && occ.InstanceId != ignoreInstanceId) return false;
             }
@@ -569,49 +493,35 @@ namespace BlueDiver.Sim
 
         public bool TryPlace(CargoLootItem item, int gx, int gy, int rotation)
         {
-            if (item == null || item.Def == null) return false;
+            if (item == null || item.Def == null || item.IsPlank) return false;
             int normRot = ((rotation % 4) + 4) % 4;
             if (!CanPlace(item.Def, normRot, gx, gy, item.InstanceId)) return false;
-
             item.GridX = gx;
             item.GridY = gy;
             item.Rotation = normRot;
-            if (!item.IsPlaced)
-            {
-                item.IsPlaced = true;
-                _items.Add(item);
-            }
+            if (!item.IsPlaced) { item.IsPlaced = true; _items.Add(item); }
             return true;
         }
 
         public bool TryFindFit(LootDef def, int preferredRot, out int outX, out int outY, out int outRot, int ignoreInstanceId = -1)
         {
-            for (int rOffset = 0; rOffset < 4; rOffset++)
+            for (int rOff = 0; rOff < 4; rOff++)
             {
-                int rot = (((preferredRot + rOffset) % 4) + 4) % 4;
+                int rot = (((preferredRot + rOff) % 4) + 4) % 4;
                 for (int y = 0; y < Rows; y++)
-                {
                     for (int x = 0; x < Cols; x++)
-                    {
                         if (CanPlace(def, rot, x, y, ignoreInstanceId))
                         {
-                            outX = x;
-                            outY = y;
-                            outRot = rot;
-                            return true;
+                            outX = x; outY = y; outRot = rot; return true;
                         }
-                    }
-                }
             }
-            outX = -1;
-            outY = -1;
-            outRot = 0;
+            outX = -1; outY = -1; outRot = 0;
             return false;
         }
 
         public bool TryAutoFit(CargoLootItem item)
         {
-            if (item == null || item.Def == null) return false;
+            if (item == null || item.Def == null || item.IsPlank) return false;
             if (TryFindFit(item.Def, item.Rotation, out int gx, out int gy, out int rot, item.InstanceId))
                 return TryPlace(item, gx, gy, rot);
             return false;
@@ -621,23 +531,13 @@ namespace BlueDiver.Sim
         {
             if (item == null || !item.IsPlaced) return false;
             int nextRot = (item.Rotation + 1) % 4;
-            // 优先原地旋转，放不下时尝试邻近 1 格微移自动贴合，手感极其顺滑
             int[] offsets = { 0, -1, 1, -2, 2 };
             for (int oy = 0; oy < offsets.Length; oy++)
-            {
                 for (int ox = 0; ox < offsets.Length; ox++)
-                {
-                    int tx = item.GridX + offsets[ox];
-                    int ty = item.GridY + offsets[oy];
-                    if (CanPlace(item.Def, nextRot, tx, ty, item.InstanceId))
+                    if (CanPlace(item.Def, nextRot, item.GridX + offsets[ox], item.GridY + offsets[oy], item.InstanceId))
                     {
-                        item.GridX = tx;
-                        item.GridY = ty;
-                        item.Rotation = nextRot;
-                        return true;
+                        item.GridX += offsets[ox]; item.GridY += offsets[oy]; item.Rotation = nextRot; return true;
                     }
-                }
-            }
             return false;
         }
 

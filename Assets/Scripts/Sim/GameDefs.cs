@@ -36,6 +36,7 @@ namespace BlueDiver.Sim
         MineBay = 3,        // 浮雷投掷舱（2×1）：Lv1 2枚 -> Lv2 3枚 -> Lv3 4枚 -> Lv4 6枚炼狱雷阵！
         FrostAnchor = 4,    // 寒潮冰锚（1×2）：寒潮减速冻结 + 邻炮冰爆 + 邻雷塔触发「超导冰雷核爆」！
         OverclockGear = 5,  // 超频罗盘（1×1）：邻接四向武器攻速狂飙 + 邻接秘宝估值大涨！
+        DeckPlank = 6,      // 甲板扩建木板（1×2）：拖到锁定船舷铁栅上当场物理扩建战船甲板！
     }
 
     public sealed class LootDef
@@ -395,6 +396,13 @@ namespace BlueDiver.Sim
                 BaseCells = new[] { new GridCell(0, 0) },
                 BaseValue = 0, DreadAdded = 0f, MinZoneIndex = 0
             },
+            new LootDef
+            {
+                Id = "wpn_plank", Name = "甲板扩建板", Subtitle = "拖至船舷解锁+2新炮位", SpriteName = "mod_deck_plank",
+                Rarity = LootRarity.Rare, ItemKind = DeckItemKind.DeckPlank, ShapeLabel = "+2格",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(0, 1) },
+                BaseValue = 0, DreadAdded = 0f, MinZoneIndex = 0
+            },
         };
 
         public static LootDef FindLoot(string id)
@@ -423,6 +431,7 @@ namespace BlueDiver.Sim
                 DeckItemKind.MineBay       => t switch { 1 => "铁刺浮雷舱", 2 => "磁吸爆雷舱", 3 => "深水核雷舱", _ => "炼狱雷阵舱" },
                 DeckItemKind.FrostAnchor   => t switch { 1 => "冰晶镇海锚", 2 => "极地寒流锚", 3 => "永冻深渊锚", _ => "冰神碎海锚" },
                 DeckItemKind.OverclockGear => t switch { 1 => "黄铜超频轮", 2 => "双轴增幅轮", 3 => "黄金钟表核", _ => "神匠永动核" },
+                DeckItemKind.DeckPlank     => "甲板扩建板",
                 _ => "甲板武备",
             };
         }
@@ -449,13 +458,14 @@ namespace BlueDiver.Sim
             _ => 1.30f,
         };
 
-        public static float GetWavePayoutMultiplier(int wavesCleared) => Math.Max(1, Math.Min(5, wavesCleared)) switch
+        public static float GetWavePayoutMultiplier(int sectorReached) => Math.Max(1, sectorReached) switch
         {
             1 => 1.00f,
-            2 => 1.35f,
-            3 => 1.80f,
-            4 => 2.35f,
-            _ => 3.20f,
+            2 => 1.40f,
+            3 => 1.90f,
+            4 => 2.50f,
+            5 => 3.20f,
+            _ => 3.20f + (sectorReached - 5) * 0.65f,
         };
 
         public static SeaZoneDef GetZone(int index)
@@ -466,15 +476,19 @@ namespace BlueDiver.Sim
 
         public static void GetHoldDimensions(int cargoLevel, out int cols, out int rows)
         {
-            switch (Math.Max(1, Math.Min(5, cargoLevel)))
-            {
-                case 1: cols = 5; rows = 4; break; // 20 格开局即爽排武器+秘宝！
-                case 2: cols = 5; rows = 5; break; // 25 格
-                case 3: cols = 6; rows = 5; break; // 30 格
-                case 4: cols = 6; rows = 5; break; // 30 格（配浓缩引擎更宽松）
-                default: cols = 6; rows = 6; break; // 36 格满配巨舰甲板
-            }
+            // 一体化 6×3 战舰大甲板（初始解锁中央 9~18 格，局内拖「甲板扩建板」实时向外扩船！）
+            cols = 6;
+            rows = 3;
         }
+
+        public static int GetStarterUnlockedDeckCells(int cargoLevel) => Math.Max(1, Math.Min(5, cargoLevel)) switch
+        {
+            1 => 10, // 中央 3×3 + 1 侧翼（起步 10 格，局内可扩至 18 格！）
+            2 => 12, // 4×3
+            3 => 14,
+            4 => 16,
+            _ => 18, // 6×3 满级巨舰
+        };
 
         public static float GetBoatCruiseSpeed(int engineLevel) => 235f + (engineLevel - 1) * 32f;
         public static float GetBoatTurboSpeed(int engineLevel) => GetBoatCruiseSpeed(engineLevel) * 1.66f;
@@ -529,21 +543,21 @@ namespace BlueDiver.Sim
         {
             ShipUpgradeType.CargoHold => lv switch
             {
-                1 => "5×4 → 5×5（+5 格甲板）",
-                2 => "5×5 → 6×5（+5 格甲板）",
-                3 => "6×5 强化甲板扩容",
-                4 => "6×5 → 6×6（+6 格巨舰）",
-                _ => "6×6 满级巨舰甲板",
+                1 => "开局 10 → 12 格甲板炮位",
+                2 => "开局 12 → 14 格甲板炮位",
+                3 => "开局 14 → 16 格甲板炮位",
+                4 => "开局 16 → 18 格满编巨舰",
+                _ => "6×3 满级 18 格无敌巨舰",
             },
-            ShipUpgradeType.Engine => lv == 2
-                ? "航速大涨 · 引擎缩至 1 格"
-                : (lv < 5 ? "巡航速度 +32 · 疾驰甩怪" : "满级双涡轮引擎"),
+            ShipUpgradeType.Engine => lv < 5
+                ? "破浪航速大涨 · 更快跨海区领空投"
+                : "满级双涡轮远航引擎",
             ShipUpgradeType.Winch => lv < 5
-                ? $"{GetCannonBarrelCount(lv)}→{GetCannonBarrelCount(lv + 1)}联鱼叉炮 · 伤害 {GetCannonDamage(lv + 1)}"
-                : "满级五联鱼叉重炮",
+                ? $"全舰炮伤 +12% · 攻速 +14%"
+                : "满级五联重炮增幅",
             ShipUpgradeType.Hull => lv < 5
-                ? $"船体耐久 {GetMaxHullHp(lv)} → {GetMaxHullHp(lv + 1)} 格"
-                : $"满级 {GetMaxHullHp(5)} 格钢甲",
+                ? $"船体耐久 {GetMaxHullHp(lv) + 2} → {GetMaxHullHp(lv + 1) + 2} 格"
+                : $"满级 {GetMaxHullHp(5) + 2} 格重甲",
             ShipUpgradeType.Sonar => lv < 5
                 ? $"轰伤 {GetSonarDamage(lv + 1)} · 晕眩 {GetSonarStunDuration(lv + 1):0.0}s"
                 : "满级重击声呐",
