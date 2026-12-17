@@ -87,6 +87,11 @@ namespace BlueDiver.Tests
             w1.IsLockedChestWreck = false;
             for (int i = 0; i < 200 && !w1.Salvaged; i++)
             {
+                if (sim.Phase == VoyagePhase.ModDraft)
+                {
+                    sim.ChooseSeaMod(0);
+                    continue;
+                }
                 float dx = w1.X - sim.BoatX;
                 float dy = w1.Y - sim.BoatY;
                 float dist = VoyageSim.Dist(sim.BoatX, sim.BoatY, w1.X, w1.Y);
@@ -101,9 +106,14 @@ namespace BlueDiver.Tests
             wMythic.Tier = LootRarity.Mythic;
             wMythic.Salvaged = false;
             wMythic.HoistProgress = 0.85f;
-            // 把船移到大红沉船旁继续拉链至 100%
-            for (int i = 0; i < 250 && sim.Phase == VoyagePhase.Sailing; i++)
+            // 把船移到大红沉船旁继续拉链至 100%（途经击杀掉落改装箱则自动挑选继续航行）
+            for (int i = 0; i < 250 && sim.Phase != VoyagePhase.CargoPacking; i++)
             {
+                if (sim.Phase == VoyagePhase.ModDraft)
+                {
+                    sim.ChooseSeaMod(0);
+                    continue;
+                }
                 float dx = wMythic.X - sim.BoatX;
                 float dy = wMythic.Y - sim.BoatY;
                 float dist = VoyageSim.Dist(sim.BoatX, sim.BoatY, wMythic.X, wMythic.Y);
@@ -128,9 +138,22 @@ namespace BlueDiver.Tests
             Assert.IsFalse(boss.Alive);
             Assert.Greater(boss.TelegraphTimer, 2.0f);
 
-            // 推进 2.6s -> 巨妖破水现身
-            for (int i = 0; i < 55; i++)
+            // 推进 2.6s -> 巨妖破水现身（若期间鱼叉炮击杀小怪触发改装3选1，自动选择后继续）
+            for (int i = 0; i < 65 && !boss.Alive; i++)
+            {
+                if (sim.Phase == VoyagePhase.ModDraft)
+                {
+                    sim.ChooseSeaMod(0);
+                    continue;
+                }
+                if (sim.Phase == VoyagePhase.CargoPacking)
+                {
+                    if (!sim.TryAutoFitPendingLoot()) sim.DiscardPendingLoot();
+                    sim.CloseCargoDrawer(true);
+                    continue;
+                }
                 sim.Step(0.05f, 0f, 0f, out _, out _);
+            }
             Assert.IsTrue(boss.Alive, "2.5 秒红涡预警后深渊巨妖应破水而出");
 
             // 重击声呐不仅晕怪，还应实打实扣血！
@@ -142,9 +165,14 @@ namespace BlueDiver.Tests
             Assert.Less(boss.Hp, hpBefore);
             Assert.Greater(boss.StunTimer, 2.0f);
 
-            // 全速冲回灯塔安全撤离并上秤变现（若途中鱼叉炮把巨妖轰杀爆出大红，自动收舱继续撤离！）
+            // 全速冲回灯塔安全撤离并上秤变现（若途中鱼叉炮轰杀爆出大红或改装箱，自动处理继续撤离！）
             for (int i = 0; i < 400 && sim.Phase != VoyagePhase.Extracted; i++)
             {
+                if (sim.Phase == VoyagePhase.ModDraft)
+                {
+                    sim.ChooseSeaMod(0);
+                    continue;
+                }
                 if (sim.Phase == VoyagePhase.CargoPacking)
                 {
                     if (!sim.TryAutoFitPendingLoot()) sim.DiscardPendingLoot();
@@ -272,6 +300,90 @@ namespace BlueDiver.Tests
             for (int i = 0; i < 6; i++) sim.Step(0.05f, 0f, 0f, out _, out _);
             Assert.Less(mythicWreck.HoistProgress, progBeforeSlip, "脱离锚链最大半径后起吊进度应缓慢滑落");
             Assert.Greater(mythicWreck.HoistProgress, 0f, "滑落应渐进保留部分进度而非瞬间清零");
+        }
+
+        [Test]
+        public void CargoHold_LivingSynergies_AndOverboardKnockOffProtection_WorkAccurately()
+        {
+            var hold = new CargoHoldGrid(cargoLevel: 2, engineLevel: 2); // 5x4, engine at (3,0),(4,0)
+            // 1) 把传世黄金王冠(2x3 -> 旋转为3x2)贴放在顶部主炮槽 + 左侧探照灯槽
+            var crown = hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, false);
+            Assert.IsTrue(hold.TryPlace(crown, 0, 2, 1)); // occupies x=0..2, y=2..3 (touches both Cannon & Lantern sockets!)
+
+            // 2) 把异变金灯笼鱼(2x2)紧贴王冠且邻接引擎室 -> 激活全部四重羁绊（大红炮+强灯+引擎超频+珍宝相邻连携！）
+            var angler = hold.CreateUnplacedItem(GameDefs.FindLoot("mutant_angler"), 4600, false);
+            Assert.IsTrue(hold.TryPlace(angler, 3, 1, 0)); // occupies x=3..4, y=1..2 -> touches crown at (2,2) AND engine at (3,0)/(4,0)!
+
+            var syn = hold.ComputeSynergies();
+            Assert.AreEqual(2, syn.CannonPowerTier, "传世大红放顶炮槽应激活 2 阶猩红爆炮");
+            Assert.IsTrue(syn.HasMythicCannonSplash);
+            Assert.AreEqual(2, syn.LanternPowerTier, "高阶宝物放左探照灯槽应激活 2 阶强光破雾");
+            Assert.AreEqual(2, syn.EnginePowerTier, "高阶宝物紧贴引擎室应激活 2 阶极速抗涡");
+            Assert.GreaterOrEqual(syn.RoyalPairCount, 1, "珍奇与大红紧贴应触发相邻连携溢价");
+            Assert.Greater(syn.AppraisalSetBonusRatio, 0.10f);
+
+            // 3) 受重击外缘震落优先候选检验
+            var cand = hold.PickKnockOffCandidate();
+            Assert.IsNotNull(cand, "满2件以上宝物应能选出暴露外缘震落目标");
+        }
+
+        [Test]
+        public void VoyageSim_SeaMods_GhostGalleon_MimicLighthouse_AndBloodTideEscape_WorkEndToEnd()
+        {
+            var p = new PlayerProgress { WinchLevel = 3, EngineLevel = 2 };
+            var sim = new VoyageSim(p, seed: 2026);
+
+            // 1) 验证活海域名场面：必刷移动幽灵宝船 + 伪装拟态假灯塔
+            SeaMonster galleon = null;
+            SeaMonster mimic = null;
+            for (int i = 0; i < sim.Monsters.Count; i++)
+            {
+                if (sim.Monsters[i].Kind == SeaMonsterKind.GhostGalleon) galleon = sim.Monsters[i];
+                if (sim.Monsters[i].Kind == SeaMonsterKind.MimicLighthouse) mimic = sim.Monsters[i];
+            }
+            Assert.IsNotNull(galleon, "每局应生成移动幽灵宝船");
+            Assert.IsNotNull(mimic, "每局应生成深海拟态假灯塔");
+            Assert.IsTrue(mimic.MimicDisguised, "拟态假灯塔初始应处于安全灯塔伪装状态");
+
+            // 2) 探照灯对准拟态假灯塔照射 -> 识破现形！
+            sim.PlaceBoatForShowcase(mimic.X, mimic.Y - 220f, 90f, -1);
+            bool exposed = false;
+            for (int i = 0; i < 40 && mimic.MimicDisguised; i++)
+            {
+                sim.Step(0.05f, 0f, 0f, out _, out _);
+                for (int e = 0; e < sim.FrameEvents.Count; e++)
+                    if (sim.FrameEvents[e].Kind == SimEventKind.MimicExposed) exposed = true;
+            }
+            Assert.IsFalse(mimic.MimicDisguised, "探照灯照稳应撕破拟态假灯塔伪装");
+            Assert.IsTrue(exposed, "识破拟态应触发 MimicExposed 事件");
+
+            // 3) 3 选 1 深海战船改造构筑 -> 装备环绕水雷 & 连锁雷叉生效
+            Assert.IsTrue(sim.TriggerModDraftNow());
+            Assert.AreEqual(VoyagePhase.ModDraft, sim.Phase);
+            Assert.AreEqual(3, sim.PendingModChoices.Count);
+            Assert.IsTrue(sim.ChooseSeaMod(0));
+            Assert.AreEqual(VoyagePhase.Sailing, sim.Phase);
+            Assert.AreEqual(1, sim.ModDraftsCompleted);
+
+            sim.ActiveMods[SeaModKind.OrbitMines] = 1;
+            sim.Step(0.05f, 0f, 0f, out _, out _);
+            Assert.AreEqual(2, sim.OrbitMines.Count, "1级环绕水雷应生成 2 枚旋转浮雷");
+
+            // 4) 大红入舱后触发 30 秒血潮封锁冲线 -> 限时冲回灯塔结算获得 +30% 血潮突围赏金！
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, true), 0, 1, 0);
+            sim.PlaceBoatForShowcase(0f, 220f, 270f, -1);
+            sim.Step(0.05f, 0f, -1f, out _, out _);
+            Assert.IsTrue(sim.BloodTideEscapeActive, "大红入舱处于深海时应自动拉响 30 秒血潮封锁撤离警报");
+            Assert.Greater(sim.BloodTideEscapeTimer, 25f);
+
+            // 冲回灯塔安全撤离
+            sim.PlaceBoatForShowcase(VoyageSim.LighthouseX, VoyageSim.LighthouseY + 20f, 270f, -1);
+            for (int i = 0; i < 30 && sim.Phase != VoyagePhase.Extracted; i++)
+                sim.Step(0.05f, 0f, 0f, out _, out _);
+            Assert.AreEqual(VoyagePhase.Extracted, sim.Phase);
+            Assert.Greater(sim.EscapeBonusGold, 0, "30 秒血潮倒计时内冲回灯塔应发放 +30% 绝命突围赏金");
+            var rep = sim.BuildAppraisalReport();
+            Assert.AreEqual(sim.EscapeBonusGold, rep.EscapeBonusGold);
         }
     }
 }

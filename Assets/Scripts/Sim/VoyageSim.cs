@@ -10,13 +10,16 @@ namespace BlueDiver.Sim
         SinkingRescue = 2,
         Extracted = 3,
         LostAtSea = 4,
+        ModDraft = 5, // 局内深海改造 3 选 1 构筑
     }
 
     public enum SeaMonsterKind
     {
-        Piranha = 0,    // 巡逻暗潮鱼怪（开局 3 秒即有割草打击爽感）
-        SawShark = 1,   // 锯齿巨鲨守卫（沉船护卫，拉链起吊噪音会吸引围攻）
-        KrakenBoss = 2, // 深渊巨妖 BOSS（2.5 秒沸腾红涡预警破水，可集火击杀必爆大红！）
+        Piranha = 0,         // 巡逻暗潮鱼怪（开局 3 秒即有割草打击爽感）
+        SawShark = 1,        // 锯齿巨鲨守卫（沉船护卫，拉链起吊噪音会吸引围攻）
+        KrakenBoss = 2,      // 深渊巨妖 BOSS（2.5 秒沸腾红涡预警破水，可集火击杀必爆大红！）
+        GhostGalleon = 3,    // 移动幽灵宝船（挂红灯笼巡海，击沉必爆大红+海量金币+改装箱！）
+        MimicLighthouse = 4, // 深海拟态假灯塔（探照灯照稳 0.9s 识破真身，反杀爆双倍赏金！）
     }
 
     public enum SimEventKind
@@ -34,6 +37,15 @@ namespace BlueDiver.Sim
         SonarBlast = 10,
         LightningStrike = 11,
         MaelstromAwakened = 12,
+        ChainLightningArc = 13,
+        MineExploded = 14,
+        RamImpact = 15,
+        LootKnockedOverboard = 16,
+        LootRecovered = 17,
+        MimicExposed = 18,
+        GhostGalleonSunk = 19,
+        BloodTideEscapeStarted = 20,
+        ModDraftReady = 21,
     }
 
     public struct SimCombatEvent
@@ -41,6 +53,8 @@ namespace BlueDiver.Sim
         public SimEventKind Kind;
         public float X;
         public float Y;
+        public float AuxX;
+        public float AuxY;
         public int Value;
         public bool IsCrit;
         public string Label;
@@ -88,6 +102,38 @@ namespace BlueDiver.Sim
         public float PatrolHomeY;
         public float PatrolPhase;
         public bool IsAbyssalFrenzy;
+        public bool MimicDisguised;       // true = 伪装成绿光安全灯塔，需探照灯照稳识破！
+        public float MimicRevealProgress; // 0..1 探照灯照射识破进度
+    }
+
+    public sealed class OverboardLoot
+    {
+        public int Id;
+        public CargoLootItem Item;
+        public float X;
+        public float Y;
+        public float Life;
+        public float MaxLife;
+        public bool Alive;
+    }
+
+    public sealed class ModCrateDrop
+    {
+        public int Id;
+        public float X;
+        public float Y;
+        public float Age;
+        public bool Alive;
+    }
+
+    public sealed class OrbitMine
+    {
+        public int Index;
+        public float AngleRad;
+        public float X;
+        public float Y;
+        public float Cooldown;
+        public bool Ready => Cooldown <= 0f;
     }
 
     public sealed class HarpoonProjectile
@@ -135,11 +181,13 @@ namespace BlueDiver.Sim
         public List<AppraisalLineItem> Lines = new List<AppraisalLineItem>();
         public int CombatBountyGold; // 击杀海怪磁吸金币直计本局总收益
         public int BaseTotalGold;
+        public int SynergyBonusGold; // 活体船舱「珍宝连携」相邻溢价奖金
+        public int EscapeBonusGold;  // 30 秒「血潮绝命冲线」+30% 突围赏金
         public int NewCodexBonusGold;
         public int NewCodexCount;
         public bool DoubledByAd;
         public bool WasRescueExtracted;
-        public int FinalPayout => (BaseTotalGold + CombatBountyGold + NewCodexBonusGold) * (DoubledByAd ? 2 : 1);
+        public int FinalPayout => (BaseTotalGold + SynergyBonusGold + EscapeBonusGold + CombatBountyGold + NewCodexBonusGold) * (DoubledByAd ? 2 : 1);
     }
 
     /// <summary>
@@ -217,7 +265,20 @@ namespace BlueDiver.Sim
         public readonly List<SeaMonster> Monsters = new List<SeaMonster>();
         public readonly List<HarpoonProjectile> Projectiles = new List<HarpoonProjectile>();
         public readonly List<GoldOrb> GoldOrbs = new List<GoldOrb>();
+        public readonly List<OverboardLoot> OverboardLoots = new List<OverboardLoot>();
+        public readonly List<ModCrateDrop> ModCrates = new List<ModCrateDrop>();
+        public readonly List<OrbitMine> OrbitMines = new List<OrbitMine>();
+        public readonly Dictionary<SeaModKind, int> ActiveMods = new Dictionary<SeaModKind, int>();
+        public readonly List<SeaModKind> PendingModChoices = new List<SeaModKind>(3);
         public readonly List<SimCombatEvent> FrameEvents = new List<SimCombatEvent>();
+
+        public CargoSynergySummary Synergies { get; private set; }
+        public bool BloodTideEscapeActive { get; private set; }
+        public float BloodTideEscapeTimer { get; private set; }
+        public bool AbyssalOverdrive { get; private set; }
+        public int EscapeBonusGold { get; private set; }
+        public int ModDraftsCompleted { get; private set; }
+        public float GoldenRevealTimer { get; private set; } // 0.8s 扫金出大红光柱高光计时
 
         public string LastEventBanner { get; private set; } = "";
         public float EventBannerTimer { get; private set; }
@@ -228,6 +289,8 @@ namespace BlueDiver.Sim
         bool _boss2Triggered;
         float _respawnCheckTimer;
         float _lightningTimer = 4.2f;
+        int _siphonKillCounter;
+        float _orbitMineBaseAngle;
 
         public VoyageSim(PlayerProgress progress, int? seed = null)
         {
@@ -244,7 +307,15 @@ namespace BlueDiver.Sim
             BoatHeadingDeg = 90f;
 
             GenerateSeaArena();
+            RefreshCargoSynergies();
             RefreshSeaDangerState();
+        }
+
+        public int GetModLevel(SeaModKind kind) => ActiveMods.TryGetValue(kind, out int lv) ? lv : 0;
+
+        public void RefreshCargoSynergies()
+        {
+            Synergies = Hold.ComputeSynergies();
         }
 
         void GenerateSeaArena()
@@ -350,6 +421,17 @@ namespace BlueDiver.Sim
                 SpawnPatrolMob(sx, sy, SeaMonsterKind.SawShark);
                 sharksPlaced++;
             }
+
+            // 4. v4.0 诡秘微恐活海域双名场面：移动幽灵宝船（中北海域巡游，击沉必爆大红+改装箱）+ 拟态假灯塔（中北迷雾伪装安全灯塔！）
+            float gx = (_rng.NextDouble() > 0.5 ? 210f : -210f);
+            var galleon = SpawnPatrolMob(gx, 360f, SeaMonsterKind.GhostGalleon);
+            galleon.PatrolHomeX = 0f;
+            galleon.PatrolHomeY = 390f;
+
+            float mxMimic = gx > 0f ? -285f : 285f;
+            var mimic = SpawnPatrolMob(mxMimic, 235f, SeaMonsterKind.MimicLighthouse);
+            mimic.MimicDisguised = true;
+            mimic.MimicRevealProgress = 0f;
         }
 
         SeaMonster SpawnPatrolMob(float x, float y, SeaMonsterKind kind)
@@ -358,19 +440,33 @@ namespace BlueDiver.Sim
             {
                 SeaMonsterKind.Piranha => 56 + Zone.Index * 24,
                 SeaMonsterKind.SawShark => 155 + Zone.Index * 58,
+                SeaMonsterKind.GhostGalleon => 460 + Zone.Index * 210,
+                SeaMonsterKind.MimicLighthouse => 240 + Zone.Index * 90,
                 _ => 460 + Zone.Index * 240,
             };
             float spd = kind switch
             {
                 SeaMonsterKind.Piranha => 126f + Zone.Index * 10f,
                 SeaMonsterKind.SawShark => 148f + Zone.Index * 12f,
+                SeaMonsterKind.GhostGalleon => 78f + Zone.Index * 6f,
+                SeaMonsterKind.MimicLighthouse => 162f + Zone.Index * 12f,
                 _ => Zone.MonsterSpeed * 0.98f,
             };
             int bounty = kind switch
             {
                 SeaMonsterKind.Piranha => 140 + Zone.Index * 70,
                 SeaMonsterKind.SawShark => 480 + Zone.Index * 210,
+                SeaMonsterKind.GhostGalleon => 2400 + Zone.Index * 950,
+                SeaMonsterKind.MimicLighthouse => 1800 + Zone.Index * 720,
                 _ => 2600 + Zone.Index * 1100,
+            };
+            float radius = kind switch
+            {
+                SeaMonsterKind.KrakenBoss => 58f,
+                SeaMonsterKind.GhostGalleon => 64f,
+                SeaMonsterKind.MimicLighthouse => 48f,
+                SeaMonsterKind.SawShark => 42f,
+                _ => 30f,
             };
             var m = new SeaMonster
             {
@@ -382,7 +478,7 @@ namespace BlueDiver.Sim
                 Hp = hp,
                 MaxHp = hp,
                 Speed = spd,
-                Radius = kind == SeaMonsterKind.KrakenBoss ? 58f : (kind == SeaMonsterKind.SawShark ? 42f : 30f),
+                Radius = radius,
                 GoldBounty = bounty,
                 Alive = kind != SeaMonsterKind.KrakenBoss,
                 TelegraphTimer = kind == SeaMonsterKind.KrakenBoss ? BossTelegraphDuration : 0f,
@@ -420,17 +516,26 @@ namespace BlueDiver.Sim
             if (TurboTimer > 0f) TurboTimer = Math.Max(0f, TurboTimer - dt);
             if (TurboCooldown > 0f) TurboCooldown = Math.Max(0f, TurboCooldown - dt);
             if (FireCooldown > 0f) FireCooldown = Math.Max(0f, FireCooldown - dt);
+            if (GoldenRevealTimer > 0f) GoldenRevealTimer = Math.Max(0f, GoldenRevealTimer - dt);
 
-            float worldScale = Phase == VoyagePhase.Sailing ? 1.0f : 0.22f;
+            float worldScale = Phase == VoyagePhase.Sailing ? 1.0f : (Phase == VoyagePhase.ModDraft ? 0.14f : 0.22f);
 
-            // 1. 船体移动与实景绝壁边界平滑滑行 + 三阶海况波涛动力学
+            // 1. 船体移动与实景绝壁边界平滑滑行 + 三阶海况波涛动力学 + 活体船舱羁绊 + 30s 血潮冲线
             if (Phase == VoyagePhase.Sailing)
             {
+                RefreshCargoSynergies();
                 RefreshSeaDangerState();
                 StepBoatMovement(dt, moveX, moveY);
+                StepOrbitMines(dt);
                 StepLiveWreckHoisting(dt);
+                if (Phase != VoyagePhase.Sailing) return;
                 StepAutoHarpoonCannon();
+                StepOverboardLoots(dt);
+                if (Phase != VoyagePhase.Sailing) return;
+                StepModCrates(dt);
+                if (Phase != VoyagePhase.Sailing) return;
                 StepLighthouseAndTidePressure(dt);
+                StepBloodTideEscape(dt);
                 RefreshSeaDangerState();
                 StepStormLightning(dt);
                 if (Phase != VoyagePhase.Sailing) return;
@@ -454,9 +559,10 @@ namespace BlueDiver.Sim
         void StepBoatMovement(float dt, float moveX, float moveY)
         {
             float mag = (float)Math.Sqrt(moveX * moveX + moveY * moveY);
-            float maxSpeed = TurboTimer > 0f
+            float baseMaxSpeed = TurboTimer > 0f
                 ? GameDefs.GetBoatTurboSpeed(Progress.EngineLevel)
                 : GameDefs.GetBoatCruiseSpeed(Progress.EngineLevel);
+            float maxSpeed = baseMaxSpeed * Synergies.EngineSpeedMultiplier;
 
             if (mag > 0.08f)
             {
@@ -505,9 +611,10 @@ namespace BlueDiver.Sim
                     {
                         float ux = mx / md;
                         float uy = my / md;
-                        // 逆时针切向旋流 + 轻度向心吸力（由 minWreckStandOff 保证绝不压叠沉船！）
-                        float swirl = 42f;
-                        float pull = md > 125f ? 22f : 0f;
+                        // 逆时针切向旋流 + 轻度向心吸力（活体船舱「引擎超频」可最高抵消 65% 漩涡拉扯！）
+                        float resist = 1f - Synergies.MaelstromResist;
+                        float swirl = 42f * resist;
+                        float pull = (md > 125f ? 22f : 0f) * resist;
                         rawX += (-uy * swirl + ux * pull) * dt;
                         rawY += (ux * swirl + uy * pull) * dt;
                     }
@@ -614,7 +721,7 @@ namespace BlueDiver.Sim
                 geo01 * 0.50f + dread01 * 0.36f + greed01 * 0.28f + (Hold.HasMythicLoot() ? 0.14f : 0f),
                 0f, 1f);
 
-            // 正在起吊传世大红沉船时，深渊漩涡直接将局部海况推升至狂暴风暴态！
+            // 正在起吊传世大红沉船 或 已触发 30s 血潮封锁撤离时，海况推升至狂暴风暴态（冲回灯塔避风湾瞬间归于平静温暖！）
             if (ActiveMaelstromWreckId >= 0)
             {
                 var mw = FindWreck(ActiveMaelstromWreckId);
@@ -623,6 +730,8 @@ namespace BlueDiver.Sim
                 else
                     ActiveMaelstromWreckId = -1;
             }
+            if (BloodTideEscapeActive)
+                rawDanger = Math.Max(rawDanger, 0.80f);
 
             SeaDangerLevel = Clamp(rawDanger * harborCalm, 0f, 1f);
         }
@@ -744,7 +853,9 @@ namespace BlueDiver.Sim
                 float tierMul = activeWreck.Tier == LootRarity.Mythic
                     ? 1.45f
                     : ((activeWreck.Tier == LootRarity.Epic || activeWreck.IsLockedChestWreck) ? 1.12f : 0.78f);
-                float hoistDur = GameDefs.GetLiveHoistDuration(Progress.WinchLevel) * tierMul;
+                int siphonLv = GetModLevel(SeaModKind.MagnetSiphon);
+                float siphonBoost = siphonLv >= 2 ? 1.55f : (siphonLv == 1 ? 1.35f : 1.0f);
+                float hoistDur = (GameDefs.GetLiveHoistDuration(Progress.WinchLevel) * tierMul) / siphonBoost;
                 activeWreck.HoistProgress = Math.Min(1f, activeWreck.HoistProgress + dt / hoistDur);
                 if (activeWreck.HoistProgress >= 1f)
                 {
@@ -831,9 +942,11 @@ namespace BlueDiver.Sim
 
         void AwardLootItem(CargoLootItem item, float srcX, float srcY)
         {
+            if (item.Def.Rarity == LootRarity.Mythic) GoldenRevealTimer = 0.85f;
             bool mustOpenDrawer = item.Def.Rarity == LootRarity.Mythic || item.Def.IsLockedChest;
             if (!mustOpenDrawer && Hold.TryAutoFit(item))
             {
+                RefreshCargoSynergies();
                 FrameEvents.Add(new SimCombatEvent
                 {
                     Kind = SimEventKind.LootAutoPacked,
@@ -866,14 +979,14 @@ namespace BlueDiver.Sim
         void StepAutoHarpoonCannon()
         {
             if (FireCooldown > 0f) return;
-            float range = GameDefs.GetCannonRange(Progress.WinchLevel);
+            float range = GameDefs.GetCannonRange(Progress.WinchLevel) * (1f + Synergies.LanternRangeBonus * 0.45f);
 
             SeaMonster target = null;
             float bestDist = range;
             for (int i = 0; i < Monsters.Count; i++)
             {
                 var m = Monsters[i];
-                if (!m.Alive || m.TelegraphTimer > 0f) continue;
+                if (!m.Alive || m.TelegraphTimer > 0f || m.MimicDisguised) continue;
                 float d = Dist(BoatX, BoatY, m.X, m.Y);
                 if (d < bestDist)
                 {
@@ -883,31 +996,36 @@ namespace BlueDiver.Sim
             }
             if (target == null) return;
 
-            FireCooldown = GameDefs.GetCannonFireInterval(Progress.WinchLevel);
-            int barrels = GameDefs.GetCannonBarrelCount(Progress.WinchLevel);
-            int baseDmg = GameDefs.GetCannonDamage(Progress.WinchLevel);
+            int rapidLv = GetModLevel(SeaModKind.RapidSalvo);
+            int blastLv = GetModLevel(SeaModKind.CrimsonBlast);
+            float intervalMul = rapidLv >= 2 ? 0.62f : (rapidLv == 1 ? 0.78f : 1.0f);
+            FireCooldown = GameDefs.GetCannonFireInterval(Progress.WinchLevel) * intervalMul;
+
+            int barrels = Math.Min(6, GameDefs.GetCannonBarrelCount(Progress.WinchLevel) + rapidLv);
+            int baseDmg = (int)Math.Round(GameDefs.GetCannonDamage(Progress.WinchLevel) * Synergies.CannonDamageMultiplier);
+            float critChance = 0.20f + (blastLv >= 2 ? 0.40f : (blastLv == 1 ? 0.25f : 0f));
             float baseAng = (float)(Math.Atan2(target.Y - BoatY, target.X - BoatX) * 180.0 / Math.PI);
-            float spreadStep = barrels <= 2 ? 7.5f : 9.0f;
+            float spreadStep = barrels <= 2 ? 7.5f : 8.5f;
 
             for (int b = 0; b < barrels; b++)
             {
                 float offsetDeg = (b - (barrels - 1) * 0.5f) * spreadStep;
                 float angDeg = baseAng + offsetDeg;
                 float rad = angDeg * (float)(Math.PI / 180.0);
-                bool crit = _rng.NextDouble() < 0.20;
-                int dmg = crit ? (int)Math.Round(baseDmg * 1.5f) : baseDmg;
+                bool crit = _rng.NextDouble() < critChance;
+                int dmg = crit ? (int)Math.Round(baseDmg * 1.55f) : baseDmg;
 
                 Projectiles.Add(new HarpoonProjectile
                 {
                     Id = _nextEntityId++,
                     X = BoatX + (float)Math.Cos(rad) * 42f,
                     Y = BoatY + (float)Math.Sin(rad) * 42f,
-                    Vx = (float)Math.Cos(rad) * 780f,
-                    Vy = (float)Math.Sin(rad) * 780f,
+                    Vx = (float)Math.Cos(rad) * 790f,
+                    Vy = (float)Math.Sin(rad) * 790f,
                     AngleDeg = angDeg,
                     Damage = dmg,
-                    IsCrit = crit,
-                    Life = 0.72f,
+                    IsCrit = crit || Synergies.HasMythicCannonSplash || blastLv > 0,
+                    Life = 0.76f,
                     Alive = true,
                 });
             }
@@ -918,6 +1036,7 @@ namespace BlueDiver.Sim
                 X = BoatX,
                 Y = BoatY,
                 Value = barrels,
+                IsCrit = Synergies.HasMythicCannonSplash || blastLv > 0,
             });
         }
 
@@ -940,11 +1059,11 @@ namespace BlueDiver.Sim
                 for (int j = 0; j < Monsters.Count; j++)
                 {
                     var m = Monsters[j];
-                    if (!m.Alive || m.TelegraphTimer > 0f) continue;
+                    if (!m.Alive || m.TelegraphTimer > 0f || m.MimicDisguised) continue;
                     if (Dist(p.X, p.Y, m.X, m.Y) <= m.Radius + 16f)
                     {
                         p.Alive = false;
-                        ApplyDamageToMonster(m, p.Damage, p.IsCrit, p.Vx, p.Vy);
+                        ApplyDamageToMonster(m, p.Damage, p.IsCrit, p.Vx, p.Vy, allowProc: true);
                         Projectiles.RemoveAt(i);
                         break;
                     }
@@ -952,15 +1071,15 @@ namespace BlueDiver.Sim
             }
         }
 
-        void ApplyDamageToMonster(SeaMonster m, int dmg, bool isCrit, float dirX, float dirY)
+        void ApplyDamageToMonster(SeaMonster m, int dmg, bool isCrit, float dirX, float dirY, bool allowProc = false)
         {
-            if (!m.Alive) return;
+            if (!m.Alive || m.MimicDisguised) return;
             m.Hp = Math.Max(0, m.Hp - dmg);
             m.HitFlashTimer = 0.14f;
-            m.Alerted = true;
+            if (m.Kind != SeaMonsterKind.GhostGalleon) m.Alerted = true;
 
             float mag = (float)Math.Sqrt(dirX * dirX + dirY * dirY);
-            if (mag > 0.1f)
+            if (mag > 0.1f && m.Kind != SeaMonsterKind.GhostGalleon)
             {
                 float kb = m.Kind == SeaMonsterKind.KrakenBoss ? 7f : (m.Kind == SeaMonsterKind.SawShark ? 16f : 30f);
                 m.X = Clamp(m.X + (dirX / mag) * kb, -SeaHalfW + 65f, SeaHalfW - 65f);
@@ -980,6 +1099,60 @@ namespace BlueDiver.Sim
             {
                 KillMonster(m);
             }
+
+            // 局内改造 & 活体船舱主炮羁绊二次特效（连锁雷叉弹射 + 爆裂炎弹/大红主炮范围溅射！）
+            if (allowProc)
+            {
+                int chainLv = GetModLevel(SeaModKind.ChainLightning);
+                if (chainLv > 0)
+                {
+                    int maxArcs = chainLv >= 2 ? 3 : 2;
+                    int arcDmg = (int)Math.Round(dmg * (chainLv >= 2 ? 0.85f : 0.65f));
+                    int jumped = 0;
+                    for (int k = 0; k < Monsters.Count && jumped < maxArcs; k++)
+                    {
+                        var o = Monsters[k];
+                        if (o.Id == m.Id || !o.Alive || o.TelegraphTimer > 0f || o.MimicDisguised) continue;
+                        if (Dist(m.X, m.Y, o.X, o.Y) <= 275f)
+                        {
+                            FrameEvents.Add(new SimCombatEvent
+                            {
+                                Kind = SimEventKind.ChainLightningArc,
+                                AuxX = m.X,
+                                AuxY = m.Y,
+                                X = o.X,
+                                Y = o.Y,
+                                Value = arcDmg,
+                            });
+                            ApplyDamageToMonster(o, arcDmg, false, o.X - m.X, o.Y - m.Y, allowProc: false);
+                            jumped++;
+                        }
+                    }
+                }
+
+                int blastLv = GetModLevel(SeaModKind.CrimsonBlast);
+                if (blastLv > 0 || Synergies.HasMythicCannonSplash)
+                {
+                    float splashRad = blastLv >= 2 ? 120f : (blastLv == 1 ? 92f : 82f);
+                    float splashRatio = blastLv >= 2 ? 0.78f : 0.58f;
+                    int splashDmg = Math.Max(12, (int)Math.Round(dmg * splashRatio));
+                    FrameEvents.Add(new SimCombatEvent
+                    {
+                        Kind = SimEventKind.MineExploded,
+                        X = m.X,
+                        Y = m.Y,
+                        Value = splashDmg,
+                        IsCrit = false, // 轻量溅射爆闪
+                    });
+                    for (int k = 0; k < Monsters.Count; k++)
+                    {
+                        var o = Monsters[k];
+                        if (o.Id == m.Id || !o.Alive || o.TelegraphTimer > 0f || o.MimicDisguised) continue;
+                        if (Dist(m.X, m.Y, o.X, o.Y) <= splashRad)
+                            ApplyDamageToMonster(o, splashDmg, false, o.X - m.X, o.Y - m.Y, allowProc: false);
+                    }
+                }
+            }
         }
 
         void KillMonster(SeaMonster m)
@@ -987,18 +1160,40 @@ namespace BlueDiver.Sim
             m.Alive = false;
             MonstersKilled++;
 
+            // 满级「深海磁吸」每斩 5 怪修复 +1 船体耐久！
+            if (GetModLevel(SeaModKind.MagnetSiphon) >= 2 && HullHp < MaxHullHp)
+            {
+                _siphonKillCounter++;
+                if (_siphonKillCounter >= 5)
+                {
+                    _siphonKillCounter = 0;
+                    HullHp = Math.Min(MaxHullHp, HullHp + 1);
+                    SetBanner("磁吸虹吸！耐久 +1", 1.8f);
+                }
+            }
+
+            string mobName = m.Kind switch
+            {
+                SeaMonsterKind.KrakenBoss => "深渊巨妖",
+                SeaMonsterKind.GhostGalleon => "幽灵宝船",
+                SeaMonsterKind.MimicLighthouse => "拟态灯妖",
+                SeaMonsterKind.SawShark => "锯齿巨鲨",
+                _ => "暗潮鱼怪",
+            };
+            bool isBig = m.Kind == SeaMonsterKind.KrakenBoss || m.Kind == SeaMonsterKind.GhostGalleon || m.Kind == SeaMonsterKind.MimicLighthouse;
+
             FrameEvents.Add(new SimCombatEvent
             {
                 Kind = SimEventKind.MonsterKilled,
                 X = m.X,
                 Y = m.Y,
                 Value = m.GoldBounty,
-                IsCrit = m.Kind == SeaMonsterKind.KrakenBoss,
-                Label = m.Kind == SeaMonsterKind.KrakenBoss ? "深渊巨妖" : (m.Kind == SeaMonsterKind.SawShark ? "锯齿巨鲨" : "暗潮鱼怪"),
+                IsCrit = isBig,
+                Label = mobName,
             });
 
             // 爆出磁吸金币球自动飞入战船！
-            int orbCount = m.Kind == SeaMonsterKind.KrakenBoss ? 5 : (m.Kind == SeaMonsterKind.SawShark ? 3 : 2);
+            int orbCount = m.Kind == SeaMonsterKind.GhostGalleon ? 7 : (m.Kind == SeaMonsterKind.KrakenBoss ? 5 : (m.Kind == SeaMonsterKind.MimicLighthouse ? 4 : (m.Kind == SeaMonsterKind.SawShark ? 3 : 2)));
             int perOrb = Math.Max(40, m.GoldBounty / orbCount);
             for (int k = 0; k < orbCount; k++)
             {
@@ -1008,15 +1203,59 @@ namespace BlueDiver.Sim
                     Id = _nextEntityId++,
                     X = m.X,
                     Y = m.Y,
-                    Vx = (float)Math.Cos(ang) * 145f,
-                    Vy = (float)Math.Sin(ang) * 145f,
+                    Vx = (float)Math.Cos(ang) * 155f,
+                    Vy = (float)Math.Sin(ang) * 155f,
                     Age = 0f,
                     Amount = k == 0 ? (m.GoldBounty - perOrb * (orbCount - 1)) : perOrb,
                     Alive = true,
                 });
             }
 
-            if (m.Kind == SeaMonsterKind.KrakenBoss)
+            // 击杀锯齿巨鲨 / 幽灵宝船 / 拟态灯妖 / 每第 3 只怪 -> 海面掉落「深海改装箱」（驶过即触发 3 选 1 构筑！）
+            bool shouldDropModCrate = (ModDraftsCompleted + ModCrates.Count) < 3 && (
+                m.Kind == SeaMonsterKind.GhostGalleon
+                || m.Kind == SeaMonsterKind.MimicLighthouse
+                || m.Kind == SeaMonsterKind.SawShark
+                || (MonstersKilled == 3 || MonstersKilled == 7));
+            if (shouldDropModCrate)
+            {
+                ModCrates.Add(new ModCrateDrop
+                {
+                    Id = _nextEntityId++,
+                    X = Clamp(m.X + 35f, -SeaHalfW + 100f, SeaHalfW - 100f),
+                    Y = Clamp(m.Y - 25f, SeaMinY + 140f, SeaMaxY - 120f),
+                    Age = 0f,
+                    Alive = true,
+                });
+            }
+
+            if (m.Kind == SeaMonsterKind.GhostGalleon)
+            {
+                GoldenRevealTimer = 0.90f;
+                FrameEvents.Add(new SimCombatEvent
+                {
+                    Kind = SimEventKind.GhostGalleonSunk,
+                    X = m.X,
+                    Y = m.Y,
+                    Value = m.GoldBounty,
+                    IsCrit = true,
+                    Label = "幽灵宝船沉没！爆出传世大红！",
+                });
+                var mythicDef = RollBossMythicLoot();
+                int mythicVal = (int)Math.Round(mythicDef.BaseValue * Zone.ValueMultiplier * 1.20f);
+                var galleonLoot = Hold.CreateUnplacedItem(mythicDef, mythicVal, true);
+                SetBanner($"击沉幽灵宝船！爆大红【{mythicDef.Name}】！", 2.8f);
+                AwardLootItem(galleonLoot, m.X, m.Y);
+            }
+            else if (m.Kind == SeaMonsterKind.MimicLighthouse)
+            {
+                var epicDef = RollLootFromWreck(new WreckNode { Tier = LootRarity.Epic }, false);
+                int epicVal = (int)Math.Round(epicDef.BaseValue * Zone.ValueMultiplier * 1.25f);
+                var mimicLoot = Hold.CreateUnplacedItem(epicDef, epicVal, true);
+                SetBanner($"反杀拟态灯妖！双倍赏金 +【{epicDef.Name}】！", 2.6f);
+                AwardLootItem(mimicLoot, m.X, m.Y);
+            }
+            else if (m.Kind == SeaMonsterKind.KrakenBoss)
             {
                 BossesKilled++;
                 Dread = Math.Max(0f, Dread - 38f);
@@ -1026,6 +1265,234 @@ namespace BlueDiver.Sim
                 var bossLoot = Hold.CreateUnplacedItem(mythicDef, mythicVal, true);
                 SetBanner($"屠妖大红！【{mythicDef.Name}】+¥{m.GoldBounty:N0}", 2.6f);
                 AwardLootItem(bossLoot, m.X, m.Y);
+            }
+        }
+
+        void StepOrbitMines(float dt)
+        {
+            int mineLv = GetModLevel(SeaModKind.OrbitMines);
+            int targetCount = mineLv >= 2 ? 4 : (mineLv == 1 ? 2 : 0);
+            if (targetCount == 0)
+            {
+                if (OrbitMines.Count > 0) OrbitMines.Clear();
+                return;
+            }
+            while (OrbitMines.Count < targetCount)
+                OrbitMines.Add(new OrbitMine { Index = OrbitMines.Count });
+            while (OrbitMines.Count > targetCount)
+                OrbitMines.RemoveAt(OrbitMines.Count - 1);
+
+            _orbitMineBaseAngle += dt * 2.35f;
+            float orbitRad = 122f;
+            int mineDmg = mineLv >= 2 ? 155 : 105;
+
+            for (int i = 0; i < OrbitMines.Count; i++)
+            {
+                var mine = OrbitMines[i];
+                if (mine.Cooldown > 0f) mine.Cooldown = Math.Max(0f, mine.Cooldown - dt);
+                mine.AngleRad = _orbitMineBaseAngle + i * ((float)(Math.PI * 2.0) / targetCount);
+                mine.X = BoatX + (float)Math.Cos(mine.AngleRad) * orbitRad;
+                mine.Y = BoatY + (float)Math.Sin(mine.AngleRad) * orbitRad;
+                if (!mine.Ready) continue;
+
+                for (int j = 0; j < Monsters.Count; j++)
+                {
+                    var m = Monsters[j];
+                    if (!m.Alive || m.TelegraphTimer > 0f || m.MimicDisguised) continue;
+                    if (Dist(mine.X, mine.Y, m.X, m.Y) <= m.Radius + 30f)
+                    {
+                        mine.Cooldown = 3.2f;
+                        FrameEvents.Add(new SimCombatEvent
+                        {
+                            Kind = SimEventKind.MineExploded,
+                            X = mine.X,
+                            Y = mine.Y,
+                            Value = mineDmg,
+                            IsCrit = true,
+                        });
+                        // 范围引爆周边全部海怪！
+                        for (int k = 0; k < Monsters.Count; k++)
+                        {
+                            var o = Monsters[k];
+                            if (!o.Alive || o.TelegraphTimer > 0f || o.MimicDisguised) continue;
+                            if (Dist(mine.X, mine.Y, o.X, o.Y) <= 125f)
+                                ApplyDamageToMonster(o, mineDmg, true, o.X - mine.X, o.Y - mine.Y, allowProc: false);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        void StepOverboardLoots(float dt)
+        {
+            int siphonLv = GetModLevel(SeaModKind.MagnetSiphon);
+            float pullRad = siphonLv > 0 ? 185f : 112f;
+            for (int i = OverboardLoots.Count - 1; i >= 0; i--)
+            {
+                var ob = OverboardLoots[i];
+                if (!ob.Alive) { OverboardLoots.RemoveAt(i); continue; }
+                ob.Life -= dt;
+                if (ob.Life <= 0f)
+                {
+                    ob.Alive = false;
+                    OverboardLoots.RemoveAt(i);
+                    SetBanner($"落海宝物【{ob.Item.Def.Name}】沉入深渊...", 2.0f);
+                    continue;
+                }
+                float dx = BoatX - ob.X;
+                float dy = BoatY - ob.Y;
+                float d = (float)Math.Sqrt(dx * dx + dy * dy);
+                if (d <= 62f)
+                {
+                    ob.Alive = false;
+                    OverboardLoots.RemoveAt(i);
+                    if (Hold.TryAutoFit(ob.Item))
+                    {
+                        RefreshCargoSynergies();
+                        FrameEvents.Add(new SimCombatEvent
+                        {
+                            Kind = SimEventKind.LootRecovered,
+                            X = BoatX,
+                            Y = BoatY,
+                            Value = ob.Item.EstimatedValue,
+                            Label = ob.Item.Def.Name,
+                        });
+                        SetBanner($"失而复得！抢回【{ob.Item.Def.Name}】！", 2.0f);
+                    }
+                    else
+                    {
+                        AwardLootItem(ob.Item, BoatX, BoatY);
+                    }
+                    continue;
+                }
+                if (d <= pullRad && d > 1f)
+                {
+                    float spd = siphonLv > 0 ? 280f : 165f;
+                    ob.X += (dx / d) * spd * dt;
+                    ob.Y += (dy / d) * spd * dt;
+                }
+            }
+        }
+
+        void StepModCrates(float dt)
+        {
+            float grabRad = GetModLevel(SeaModKind.MagnetSiphon) > 0 ? 180f : 120f;
+            for (int i = ModCrates.Count - 1; i >= 0; i--)
+            {
+                var cr = ModCrates[i];
+                if (!cr.Alive) { ModCrates.RemoveAt(i); continue; }
+                cr.Age += dt;
+                // 掉落后 0.55s 落水弹跳展示期，让玩家清楚看到发光改装箱落水再自然吸入触发 3 选 1！
+                if (cr.Age < 0.55f) continue;
+                float dx = BoatX - cr.X;
+                float dy = BoatY - cr.Y;
+                float d = (float)Math.Sqrt(dx * dx + dy * dy);
+                if (d <= 56f)
+                {
+                    cr.Alive = false;
+                    ModCrates.RemoveAt(i);
+                    TriggerModDraftNow();
+                    return;
+                }
+                if (d <= grabRad && d > 1f)
+                {
+                    cr.X += (dx / d) * 210f * dt;
+                    cr.Y += (dy / d) * 210f * dt;
+                }
+            }
+        }
+
+        public bool TriggerModDraftNow()
+        {
+            if (Phase != VoyagePhase.Sailing && Phase != VoyagePhase.ModDraft) return false;
+            PendingModChoices.Clear();
+            var pool = new List<SeaModKind>();
+            for (int i = 0; i < GameDefs.SeaMods.Length; i++)
+            {
+                var k = GameDefs.SeaMods[i].Kind;
+                if (GetModLevel(k) < 2) pool.Add(k);
+            }
+            if (pool.Count == 0) return false;
+            while (PendingModChoices.Count < 3 && pool.Count > 0)
+            {
+                int idx = _rng.Next(pool.Count);
+                PendingModChoices.Add(pool[idx]);
+                pool.RemoveAt(idx);
+            }
+            Phase = VoyagePhase.ModDraft;
+            FrameEvents.Add(new SimCombatEvent
+            {
+                Kind = SimEventKind.ModDraftReady,
+                X = BoatX,
+                Y = BoatY,
+                Value = PendingModChoices.Count,
+            });
+            return true;
+        }
+
+        public bool ChooseSeaMod(int choiceIndex)
+        {
+            if (Phase != VoyagePhase.ModDraft || choiceIndex < 0 || choiceIndex >= PendingModChoices.Count)
+                return false;
+            var picked = PendingModChoices[choiceIndex];
+            int newLv = Math.Min(2, GetModLevel(picked) + 1);
+            ActiveMods[picked] = newLv;
+            ModDraftsCompleted++;
+            PendingModChoices.Clear();
+            Phase = VoyagePhase.Sailing;
+            var def = GameDefs.GetSeaMod(picked);
+            SetBanner($"改装生效：【{def.Name} Lv.{newLv}】！", 2.2f);
+            return true;
+        }
+
+        public void TryActivateBloodTideEscape()
+        {
+            if (BloodTideEscapeActive) return;
+            if (!Hold.HasMythicLoot()) return;
+            if (Dist(BoatX, BoatY, LighthouseX, LighthouseY) <= LighthouseSafeRadius + 40f) return;
+
+            BloodTideEscapeActive = true;
+            BloodTideEscapeTimer = 30.0f;
+            AbyssalOverdrive = false;
+            Dread = Math.Max(Dread, 74f);
+            FrameEvents.Add(new SimCombatEvent
+            {
+                Kind = SimEventKind.BloodTideEscapeStarted,
+                X = BoatX,
+                Y = BoatY,
+                Value = 30,
+                Label = "大红入舱！30s 血潮封锁 · 速冲南湾灯塔！",
+            });
+            SetBanner("血潮封锁 30s · 全速冲回灯塔 +30% 赏金！", 3.0f);
+
+            // 若场上尚无活跃/预警巨妖，立刻召唤一只狂暴深渊巨妖追击制造电影级冲线高潮！
+            bool hasBoss = false;
+            for (int i = 0; i < Monsters.Count; i++)
+                if (Monsters[i].Kind == SeaMonsterKind.KrakenBoss && (Monsters[i].Alive || Monsters[i].TelegraphTimer > 0f))
+                { hasBoss = true; break; }
+            if (!hasBoss)
+            {
+                _boss1Triggered = true;
+                SpawnBossWithTelegraph(true);
+            }
+        }
+
+        void StepBloodTideEscape(float dt)
+        {
+            if (!BloodTideEscapeActive)
+            {
+                if (Hold.HasMythicLoot()) TryActivateBloodTideEscape();
+                return;
+            }
+            if (BloodTideEscapeTimer > 0f)
+            {
+                BloodTideEscapeTimer = Math.Max(0f, BloodTideEscapeTimer - dt);
+                if (BloodTideEscapeTimer <= 0f)
+                {
+                    AbyssalOverdrive = true;
+                    SetBanner("血潮超时！深渊狂怒全速追杀！", 2.6f);
+                }
             }
         }
 
@@ -1062,7 +1529,8 @@ namespace BlueDiver.Sim
                         GoldOrbs.RemoveAt(i);
                         continue;
                     }
-                    float pull = 480f + o.Age * 520f;
+                    float pullMul = GetModLevel(SeaModKind.MagnetSiphon) > 0 ? 1.85f : 1.0f;
+                    float pull = (480f + o.Age * 520f) * pullMul;
                     o.X += (dx / d) * pull * dt;
                     o.Y += (dy / d) * pull * dt;
                 }
@@ -1080,8 +1548,10 @@ namespace BlueDiver.Sim
                     ExtractCharge = Math.Min(1f, ExtractCharge + dt / 0.72f);
                     if (ExtractCharge >= 1f)
                     {
+                        if (BloodTideEscapeActive && BloodTideEscapeTimer > 0f)
+                            EscapeBonusGold = (int)Math.Round(Hold.ComputeTotalEstimatedValue() * 0.30f);
                         Phase = VoyagePhase.Extracted;
-                        SetBanner("灯塔安全撤离！", 2.0f);
+                        SetBanner(EscapeBonusGold > 0 ? $"绝命突围成功！+¥{EscapeBonusGold:N0} 赏金！" : "灯塔安全撤离！", 2.2f);
                     }
                 }
                 else
@@ -1210,6 +1680,60 @@ namespace BlueDiver.Sim
                 float dy = BoatY - m.Y;
                 float d = (float)Math.Sqrt(dx * dx + dy * dy);
 
+                // A. 深海拟态假灯塔逻辑：探照灯光束稳照 0.85s（或贴近 185px）即刻撕破伪装化为拟态灯妖！
+                if (m.Kind == SeaMonsterKind.MimicLighthouse && m.MimicDisguised)
+                {
+                    float headRad = BoatHeadingDeg * (float)(Math.PI / 180.0);
+                    float fx = (float)Math.Cos(headRad);
+                    float fy = (float)Math.Sin(headRad);
+                    float toMx = m.X - BoatX;
+                    float toMy = m.Y - BoatY;
+                    float cosAng = d > 1f ? ((toMx * fx + toMy * fy) / d) : 1f;
+                    float beamRange = 430f * (1f + Synergies.LanternRangeBonus);
+                    bool inLight = d <= beamRange && cosAng >= 0.68f;
+                    if (inLight || d <= 185f)
+                    {
+                        float revRate = (Synergies.LanternPowerTier >= 2 ? 2.1f : (Synergies.LanternPowerTier == 1 ? 1.55f : 1.18f));
+                        m.MimicRevealProgress = Math.Min(1f, m.MimicRevealProgress + dt * revRate);
+                        if (m.MimicRevealProgress >= 1f)
+                        {
+                            m.MimicDisguised = false;
+                            m.Alerted = true;
+                            FrameEvents.Add(new SimCombatEvent
+                            {
+                                Kind = SimEventKind.MimicExposed,
+                                X = m.X,
+                                Y = m.Y,
+                                Label = "识破拟态假灯塔！快开火反杀！",
+                            });
+                            SetBanner("识破拟态假灯塔！击杀爆双倍赏金！", 2.6f);
+                        }
+                    }
+                    else
+                    {
+                        m.MimicRevealProgress = Math.Max(0f, m.MimicRevealProgress - dt * 0.4f);
+                    }
+                    continue;
+                }
+
+                // B. 移动幽灵宝船：沿中北海域大椭圆匀速巡航，供玩家围追拦截击沉爆大红！
+                if (m.Kind == SeaMonsterKind.GhostGalleon)
+                {
+                    m.PatrolPhase += dt * 0.34f;
+                    float tx = m.PatrolHomeX + (float)Math.Cos(m.PatrolPhase) * 340f;
+                    float ty = m.PatrolHomeY + (float)Math.Sin(m.PatrolPhase * 0.85f) * 140f;
+                    float gdx = tx - m.X;
+                    float gdy = ty - m.Y;
+                    float gd = (float)Math.Sqrt(gdx * gdx + gdy * gdy);
+                    if (gd > 4f)
+                    {
+                        m.X = Clamp(m.X + (gdx / gd) * m.Speed * dt, -SeaHalfW + 100f, SeaHalfW - 100f);
+                        m.Y = Clamp(m.Y + (gdy / gd) * m.Speed * dt, 60f, SeaMaxY - 120f);
+                        m.AngleDeg = (float)(Math.Atan2(gdy, gdx) * 180.0 / Math.PI);
+                    }
+                    continue;
+                }
+
                 // 警戒半径判定（靠近或受击或起吊噪音触发追击）
                 float aggroDist = m.Kind == SeaMonsterKind.KrakenBoss ? 1800f : (m.Kind == SeaMonsterKind.SawShark ? 390f : 310f);
                 if (d <= aggroDist) m.Alerted = true;
@@ -1230,7 +1754,8 @@ namespace BlueDiver.Sim
 
                 if (m.Alerted && d > 1f)
                 {
-                    float spd = m.Speed * (m.Kind == SeaMonsterKind.KrakenBoss && Dread >= 78f ? 1.18f : 1.0f);
+                    float overdriveMul = AbyssalOverdrive ? 1.28f : 1.0f;
+                    float spd = m.Speed * overdriveMul * (m.Kind == SeaMonsterKind.KrakenBoss && Dread >= 78f ? 1.18f : 1.0f);
                     m.X = Clamp(m.X + (dx / d) * spd * dt, -SeaHalfW + 65f, SeaHalfW - 65f);
                     m.Y = Clamp(m.Y + (dy / d) * spd * dt, SeaMinY + 65f, SeaMaxY - 65f);
                     m.AngleDeg = (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI);
@@ -1253,9 +1778,35 @@ namespace BlueDiver.Sim
                     }
                 }
 
-                // 扑击碰撞船体
-                if (d < m.Radius + BoatCollisionRadius - 6f && m.AttackCooldown <= 0f && InvulnTimer <= 0f)
+                // 扑击碰撞船体（若装备「破浪撞角」且处于涡轮加速冲刺中 -> 反撞碾飞海怪零掉血！）
+                if (d < m.Radius + BoatCollisionRadius - 6f && m.AttackCooldown <= 0f)
                 {
+                    int ramLv = GetModLevel(SeaModKind.RamProw);
+                    if (ramLv > 0 && TurboTimer > 0f)
+                    {
+                        int ramDmg = ramLv >= 2 ? 260 : 150;
+                        m.AttackCooldown = 1.2f;
+                        m.StunTimer = 1.3f;
+                        InvulnTimer = Math.Max(InvulnTimer, 0.55f);
+                        if (d > 0.1f)
+                        {
+                            m.X = Clamp(m.X - (dx / d) * 175f, -SeaHalfW + 65f, SeaHalfW - 65f);
+                            m.Y = Clamp(m.Y - (dy / d) * 175f, SeaMinY + 65f, SeaMaxY - 65f);
+                        }
+                        FrameEvents.Add(new SimCombatEvent
+                        {
+                            Kind = SimEventKind.RamImpact,
+                            X = m.X,
+                            Y = m.Y,
+                            Value = ramDmg,
+                            IsCrit = true,
+                        });
+                        ApplyDamageToMonster(m, ramDmg, true, -dx, -dy, allowProc: false);
+                        continue;
+                    }
+
+                    if (InvulnTimer > 0f) continue;
+
                     m.AttackCooldown = m.Kind == SeaMonsterKind.KrakenBoss ? 2.1f : 1.85f;
                     InvulnTimer = 1.35f;
                     HullHp = Math.Max(0, HullHp - 1);
@@ -1266,6 +1817,39 @@ namespace BlueDiver.Sim
                     {
                         m.X = Clamp(m.X - (dx / d) * 105f, -SeaHalfW + 65f, SeaHalfW - 65f);
                         m.Y = Clamp(m.Y - (dy / d) * 105f, SeaMinY + 65f, SeaMaxY - 65f);
+                    }
+
+                    // 《渔帆暗涌》式真实物理痛感：巨妖/巨鲨重击时若船舱有 >=2 件宝物，震落 1 件最暴露外缘宝物入海（12s 可掉头抢捞！）
+                    bool heavyHit = m.Kind == SeaMonsterKind.KrakenBoss || m.Kind == SeaMonsterKind.SawShark || m.Kind == SeaMonsterKind.MimicLighthouse;
+                    if (HullHp > 0 && heavyHit && Hold.Items.Count >= 2 && OverboardLoots.Count < 2)
+                    {
+                        var knockItem = Hold.PickKnockOffCandidate();
+                        if (knockItem != null && Hold.RemoveItem(knockItem.InstanceId))
+                        {
+                            RefreshCargoSynergies();
+                            float kAng = (float)(_rng.NextDouble() * Math.PI * 2.0);
+                            float ox = Clamp(BoatX + (float)Math.Cos(kAng) * 105f, -SeaHalfW + 90f, SeaHalfW - 90f);
+                            float oy = Clamp(BoatY + (float)Math.Sin(kAng) * 105f, SeaMinY + 120f, SeaMaxY - 100f);
+                            OverboardLoots.Add(new OverboardLoot
+                            {
+                                Id = _nextEntityId++,
+                                Item = knockItem,
+                                X = ox,
+                                Y = oy,
+                                Life = 12.0f,
+                                MaxLife = 12.0f,
+                                Alive = true,
+                            });
+                            FrameEvents.Add(new SimCombatEvent
+                            {
+                                Kind = SimEventKind.LootKnockedOverboard,
+                                X = ox,
+                                Y = oy,
+                                Value = knockItem.EstimatedValue,
+                                Label = knockItem.Def.Name,
+                            });
+                            SetBanner($"重击震落【{knockItem.Def.Name}】入海！速捞回！", 2.4f);
+                        }
                     }
 
                     if (HullHp <= 0)
@@ -1282,7 +1866,7 @@ namespace BlueDiver.Sim
                         }
                         return true;
                     }
-                    else
+                    else if (EventBannerTimer <= 0.1f)
                     {
                         SetBanner($"受击！耐久 {HullHp}/{MaxHullHp}", 1.6f);
                     }
@@ -1354,7 +1938,9 @@ namespace BlueDiver.Sim
             if (Phase != VoyagePhase.CargoPacking) return;
             if (PendingLoot != null && !PendingLoot.IsPlaced && discardPendingIfUnplaced)
                 PendingLoot = null;
+            RefreshCargoSynergies();
             Phase = VoyagePhase.Sailing;
+            if (Hold.HasMythicLoot()) TryActivateBloodTideEscape();
         }
 
         public bool TryPlacePendingLoot(int gx, int gy, int rot)
@@ -1363,6 +1949,7 @@ namespace BlueDiver.Sim
             if (Hold.TryPlace(PendingLoot, gx, gy, rot))
             {
                 PendingLoot = null;
+                RefreshCargoSynergies();
                 return true;
             }
             return false;
@@ -1374,6 +1961,7 @@ namespace BlueDiver.Sim
             if (Hold.TryAutoFit(PendingLoot))
             {
                 PendingLoot = null;
+                RefreshCargoSynergies();
                 return true;
             }
             return false;
@@ -1555,6 +2143,10 @@ namespace BlueDiver.Sim
                 });
                 report.BaseTotalGold += finalVal;
             }
+            RefreshCargoSynergies();
+            if (Synergies.AppraisalSetBonusRatio > 0f)
+                report.SynergyBonusGold = (int)Math.Round(report.BaseTotalGold * Synergies.AppraisalSetBonusRatio);
+            report.EscapeBonusGold = EscapeBonusGold;
             return report;
         }
 

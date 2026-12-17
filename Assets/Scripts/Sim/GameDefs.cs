@@ -454,5 +454,90 @@ namespace BlueDiver.Sim
             LootRarity.Mythic => "传世大红",
             _ => "常见",
         };
+
+        public static readonly SeaModDef[] SeaMods =
+        {
+            new SeaModDef
+            {
+                Kind = SeaModKind.ChainLightning,
+                Name = "连锁雷叉",
+                ShortDesc = "命中弹射2道雷电链",
+                Lv2Desc = "命中弹射3道强雷链",
+                IconArt = "Vfx/fx_chain_lightning",
+                BadgeAccentHex = "#5CEBFF",
+            },
+            new SeaModDef
+            {
+                Kind = SeaModKind.OrbitMines,
+                Name = "环绕水雷",
+                ShortDesc = "2枚浮雷环船触爆清怪",
+                Lv2Desc = "4枚重型浮雷环船轰炸",
+                IconArt = "Sprites/prop_naval_mine",
+                BadgeAccentHex = "#FF8C42",
+            },
+            new SeaModDef
+            {
+                Kind = SeaModKind.RamProw,
+                Name = "破浪撞角",
+                ShortDesc = "加速撞飞海怪造150伤",
+                Lv2Desc = "加速烈焰撞角260伤",
+                IconArt = "UI/skill_turbo",
+                BadgeAccentHex = "#FFD152",
+            },
+            new SeaModDef
+            {
+                Kind = SeaModKind.CrimsonBlast,
+                Name = "爆裂炎弹",
+                ShortDesc = "鱼叉范围溅射+暴击25%",
+                Lv2Desc = "大范围烈焰溅射+40%暴",
+                IconArt = "Vfx/fx_mine_explosion",
+                BadgeAccentHex = "#FF4D4D",
+            },
+            new SeaModDef
+            {
+                Kind = SeaModKind.RapidSalvo,
+                Name = "疾风齐射",
+                ShortDesc = "炮管+1 · 射速+22%",
+                Lv2Desc = "炮管+2 · 射速+38%",
+                IconArt = "UI/icon_mod_cannon",
+                BadgeAccentHex = "#FFE270",
+            },
+            new SeaModDef
+            {
+                Kind = SeaModKind.MagnetSiphon,
+                Name = "深海磁吸",
+                ShortDesc = "吸金翻倍 · 起吊+35%",
+                Lv2Desc = "全屏吸金 · 斩5怪回1血",
+                IconArt = "UI/icon_mod_lantern",
+                BadgeAccentHex = "#58FFA8",
+            },
+        };
+
+        public static SeaModDef GetSeaMod(SeaModKind kind)
+        {
+            for (int i = 0; i < SeaMods.Length; i++)
+                if (SeaMods[i].Kind == kind) return SeaMods[i];
+            return SeaMods[0];
+        }
+    }
+
+    public enum SeaModKind
+    {
+        ChainLightning = 0,
+        OrbitMines = 1,
+        RamProw = 2,
+        CrimsonBlast = 3,
+        RapidSalvo = 4,
+        MagnetSiphon = 5,
+    }
+
+    public sealed class SeaModDef
+    {
+        public SeaModKind Kind;
+        public string Name;
+        public string ShortDesc;
+        public string Lv2Desc;
+        public string IconArt;
+        public string BadgeAccentHex;
     }
 }

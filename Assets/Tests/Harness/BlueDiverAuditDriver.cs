@@ -136,7 +136,7 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "05_live_hoist_and_boss_telegraph",
-                Label = "北方血潮风暴大红夺宝（收窄探照灯 + 暴雨浪涌 + 深渊漩涡 + 巨妖红涡预警）",
+                Label = "北方血潮风暴大红夺宝（环绕浮雷 + 幽灵宝船 + 深渊漩涡 + 巨妖红涡 + 30s血潮）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
                 StageViewportBox = new NormalizedRect { x = 0.05f, y = 0.25f, w = 0.90f, h = 0.50f },
@@ -147,7 +147,7 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "06_cargo_tetris_packing",
-                Label = "俄罗斯方块船舱拼格（大红黄金王冠待入舱 + 上半屏实时雾海）",
+                Label = "活体船舱羁绊拼格（炮/灯/引擎槽位 + 传世大红待入舱）",
                 IsGameplayStage = true,
                 SettleFrames = 6,
                 ExtraWaitSec = 0.18f,
@@ -155,8 +155,17 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "07_blackmarket_appraisal",
-                Label = "码头黑市大红上秤鉴宝台（传世词条 + 秘箱撬锁 + 双倍竞拍）",
+                Id = "07_mod_draft_3pick",
+                Label = "局内深海战船改造 3 选 1 构筑弹窗（连锁雷叉/环绕水雷/破浪撞角）",
+                IsGameplayStage = false,
+                SettleFrames = 6,
+                ExtraWaitSec = 0.16f,
+                EnterRoutine = EnterModDraft,
+            },
+            new AuditScenario
+            {
+                Id = "08_blackmarket_appraisal",
+                Label = "码头黑市大红上秤鉴宝台（传世词条 + 船舱连携/血潮赏金 + 双倍竞拍）",
                 IsGameplayStage = false,
                 SettleFrames = 8,
                 ExtraWaitSec = 0.22f,
@@ -231,24 +240,52 @@ namespace BlueDiver.TestHarness
             sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("brass_sextant"), 2300, false));
             sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("mutant_angler"), 4600, false));
 
-            // 停靠在大红沉船左下方黄金绕涡起吊位：炽红紧绷锚链 + 深渊漩涡翻涌 + 收窄探照灯直指大红沉船！
+            // 停靠在大红沉船左下方黄金绕涡起吊位：展示 v4.0 环绕水雷 + 幽灵宝船 + 拟态灯妖 + 炽红锚链 + 深渊漩涡 + 巨妖红涡！
+            sim.ActiveMods[SeaModKind.OrbitMines] = 1;
+            sim.ActiveMods[SeaModKind.ChainLightning] = 1;
             sim.PlaceBoatForShowcase(w.X - 108f, w.Y - 98f, 44f, w.Id, forceDread: 74f);
             for (int i = 0; i < 6; i++)
                 sim.Step(0.05f, 0f, 0f, out _, out _);
+            sim.ModCrates.Clear();
+            if (sim.Phase == VoyagePhase.ModDraft) sim.ChooseSeaMod(0);
+            // 安排幽灵宝船与拟态灯妖位于开阔侧翼，与红涡巨妖、大红沉船构图零重叠！
+            for (int i = 0; i < sim.Monsters.Count; i++)
+            {
+                var mm = sim.Monsters[i];
+                if (mm.Kind == SeaMonsterKind.GhostGalleon)
+                {
+                    mm.Alive = true;
+                    mm.X = w.X - 210f;
+                    mm.Y = w.Y + 210f;
+                    mm.PatrolHomeX = mm.X;
+                    mm.PatrolHomeY = mm.Y;
+                    mm.AngleDeg = -35f;
+                }
+                else if (mm.Kind == SeaMonsterKind.MimicLighthouse)
+                {
+                    mm.Alive = true;
+                    mm.MimicDisguised = false;
+                    mm.X = w.X + 205f;
+                    mm.Y = w.Y - 220f;
+                }
+            }
             // 维持构图干净的 2.5s 深渊巨妖红涡破水预警在右上方，破暗双光点张力拉满！
             for (int i = sim.Monsters.Count - 1; i >= 0; i--)
                 if (sim.Monsters[i].Kind == SeaMonsterKind.KrakenBoss) sim.Monsters.RemoveAt(i);
             var boss = sim.SpawnBossWithTelegraph(true);
             boss.X = w.X + 215f;
             boss.Y = w.Y + 35f;
-            // 清理与红涡及大红沉船过近的其它非主沉船（确保电影级主体突出、零名牌拥挤！）
+            // 清理与红涡、大红沉船、幽灵宝船及拟态灯妖过近的其它非主沉船（确保电影级主体突出、零名牌拥挤！）
             for (int i = 0; i < sim.Wrecks.Count - 1; i++)
             {
                 var ow = sim.Wrecks[i];
-                if (VoyageSim.Dist(ow.X, ow.Y, boss.X, boss.Y) < 340f || VoyageSim.Dist(ow.X, ow.Y, w.X, w.Y) < 360f)
+                if (VoyageSim.Dist(ow.X, ow.Y, boss.X, boss.Y) < 340f
+                    || VoyageSim.Dist(ow.X, ow.Y, w.X, w.Y) < 380f
+                    || VoyageSim.Dist(ow.X, ow.Y, w.X - 210f, w.Y + 210f) < 260f
+                    || VoyageSim.Dist(ow.X, ow.Y, w.X + 205f, w.Y - 220f) < 260f)
                 {
-                    ow.X = (i % 2 == 0 ? -490f : 490f);
-                    ow.Y = -210f + i * 55f;
+                    ow.X = (i % 2 == 0 ? -520f : 520f);
+                    ow.Y = -260f + i * 55f;
                 }
             }
             yield return null;
@@ -263,14 +300,17 @@ namespace BlueDiver.TestHarness
                 sim = App.VoyageView.ActiveSim;
             }
             sim.CloseCargoDrawer(true);
+            if (sim.Phase == VoyagePhase.ModDraft) sim.ChooseSeaMod(0);
+            sim.ModCrates.Clear();
             // 清掉旧红涡预警防残留在船舱顶栏上方
             for (int i = sim.Monsters.Count - 1; i >= 0; i--)
                 if (sim.Monsters[i].Kind == SeaMonsterKind.KrakenBoss && sim.Monsters[i].TelegraphTimer > 0f)
                     sim.Monsters.RemoveAt(i);
             sim.Hold.ClearAll();
-            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("brass_sextant"), 2300, false));
-            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("mutant_angler"), 4600, false));
-            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("locked_chest"), 1600, false));
+            // 故意把珍奇鱼和六分仪摆在主炮槽/探照灯槽/引擎旁，展示活体船舱羁绊激活实效！
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("mutant_angler"), 4600, false), 1, 2, 0);
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("locked_chest"), 1600, false), 3, 2, 0);
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("brass_sextant"), 2300, false), 0, 1, 0);
             // 触发打捞出一件 2x3 传世黄金王冠待塞入舱
             var w = sim.Wrecks[0];
             w.Tier = LootRarity.Mythic;
@@ -282,6 +322,21 @@ namespace BlueDiver.TestHarness
             yield return null;
         }
 
+        IEnumerator EnterModDraft()
+        {
+            var sim = App.VoyageView.ActiveSim;
+            if (sim == null)
+            {
+                App.StartVoyage();
+                sim = App.VoyageView.ActiveSim;
+            }
+            sim.CloseCargoDrawer(true);
+            if (sim.Phase == VoyagePhase.ModDraft) sim.ChooseSeaMod(0);
+            sim.ModCrates.Clear();
+            sim.TriggerModDraftNow();
+            yield return null;
+        }
+
         IEnumerator EnterAppraisal()
         {
             var sim = App.VoyageView.ActiveSim;
@@ -290,10 +345,14 @@ namespace BlueDiver.TestHarness
                 App.StartVoyage();
                 sim = App.VoyageView.ActiveSim;
             }
+            sim.CloseCargoDrawer(true);
+            if (sim.Phase == VoyagePhase.ModDraft) sim.ChooseSeaMod(0);
+            sim.ModCrates.Clear();
+            if (sim.Phase == VoyagePhase.ModDraft) sim.ChooseSeaMod(0);
             sim.Hold.ClearAll();
-            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, true));
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("emperor_crown"), 19800, true), 0, 1, 0);
+            sim.Hold.TryPlace(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("mutant_angler"), 4600, false), 2, 2, 0);
             sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("locked_chest"), 1600, false));
-            sim.Hold.TryAutoFit(sim.Hold.CreateUnplacedItem(GameDefs.FindLoot("brass_sextant"), 2300, false));
             App.OnVoyageExtracted(sim);
             yield return null;
         }

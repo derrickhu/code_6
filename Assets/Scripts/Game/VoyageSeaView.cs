@@ -106,6 +106,10 @@ namespace BlueDiver.Game
         readonly Dictionary<int, MonsterVisual> _monsterVisuals = new Dictionary<int, MonsterVisual>();
         readonly Dictionary<int, RectTransform> _projVisuals = new Dictionary<int, RectTransform>();
         readonly Dictionary<int, RectTransform> _orbVisuals = new Dictionary<int, RectTransform>();
+        readonly Dictionary<int, OverboardVisual> _overboardVisuals = new Dictionary<int, OverboardVisual>();
+        readonly Dictionary<int, RectTransform> _modCrateVisuals = new Dictionary<int, RectTransform>();
+        readonly List<Image> _orbitMineImgs = new List<Image>();
+        readonly List<ChainArcFx> _chainArcPool = new List<ChainArcFx>();
         readonly List<WakeBubble> _wakePool = new List<WakeBubble>();
         readonly List<WorldBurstFx> _burstPool = new List<WorldBurstFx>();
         readonly List<WorldFloatLabel> _floatLabelPool = new List<WorldFloatLabel>();
@@ -156,11 +160,12 @@ namespace BlueDiver.Game
         Button _cargoToggleBtn;
         Text _cargoToggleText;
 
-        // 极简丝滑实木船舱抽屉（零说明书、零按钮堆砌、一键/直拖自动回海！）
+        // 极简丝滑实木船舱抽屉（活体战船羁绊：贴炮/灯/引擎即刻强化战船，零按钮堆砌！）
         GameObject _cargoDrawer;
         RectTransform _gridBoardRt;
         Text _cargoTitleText;
         Text _cargoValHeaderText;
+        Text _cargoSynergyText;
         GameObject _stagingCardObj;
         Image _stagingIcon;
         Text _stagingNameText;
@@ -202,6 +207,13 @@ namespace BlueDiver.Game
         Text _rescueDescText;
         Text _rescueBtnLabel;
 
+        // 局内深海改造 3 选 1 构筑弹窗（v4.0 核心肉鸽爽感！）
+        GameObject _modDraftModal;
+        readonly GameObject[] _modCardObjs = new GameObject[3];
+        readonly Image[] _modCardIcons = new Image[3];
+        readonly Text[] _modCardTitles = new Text[3];
+        readonly Text[] _modCardDescs = new Text[3];
+
         // 震屏与相机状态
         float _shakeTimer;
         float _shakeAmp;
@@ -234,7 +246,24 @@ namespace BlueDiver.Game
             public Image HpFill;
             public Text HpText;
             public GameObject BossTagObj;
+            public Text BossTagText;
             public Text StunTag;
+            public bool LastMimicDisguised;
+        }
+
+        sealed class OverboardVisual
+        {
+            public RectTransform Root;
+            public Image LootIcon;
+            public Text TimerTxt;
+        }
+
+        sealed class ChainArcFx
+        {
+            public RectTransform Rt;
+            public Image Img;
+            public float Age;
+            public float Life;
         }
 
         sealed class WakeBubble
@@ -459,7 +488,31 @@ namespace BlueDiver.Game
                 _wakePool.Add(new WakeBubble { Rt = img.rectTransform, Img = img, Life = 0.68f });
             }
 
-            // 战斗光效爆破对象池（炮口火焰 / 命中水花 / 金币闪光）
+            // 环绕浮雷对象池（挂载于 _worldFxLayer 防被 RebuildWorldEntities 清理 _projectileLayer 误销毁！）
+            var mineSp = UiKit.LoadArtSprite("Sprites/prop_naval_mine");
+            for (int i = 0; i < 4; i++)
+            {
+                var mImg = UiKit.CreateImage("OrbitMine_" + i, _worldFxLayer, mineSp, Color.white);
+                mImg.raycastTarget = false;
+                mImg.preserveAspect = true;
+                mImg.rectTransform.sizeDelta = new Vector2(58f, 58f);
+                mImg.gameObject.SetActive(false);
+                _orbitMineImgs.Add(mImg);
+            }
+
+            // 连锁雷叉电弧池（命中目标瞬间劈出电青闪链！）
+            var chainSp = UiKit.LoadArtSprite("Vfx/fx_chain_lightning");
+            for (int i = 0; i < 6; i++)
+            {
+                var cImg = UiKit.CreateImage("ChainArc_" + i, _worldFxLayer, chainSp, new Color(0.68f, 0.96f, 1f, 0.98f));
+                cImg.raycastTarget = false;
+                cImg.preserveAspect = false;
+                cImg.rectTransform.pivot = new Vector2(0f, 0.5f);
+                cImg.gameObject.SetActive(false);
+                _chainArcPool.Add(new ChainArcFx { Rt = cImg.rectTransform, Img = cImg });
+            }
+
+            // 战斗光效爆破对象池（炮口火焰 / 命中水花 / 水雷爆破 / 金币闪光）
             for (int i = 0; i < 18; i++)
             {
                 var img = UiKit.CreateImage("Burst_" + i, _worldFxLayer, splashSp, Color.white);
@@ -600,6 +653,7 @@ namespace BlueDiver.Game
             BuildMiniRadar();
             BuildBottomActionCluster();
             BuildCargoHoldDrawer();
+            BuildModDraftModal();
             BuildSinkingRescueModal();
         }
 
@@ -1009,11 +1063,16 @@ namespace BlueDiver.Game
             });
             _discardPendingBtn.GetComponent<RectTransform>().SetAnchors(0.854f, 0.14f, 0.970f, 0.86f);
 
+            // 活体船舱羁绊实时状态条（位于新宝物展示卡下方、主炮徽章正上方，严格分区零压字！）
+            _cargoSynergyText = UiKit.CreateText("SynergyBar", drawer.transform,
+                "贴近炮/灯/引擎槽激活战船增益", 24, UiKit.BrightGold, TextAnchor.MiddleCenter, true, true);
+            _cargoSynergyText.rectTransform.SetAnchors(0.05f, 0.692f, 0.95f, 0.738f);
+
             // 宽敞实木拼格船舱棋盘
             _gridBoardRt = UiKit.CreateRect("GridBoard", drawer.transform);
-            _gridBoardRt.anchorMin = new Vector2(0.5f, 0.455f);
-            _gridBoardRt.anchorMax = new Vector2(0.5f, 0.455f);
-            _gridBoardRt.sizeDelta = new Vector2(640f, 500f);
+            _gridBoardRt.anchorMin = new Vector2(0.5f, 0.435f);
+            _gridBoardRt.anchorMax = new Vector2(0.5f, 0.435f);
+            _gridBoardRt.sizeDelta = new Vector2(640f, 440f);
 
             // 仅选中舱内旧宝物时才浮现的一键「扔海里腾格」单钮（平时完全隐藏零杂乱！）
             _jettisonChipBtn = UiKit.CreateSkinButton("JettisonChip", drawer.transform, "UI/ui_btn_coral",
@@ -1058,6 +1117,97 @@ namespace BlueDiver.Game
             _dragGhostRt.gameObject.SetActive(false);
 
             _cargoDrawer.SetActive(false);
+        }
+
+        void BuildModDraftModal()
+        {
+            var bg = UiKit.CreatePanel("ModDraftModal", transform, new Color(0.02f, 0.05f, 0.09f, 0.80f), false);
+            UiKit.Stretch(bg.rectTransform);
+            _modDraftModal = bg.gameObject;
+
+            var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
+            card.rectTransform.SetAnchors(0.05f, 0.19f, 0.95f, 0.81f);
+            UiKit.AttachModalPop(card.gameObject);
+
+            UiKit.CreateRibbonHeader(card.transform, "深 海 战 船 改 装 · 3 选 1", "UI/ui_banner_crimson");
+
+            var hint = UiKit.CreateText("Hint", card.transform, "任选 1 项立即武装战船（本航次生效）", 24,
+                UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
+            hint.rectTransform.SetAnchors(0.06f, 0.80f, 0.94f, 0.87f);
+
+            float yTop = 0.78f;
+            float rowH = 0.225f;
+            float gap = 0.025f;
+            for (int i = 0; i < 3; i++)
+            {
+                int idx = i;
+                float y1 = yTop - i * (rowH + gap);
+                float y0 = y1 - rowH;
+
+                var row = UiKit.CreateSkinPanel("ModChoice_" + i, card.transform, "UI/ui_hud_dark_plate", Color.white, true);
+                row.rectTransform.SetAnchors(0.055f, y0, 0.945f, y1);
+                var btn = row.gameObject.AddComponent<Button>();
+                btn.targetGraphic = row;
+                btn.onClick.AddListener(() => OnClickChooseSeaMod(idx));
+                row.gameObject.AddComponent<PressBounceFx>();
+                _modCardObjs[i] = row.gameObject;
+
+                var ic = UiKit.CreateImage("Icon", row.transform, UiKit.LoadArtSprite("UI/icon_mod_cannon"));
+                ic.raycastTarget = false;
+                ic.preserveAspect = true;
+                ic.rectTransform.SetAnchors(0.04f, 0.14f, 0.23f, 0.86f);
+                _modCardIcons[i] = ic;
+
+                var title = UiKit.CreateText("Title", row.transform, "连锁雷叉 Lv.1", 30,
+                    UiKit.BrightGold, TextAnchor.MiddleLeft, true, true);
+                title.rectTransform.SetAnchors(0.25f, 0.50f, 0.74f, 0.90f);
+                _modCardTitles[i] = title;
+
+                var desc = UiKit.CreateText("Desc", row.transform, "命中弹射2道雷电链", 25,
+                    UiKit.BrightIvory, TextAnchor.MiddleLeft, true, true);
+                desc.rectTransform.SetAnchors(0.25f, 0.12f, 0.74f, 0.52f);
+                _modCardDescs[i] = desc;
+
+                var pickPill = UiKit.CreateSkinPanel("PickPill", row.transform, "UI/Studio/Pills/pill_jade", Color.white, true);
+                pickPill.raycastTarget = false;
+                pickPill.rectTransform.SetAnchors(0.75f, 0.24f, 0.955f, 0.76f);
+                var pickTxt = UiKit.CreateText("Txt", pickPill.transform, "装备", 26,
+                    UiKit.BrightIvory, TextAnchor.MiddleCenter, true, true);
+                UiKit.Stretch(pickTxt.rectTransform, 6f, 2f, 6f, 2f);
+            }
+
+            _modDraftModal.SetActive(false);
+        }
+
+        void OnClickChooseSeaMod(int index)
+        {
+            if (_sim == null || _sim.Phase != VoyagePhase.ModDraft) return;
+            if (_sim.ChooseSeaMod(index))
+            {
+                AudioManager.Instance?.PlaySfx("sfx_upgrade_levelup", 0.96f);
+                PlatformService.VibrateMedium();
+                SpawnWorldBurst("Vfx/fx_starburst", new Vector2(_sim.BoatX, _sim.BoatY), 230f,
+                    new Color(0.55f, 1f, 0.85f, 0.96f), 0.42f, 0.4f, 1.45f, 110f);
+                _lastSyncedPhase = _sim.Phase;
+                SyncOverlayVisibility();
+            }
+        }
+
+        void RefreshModDraftModal()
+        {
+            if (_sim == null || _modDraftModal == null) return;
+            for (int i = 0; i < 3; i++)
+            {
+                bool has = i < _sim.PendingModChoices.Count;
+                _modCardObjs[i].SetActive(has);
+                if (!has) continue;
+                var kind = _sim.PendingModChoices[i];
+                var def = GameDefs.GetSeaMod(kind);
+                int nextLv = Mathf.Min(2, _sim.GetModLevel(kind) + 1);
+                _modCardIcons[i].sprite = UiKit.LoadArtSprite(def.IconArt);
+                _modCardTitles[i].text = $"{def.Name}  Lv.{nextLv}";
+                _modCardDescs[i].text = nextLv >= 2 ? def.Lv2Desc : def.ShortDesc;
+            }
         }
 
         void BuildSinkingRescueModal()
@@ -1194,9 +1344,13 @@ namespace BlueDiver.Game
             _monsterVisuals.Clear();
             _projVisuals.Clear();
             _orbVisuals.Clear();
+            _overboardVisuals.Clear();
+            _modCrateVisuals.Clear();
             _radarWreckDots.Clear();
             _radarMonsterDots.Clear();
 
+            for (int i = 0; i < _orbitMineImgs.Count; i++) _orbitMineImgs[i].gameObject.SetActive(false);
+            for (int i = 0; i < _chainArcPool.Count; i++) _chainArcPool[i].Img.gameObject.SetActive(false);
             for (int i = 0; i < _burstPool.Count; i++) _burstPool[i].Img.gameObject.SetActive(false);
             for (int i = 0; i < _floatLabelPool.Count; i++) _floatLabelPool[i].Txt.gameObject.SetActive(false);
 
@@ -1292,12 +1446,12 @@ namespace BlueDiver.Game
                     sp.raycastTarget = false;
                     sp.rectTransform.sizeDelta = new Vector2(158f, 150f);
 
-                    // 起吊实时百分比金铭牌（位于沉船正上方，起吊时平滑取代沉船名牌，绝不被船体挡住！）
-                    var hoistPill = UiKit.CreateSkinPanel("HoistPill", root, "UI/Studio/Pills/pill_gold", Color.white, true);
+                    // 起吊实时百分比暗金高对比铭牌（CR > 9.5，暴风红涡亮光下永远一眼清晰！）
+                    var hoistPill = UiKit.CreateSkinPanel("HoistPill", root, "UI/Studio/Pills/pill_obsidian", Color.white, true);
                     hoistPill.raycastTarget = false;
                     hoistPill.rectTransform.anchoredPosition = new Vector2(0f, 96f);
-                    hoistPill.rectTransform.sizeDelta = new Vector2(194f, 44f);
-                    var hoistTxt = UiKit.CreateText("Pct", hoistPill.transform, "起吊 0%", 24, Color.white,
+                    hoistPill.rectTransform.sizeDelta = new Vector2(196f, 44f);
+                    var hoistTxt = UiKit.CreateText("Pct", hoistPill.transform, "起吊 0%", 24, UiKit.BrightGold,
                         TextAnchor.MiddleCenter, true, true);
                     UiKit.Stretch(hoistTxt.rectTransform, 8f, 2f, 8f, 2f);
                     hoistPill.gameObject.SetActive(false);
@@ -1399,8 +1553,11 @@ namespace BlueDiver.Game
                 {
                     var root = UiKit.CreateRect("Mob_" + m.Id, _monsterLayer);
                     bool isBoss = m.Kind == SeaMonsterKind.KrakenBoss;
+                    bool isGalleon = m.Kind == SeaMonsterKind.GhostGalleon;
+                    bool isMimic = m.Kind == SeaMonsterKind.MimicLighthouse;
                     bool isShark = m.Kind == SeaMonsterKind.SawShark;
-                    root.sizeDelta = isBoss ? new Vector2(210f, 210f) : (isShark ? new Vector2(150f, 150f) : new Vector2(110f, 110f));
+                    bool isEliteHead = isBoss || isGalleon || isMimic;
+                    root.sizeDelta = isGalleon ? new Vector2(220f, 260f) : (isBoss ? new Vector2(210f, 210f) : (isMimic ? new Vector2(190f, 210f) : (isShark ? new Vector2(150f, 150f) : new Vector2(110f, 110f))));
 
                     // 2.5s 电影级深渊红涡双眼破水预警层
                     var tele = UiKit.CreateImage("Telegraph", root, telegraphSp, new Color(1f, 1f, 1f, 0.96f));
@@ -1418,59 +1575,72 @@ namespace BlueDiver.Game
                     telePill.gameObject.SetActive(false);
 
                     Image miasma = null;
-                    if (isBoss)
+                    if (isBoss || isGalleon || isMimic)
                     {
-                        miasma = UiKit.CreateImage("Miasma", root, miasmaSp, new Color(1f, 0.24f, 0.24f, 0.78f));
+                        var auraSp = isBoss ? miasmaSp : UiKit.LoadArtSprite("Vfx/fx_wreck_glint");
+                        Color auraCol = isBoss
+                            ? new Color(1f, 0.24f, 0.24f, 0.78f)
+                            : (isGalleon ? new Color(0.32f, 1f, 0.78f, 0.72f) : new Color(0.42f, 1f, 0.76f, 0.48f));
+                        miasma = UiKit.CreateImage("Miasma", root, auraSp, auraCol);
                         miasma.raycastTarget = false;
-                        miasma.rectTransform.sizeDelta = new Vector2(260f, 260f);
+                        miasma.rectTransform.sizeDelta = isGalleon ? new Vector2(280f, 280f) : new Vector2(250f, 250f);
                     }
 
                     var stunWave = UiKit.CreateImage("StunWave", root, sonarSp, new Color(0.36f, 0.98f, 1f, 0.85f));
                     stunWave.raycastTarget = false;
-                    stunWave.rectTransform.sizeDelta = isBoss ? new Vector2(216f, 216f) : new Vector2(128f, 128f);
+                    stunWave.rectTransform.sizeDelta = isEliteHead ? new Vector2(216f, 216f) : new Vector2(128f, 128f);
                     stunWave.gameObject.SetActive(false);
 
-                    string spPath = isBoss ? "Sprites/sea_kraken" : (isShark ? "Sprites/mob_abyss_shark" : "Sprites/mob_abyss_piranha");
+                    string spPath = isBoss ? "Sprites/sea_kraken"
+                        : (isGalleon ? "Sprites/sea_ghost_galleon"
+                        : (isMimic ? (m.MimicDisguised ? "Sprites/sea_lighthouse" : "Sprites/sea_mimic_lighthouse")
+                        : (isShark ? "Sprites/mob_abyss_shark" : "Sprites/mob_abyss_piranha")));
                     var body = UiKit.CreateImage("SeaMobSprite", root, UiKit.LoadArtSprite(spPath), Color.white);
                     body.raycastTarget = false;
                     body.preserveAspect = true;
-                    body.rectTransform.sizeDelta = isBoss ? new Vector2(186f, 178f) : (isShark ? new Vector2(92f, 168f) : new Vector2(72f, 124f));
+                    body.rectTransform.sizeDelta = isGalleon ? new Vector2(142f, 248f)
+                        : (isBoss ? new Vector2(186f, 178f)
+                        : (isMimic ? new Vector2(174f, 198f)
+                        : (isShark ? new Vector2(92f, 168f) : new Vector2(72f, 124f))));
 
                     // 世界空间雕塑高对比血条（严格高于海怪旋转外接圆，360° 游动绝不压画！）
                     var hpTrack = UiKit.CreateSkinPanel("HpTrack", root, "UI/ui_hp_frame_dark", Color.white, true);
-                    hpTrack.pixelsPerUnitMultiplier = isBoss ? 3.0f : 3.8f;
+                    hpTrack.pixelsPerUnitMultiplier = isEliteHead ? 3.0f : 3.8f;
                     hpTrack.raycastTarget = false;
-                    hpTrack.rectTransform.sizeDelta = isBoss ? new Vector2(198f, 36f) : (isShark ? new Vector2(132f, 28f) : new Vector2(106f, 24f));
-                    hpTrack.rectTransform.anchoredPosition = new Vector2(0f, isBoss ? 126f : (isShark ? 108f : 86f));
+                    hpTrack.rectTransform.sizeDelta = isEliteHead ? new Vector2(198f, 36f) : (isShark ? new Vector2(132f, 28f) : new Vector2(106f, 24f));
+                    hpTrack.rectTransform.anchoredPosition = new Vector2(0f, isGalleon ? 148f : (isBoss ? 126f : (isMimic ? 126f : (isShark ? 108f : 86f))));
                     var hpFill = UiKit.CreateSkinPanel("Fill", hpTrack.transform, "UI/ui_hp_fill_enemy", Color.white, true);
                     hpFill.pixelsPerUnitMultiplier = 2.6f;
                     hpFill.raycastTarget = false;
                     hpFill.rectTransform.SetAnchors(0.05f, 0.16f, 0.95f, 0.84f);
                     Text hpNum = null;
-                    if (isBoss)
+                    if (isEliteHead)
                     {
                         hpNum = UiKit.CreateText("HpNum", hpTrack.transform, $"{m.Hp}/{m.MaxHp}", 24, UiKit.BrightIvory,
                             TextAnchor.MiddleCenter, true, true, UiKit.OceanOutline);
                         UiKit.Stretch(hpNum.rectTransform, 6f, 0f, 6f, 0f);
                     }
-                    hpTrack.gameObject.SetActive(isBoss);
+                    hpTrack.gameObject.SetActive(isBoss || isGalleon);
 
                     GameObject bossTagObj = null;
-                    if (isBoss)
+                    Text bossTagTxt = null;
+                    if (isEliteHead)
                     {
-                        var bPill = UiKit.CreateSkinPanel("BossTag", root, "UI/Studio/Pills/pill_crimson", Color.white, true);
+                        string tagArt = isGalleon ? "UI/Studio/Pills/pill_obsidian" : "UI/Studio/Pills/pill_crimson";
+                        string tagStr = isGalleon ? "幽灵宝船" : (isMimic ? "拟态灯妖" : "深渊巨妖");
+                        var bPill = UiKit.CreateSkinPanel("BossTag", root, tagArt, Color.white, true);
                         bPill.raycastTarget = false;
-                        bPill.rectTransform.sizeDelta = new Vector2(198f, 40f);
-                        bPill.rectTransform.anchoredPosition = new Vector2(0f, 168f);
-                        var bt = UiKit.CreateText("T", bPill.transform, "深渊巨妖 · 掉大红", 24, UiKit.BrightGold,
-                            TextAnchor.MiddleCenter, true, true);
-                        UiKit.Stretch(bt.rectTransform, 6f, 2f, 6f, 2f);
+                        bPill.rectTransform.sizeDelta = new Vector2(188f, 44f);
+                        bPill.rectTransform.anchoredPosition = new Vector2(0f, isGalleon ? 194f : 172f);
+                        bossTagTxt = UiKit.CreateText("T", bPill.transform, tagStr, 24,
+                            UiKit.BrightGold, TextAnchor.MiddleCenter, true, true);
+                        UiKit.Stretch(bossTagTxt.rectTransform, 10f, 2f, 10f, 2f);
                         bossTagObj = bPill.gameObject;
                     }
 
                     var stunTxt = UiKit.CreateText("Stun", root, "晕眩!", 24, new Color(0.45f, 0.98f, 1f),
                         TextAnchor.MiddleCenter, true, true);
-                    stunTxt.rectTransform.anchoredPosition = new Vector2(0f, isBoss ? -104f : -66f);
+                    stunTxt.rectTransform.anchoredPosition = new Vector2(0f, isEliteHead ? -104f : -66f);
                     stunTxt.rectTransform.sizeDelta = new Vector2(160f, 38f);
                     stunTxt.gameObject.SetActive(false);
 
@@ -1478,14 +1648,19 @@ namespace BlueDiver.Game
                     {
                         Root = root, TelegraphVortex = tele, TelegraphBadge = telePill.gameObject, TelegraphText = teleTxt,
                         MiasmaSwirl = miasma, StunWave = stunWave, Body = body,
-                        HpBarRoot = hpTrack.gameObject, HpFill = hpFill, HpText = hpNum, BossTagObj = bossTagObj, StunTag = stunTxt
+                        HpBarRoot = hpTrack.gameObject, HpFill = hpFill, HpText = hpNum,
+                        BossTagObj = bossTagObj, BossTagText = bossTagTxt, StunTag = stunTxt,
+                        LastMimicDisguised = m.MimicDisguised,
                     };
                     _monsterVisuals[m.Id] = vis;
 
-                    var rdot = UiKit.CreateImage("RMob_" + m.Id, _radarRoot.transform, blipSp,
-                        isBoss ? new Color(1f, 0.18f, 0.18f, 1f) : (isShark ? new Color(1f, 0.56f, 0.22f, 1f) : new Color(1f, 0.80f, 0.36f, 0.85f)));
+                    Color rCol = isBoss ? new Color(1f, 0.18f, 0.18f, 1f)
+                        : (isGalleon ? new Color(1f, 0.90f, 0.28f, 1f)
+                        : (isMimic ? new Color(0.32f, 1f, 0.62f, 0.92f)
+                        : (isShark ? new Color(1f, 0.56f, 0.22f, 1f) : new Color(1f, 0.80f, 0.36f, 0.85f))));
+                    var rdot = UiKit.CreateImage("RMob_" + m.Id, _radarRoot.transform, blipSp, rCol);
                     rdot.raycastTarget = false;
-                    rdot.rectTransform.sizeDelta = isBoss ? new Vector2(19f, 19f) : new Vector2(11f, 11f);
+                    rdot.rectTransform.sizeDelta = isEliteHead ? new Vector2(18f, 18f) : new Vector2(11f, 11f);
                     _radarMonsterDots[m.Id] = rdot;
                 }
 
@@ -1497,7 +1672,7 @@ namespace BlueDiver.Game
                 {
                     vis.Root.anchoredPosition = new Vector2(m.X, m.Y);
                     Vector2 mRel = new Vector2(m.X, m.Y) - _camWorldPos;
-                    bool badgeInView = _sim.Phase == VoyagePhase.Sailing && Mathf.Abs(mRel.x) < 310f && mRel.y > -480f && mRel.y < 360f;
+                    bool badgeInView = _sim.Phase == VoyagePhase.Sailing && Mathf.Abs(mRel.x) < 300f && mRel.y > -460f && mRel.y < 330f;
 
                     vis.TelegraphVortex.gameObject.SetActive(isTelegraph);
                     vis.TelegraphBadge.SetActive(isTelegraph && badgeInView);
@@ -1512,16 +1687,50 @@ namespace BlueDiver.Game
 
                     vis.Body.gameObject.SetActive(m.Alive);
                     if (vis.MiasmaSwirl != null) vis.MiasmaSwirl.gameObject.SetActive(m.Alive);
-                    if (vis.BossTagObj != null) vis.BossTagObj.SetActive(m.Alive && badgeInView);
+
+                    // 拟态假灯塔伪装 <-> 识破现形动态切换立绘与警示牌！
+                    if (m.Kind == SeaMonsterKind.MimicLighthouse && vis.LastMimicDisguised != m.MimicDisguised)
+                    {
+                        vis.LastMimicDisguised = m.MimicDisguised;
+                        vis.Body.sprite = UiKit.LoadArtSprite(m.MimicDisguised ? "Sprites/sea_lighthouse" : "Sprites/sea_mimic_lighthouse");
+                        if (vis.MiasmaSwirl != null)
+                            vis.MiasmaSwirl.color = m.MimicDisguised ? new Color(0.42f, 1f, 0.76f, 0.48f) : new Color(1f, 0.22f, 0.28f, 0.82f);
+                    }
+
+                    bool showBossTag = m.Alive && badgeInView && (m.Kind != SeaMonsterKind.MimicLighthouse || !m.MimicDisguised || m.MimicRevealProgress > 0.05f);
+                    if (vis.BossTagObj != null)
+                    {
+                        vis.BossTagObj.SetActive(showBossTag);
+                        if (showBossTag && m.Kind == SeaMonsterKind.MimicLighthouse && vis.BossTagText != null)
+                        {
+                            vis.BossTagText.text = m.MimicDisguised
+                                ? $"识破 {Mathf.RoundToInt(m.MimicRevealProgress * 100f)}%"
+                                : "拟态灯妖";
+                        }
+                    }
 
                     if (m.Alive)
                     {
-                        if (m.Kind == SeaMonsterKind.KrakenBoss)
+                        if (m.Kind == SeaMonsterKind.KrakenBoss || m.Kind == SeaMonsterKind.MimicLighthouse)
                         {
-                            float pulse = 0.94f + 0.08f * Mathf.Sin(Time.unscaledTime * 5.2f + m.Id);
+                            float pulse = m.MimicDisguised
+                                ? (1f + 0.03f * Mathf.Sin(Time.unscaledTime * 11f))
+                                : (0.94f + 0.08f * Mathf.Sin(Time.unscaledTime * 5.2f + m.Id));
                             vis.Body.rectTransform.localScale = Vector3.one * pulse;
+                            vis.Body.rectTransform.localRotation = Quaternion.identity;
+                            if (m.MimicDisguised && m.MimicRevealProgress > 0.05f)
+                                vis.Body.rectTransform.anchoredPosition = new Vector2(Mathf.Sin(Time.unscaledTime * 42f) * 4f, 0f);
+                            else
+                                vis.Body.rectTransform.anchoredPosition = Vector2.zero;
                             if (vis.MiasmaSwirl != null)
                                 vis.MiasmaSwirl.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -(Time.unscaledTime * 42f) % 360f);
+                        }
+                        else if (m.Kind == SeaMonsterKind.GhostGalleon)
+                        {
+                            vis.Body.rectTransform.localRotation = Quaternion.Euler(0f, 0f, m.AngleDeg - 90f);
+                            vis.Body.rectTransform.localScale = Vector3.one;
+                            if (vis.MiasmaSwirl != null)
+                                vis.MiasmaSwirl.rectTransform.localRotation = Quaternion.Euler(0f, 0f, (Time.unscaledTime * 28f) % 360f);
                         }
                         else
                         {
@@ -1530,16 +1739,16 @@ namespace BlueDiver.Game
                             vis.Body.rectTransform.localRotation = Quaternion.Euler(0f, 0f, m.AngleDeg - 90f + wag);
                         }
 
-                        // 受击闪白高亮反馈
+                        // 受击闪白高亮反馈（伪装灯塔带诡异青绿微闪！）
                         vis.Body.color = m.HitFlashTimer > 0f
                             ? new Color(1f, 0.96f, 0.68f, 1f)
-                            : Color.white;
+                            : (m.MimicDisguised ? new Color(0.84f, 1f, 0.88f, 1f) : Color.white);
                         if (m.HitFlashTimer > 0f)
                             vis.Body.rectTransform.localScale = Vector3.one * 1.12f;
-                        else if (m.Kind != SeaMonsterKind.KrakenBoss)
+                        else if (m.Kind != SeaMonsterKind.KrakenBoss && m.Kind != SeaMonsterKind.MimicLighthouse)
                             vis.Body.rectTransform.localScale = Vector3.one;
 
-                        bool showHp = badgeInView && (m.Kind == SeaMonsterKind.KrakenBoss || m.Hp < m.MaxHp || m.Alerted);
+                        bool showHp = badgeInView && !m.MimicDisguised && (m.Kind == SeaMonsterKind.KrakenBoss || m.Kind == SeaMonsterKind.GhostGalleon || m.Kind == SeaMonsterKind.MimicLighthouse || m.Hp < m.MaxHp || m.Alerted);
                         vis.HpBarRoot.SetActive(showHp);
                         if (showHp)
                         {
@@ -1637,6 +1846,107 @@ namespace BlueDiver.Game
             foreach (var kv in _orbVisuals)
                 if (!activeOrbIds.Contains(kv.Key)) { if (kv.Value != null) Destroy(kv.Value.gameObject); removeOrb.Add(kv.Key); }
             for (int i = 0; i < removeOrb.Count; i++) _orbVisuals.Remove(removeOrb[i]);
+
+            // 同步环绕浮雷（仅在海面航行态显示，弹窗/船舱抽屉开启时隐藏杜绝跨层穿透！）
+            for (int i = 0; i < _orbitMineImgs.Count; i++)
+            {
+                bool on = i < _sim.OrbitMines.Count && _sim.Phase == VoyagePhase.Sailing;
+                _orbitMineImgs[i].gameObject.SetActive(on);
+                if (!on) continue;
+                var mine = _sim.OrbitMines[i];
+                _orbitMineImgs[i].rectTransform.anchoredPosition = new Vector2(mine.X, mine.Y);
+                _orbitMineImgs[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, (Time.unscaledTime * 115f + i * 90f) % 360f);
+                _orbitMineImgs[i].color = mine.Ready ? Color.white : new Color(0.55f, 0.65f, 0.72f, 0.36f);
+            }
+
+            // 同步海面掉落「深海改装箱」（驶过即弹出 3 选 1 战船构筑！）
+            var buoySp = UiKit.LoadArtSprite("Sprites/prop_overboard_buoy");
+            var activeCrateIds = new HashSet<int>();
+            for (int i = 0; i < _sim.ModCrates.Count; i++)
+            {
+                var cr = _sim.ModCrates[i];
+                if (!cr.Alive) continue;
+                activeCrateIds.Add(cr.Id);
+                if (!_modCrateVisuals.TryGetValue(cr.Id, out var rt))
+                {
+                    rt = UiKit.CreateRect("ModCrate_" + cr.Id, _projectileLayer);
+                    rt.sizeDelta = new Vector2(92f, 92f);
+                    var aura = UiKit.CreateImage("A", rt, glintSp, new Color(0.42f, 1f, 0.84f, 0.92f));
+                    aura.raycastTarget = false;
+                    aura.rectTransform.sizeDelta = new Vector2(132f, 132f);
+                    var ic = UiKit.CreateImage("Ic", rt, buoySp, Color.white);
+                    ic.raycastTarget = false;
+                    UiKit.Stretch(ic.rectTransform, 6f, 6f, 6f, 6f);
+                    var pill = UiKit.CreateSkinPanel("P", rt, "UI/Studio/Pills/pill_jade", Color.white, true);
+                    pill.raycastTarget = false;
+                    pill.rectTransform.sizeDelta = new Vector2(126f, 36f);
+                    pill.rectTransform.anchoredPosition = new Vector2(0f, 58f);
+                    var pt = UiKit.CreateText("T", pill.transform, "改装箱", 24, UiKit.BrightIvory, TextAnchor.MiddleCenter, true, true);
+                    UiKit.Stretch(pt.rectTransform, 4f, 2f, 4f, 2f);
+                    _modCrateVisuals[cr.Id] = rt;
+                }
+                float bob = Mathf.Sin(Time.unscaledTime * 5.2f + cr.Id) * 5f;
+                rt.anchoredPosition = new Vector2(cr.X, cr.Y + bob);
+                var pTr = rt.Find("P");
+                if (pTr != null)
+                {
+                    Vector2 cRel = new Vector2(cr.X, cr.Y) - _camWorldPos;
+                    bool nearBoatOrMine = VoyageSim.Dist(_sim.BoatX, _sim.BoatY, cr.X, cr.Y) < 185f;
+                    bool showLbl = _sim.Phase == VoyagePhase.Sailing && !nearBoatOrMine && Mathf.Abs(cRel.x) < 300f && cRel.y > -460f && cRel.y < 340f;
+                    pTr.gameObject.SetActive(showLbl);
+                }
+            }
+            var rmCrates = new List<int>();
+            foreach (var kv in _modCrateVisuals)
+                if (!activeCrateIds.Contains(kv.Key)) { if (kv.Value != null) Destroy(kv.Value.gameObject); rmCrates.Add(kv.Key); }
+            for (int i = 0; i < rmCrates.Count; i++) _modCrateVisuals.Remove(rmCrates[i]);
+
+            // 同步受击震落入海的漂浮宝物（12s 紧急抢捞倒计时！）
+            var activeObIds = new HashSet<int>();
+            for (int i = 0; i < _sim.OverboardLoots.Count; i++)
+            {
+                var ob = _sim.OverboardLoots[i];
+                if (!ob.Alive) continue;
+                activeObIds.Add(ob.Id);
+                if (!_overboardVisuals.TryGetValue(ob.Id, out var ov))
+                {
+                    var rt = UiKit.CreateRect("Overboard_" + ob.Id, _projectileLayer);
+                    rt.sizeDelta = new Vector2(102f, 102f);
+                    var aura = UiKit.CreateImage("A", rt, glintSp, new Color(1f, 0.36f, 0.24f, 0.94f));
+                    aura.raycastTarget = false;
+                    aura.rectTransform.sizeDelta = new Vector2(148f, 148f);
+                    var crate = UiKit.CreateImage("B", rt, buoySp, Color.white);
+                    crate.raycastTarget = false;
+                    UiKit.Stretch(crate.rectTransform, 10f, 10f, 10f, 10f);
+                    var ic = UiKit.CreateImage("L", rt, UiKit.LoadArtSprite("Sprites/" + ob.Item.Def.SpriteName), Color.white);
+                    ic.raycastTarget = false;
+                    ic.preserveAspect = true;
+                    ic.rectTransform.sizeDelta = new Vector2(56f, 56f);
+                    ic.rectTransform.anchoredPosition = new Vector2(0f, 14f);
+                    var pill = UiKit.CreateSkinPanel("P", rt, "UI/Studio/Pills/pill_crimson", Color.white, true);
+                    pill.raycastTarget = false;
+                    pill.rectTransform.sizeDelta = new Vector2(142f, 38f);
+                    pill.rectTransform.anchoredPosition = new Vector2(0f, 64f);
+                    var tt = UiKit.CreateText("T", pill.transform, "速捞 12s", 24, UiKit.BrightGold, TextAnchor.MiddleCenter, true, true);
+                    UiKit.Stretch(tt.rectTransform, 4f, 2f, 4f, 2f);
+                    ov = new OverboardVisual { Root = rt, LootIcon = ic, TimerTxt = tt };
+                    _overboardVisuals[ob.Id] = ov;
+                }
+                float bob = Mathf.Sin(Time.unscaledTime * 7.5f + ob.Id) * 6f;
+                ov.Root.anchoredPosition = new Vector2(ob.X, ob.Y + bob);
+                ov.TimerTxt.text = $"速捞 {Mathf.CeilToInt(ob.Life)}s";
+                var opTr = ov.Root.Find("P");
+                if (opTr != null)
+                {
+                    Vector2 oRel = new Vector2(ob.X, ob.Y) - _camWorldPos;
+                    bool showLbl = _sim.Phase == VoyagePhase.Sailing && Mathf.Abs(oRel.x) < 300f && oRel.y > -460f && oRel.y < 340f;
+                    opTr.gameObject.SetActive(showLbl);
+                }
+            }
+            var rmOb = new List<int>();
+            foreach (var kv in _overboardVisuals)
+                if (!activeObIds.Contains(kv.Key)) { if (kv.Value.Root != null) Destroy(kv.Value.Root.gameObject); rmOb.Add(kv.Key); }
+            for (int i = 0; i < rmOb.Count; i++) _overboardVisuals.Remove(rmOb[i]);
         }
 
         Color GetWreckBeaconColor(WreckNode w)
@@ -1747,7 +2057,9 @@ namespace BlueDiver.Game
                             if ((killedPositions[k] - new Vector2(ev.X, ev.Y)).sqrMagnitude < 6400f) { killedHere = true; break; }
                         if (!killedHere)
                         {
-                            SpawnWorldFloatLabel(ev.IsCrit ? $"-{ev.Value}!" : $"-{ev.Value}", new Vector2(ev.X, ev.Y + 42f),
+                            // 偏移至受击侧翼上方，避免在飘升轨迹中压盖怪物头顶血条数字！
+                            float sideX = (ev.X >= _sim.BoatX ? 96f : -96f);
+                            SpawnWorldFloatLabel(ev.IsCrit ? $"-{ev.Value}!" : $"-{ev.Value}", new Vector2(ev.X + sideX, ev.Y - 12f),
                                 ev.IsCrit ? new Color(1f, 0.90f, 0.28f) : Color.white, ev.IsCrit ? 30 : 25);
                         }
                         break;
@@ -1809,8 +2121,79 @@ namespace BlueDiver.Game
                         SpawnWorldFloatLabel("深渊漩涡苏醒!", new Vector2(ev.X, ev.Y + 152f),
                             new Color(1f, 0.44f, 0.34f), 30);
                         break;
+                    case SimEventKind.ChainLightningArc:
+                        SpawnChainLightningArc(new Vector2(ev.AuxX, ev.AuxY), new Vector2(ev.X, ev.Y));
+                        break;
+                    case SimEventKind.MineExploded:
+                        AudioManager.Instance?.PlaySfx(ev.IsCrit ? "sfx_crit_burst" : "sfx_fish_hit", ev.IsCrit ? 0.90f : 0.56f, 0.85f);
+                        if (ev.IsCrit) TriggerShake(0.22f, 13f);
+                        SpawnWorldBurst("Vfx/fx_mine_explosion", new Vector2(ev.X, ev.Y), ev.IsCrit ? 220f : 122f,
+                            Color.white, ev.IsCrit ? 0.38f : 0.24f, 0.45f, 1.38f, 40f);
+                        break;
+                    case SimEventKind.RamImpact:
+                        AudioManager.Instance?.PlaySfx("sfx_crit_burst", 0.92f, 1.10f);
+                        TriggerShake(0.24f, 15f);
+                        SpawnWorldBurst("Vfx/fx_mine_explosion", new Vector2(ev.X, ev.Y), 205f,
+                            new Color(1f, 0.92f, 0.58f, 0.98f), 0.34f, 0.45f, 1.35f, 70f);
+                        SpawnWorldFloatLabel($"撞角 -{ev.Value}!", new Vector2(ev.X, ev.Y + 54f),
+                            UiKit.BrightGold, 30);
+                        break;
+                    case SimEventKind.LootKnockedOverboard:
+                        AudioManager.Instance?.PlaySfx("sfx_dive_splash", 0.96f, 0.76f);
+                        TriggerShake(0.32f, 16f);
+                        SpawnWorldFloatLabel("宝物落海! 速捞!", new Vector2(ev.X, ev.Y + 92f),
+                            new Color(1f, 0.36f, 0.26f), 30);
+                        break;
+                    case SimEventKind.LootRecovered:
+                        AudioManager.Instance?.PlaySfx("sfx_grid_snap", 0.96f);
+                        SpawnWorldBurst("Vfx/fx_starburst", new Vector2(ev.X, ev.Y), 175f,
+                            new Color(0.55f, 1f, 0.78f, 0.95f), 0.36f, 0.4f, 1.3f, 80f);
+                        SpawnWorldFloatLabel("失而复得!", new Vector2(ev.X, ev.Y + 128f), UiKit.BrightJade, 30);
+                        break;
+                    case SimEventKind.MimicExposed:
+                        AudioManager.Instance?.PlaySfx("sfx_shark_roar", 0.96f, 1.12f);
+                        TriggerShake(0.30f, 15f);
+                        SpawnWorldBurst("Vfx/fx_mine_explosion", new Vector2(ev.X, ev.Y), 250f,
+                            new Color(0.95f, 0.32f, 0.45f, 0.96f), 0.46f, 0.42f, 1.45f, 65f);
+                        SpawnWorldFloatLabel("拟态灯妖现形!", new Vector2(ev.X, ev.Y + 145f), new Color(1f, 0.44f, 0.36f), 32);
+                        break;
+                    case SimEventKind.GhostGalleonSunk:
+                        AudioManager.Instance?.PlayHighReward("sfx_crit_burst", 1.0f);
+                        VfxOverlay.Instance?.TriggerHitStop(0.06f);
+                        TriggerShake(0.38f, 20f);
+                        SpawnWorldBurst("Vfx/fx_starburst", new Vector2(ev.X, ev.Y), 320f,
+                            new Color(1f, 0.90f, 0.38f, 1f), 0.55f, 0.40f, 1.55f, 90f);
+                        break;
+                    case SimEventKind.BloodTideEscapeStarted:
+                        AudioManager.Instance?.PlaySfx("sfx_sonar_ping", 0.96f, 0.72f);
+                        TriggerShake(0.30f, 14f);
+                        PlatformService.VibrateMedium();
+                        break;
+                    case SimEventKind.ModDraftReady:
+                        AudioManager.Instance?.PlaySfx("sfx_chest_open", 0.92f);
+                        PlatformService.VibrateLight();
+                        break;
                 }
             }
+        }
+
+        void SpawnChainLightningArc(Vector2 fromWorld, Vector2 toWorld)
+        {
+            ChainArcFx slot = _chainArcPool[0];
+            for (int i = 0; i < _chainArcPool.Count; i++)
+                if (!_chainArcPool[i].Img.gameObject.activeSelf) { slot = _chainArcPool[i]; break; }
+            Vector2 diff = toWorld - fromWorld;
+            float len = Mathf.Clamp(diff.magnitude, 72f, 340f);
+            // 严格匹配原图 412x192 (2.15:1) 等比缩放，杜绝任何拉伸变形告警！
+            float h = Mathf.Clamp(len / 2.15f, 34f, 158f);
+            float ang = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
+            slot.Rt.anchoredPosition = fromWorld;
+            slot.Rt.sizeDelta = new Vector2(len, h);
+            slot.Rt.localRotation = Quaternion.Euler(0f, 0f, ang);
+            slot.Age = 0f;
+            slot.Life = 0.24f;
+            slot.Img.color = new Color(0.76f, 0.98f, 1f, 0.98f);
+            slot.Img.gameObject.SetActive(true);
         }
 
         void TriggerStormLightningVisual(float worldX, float worldY, bool heavy)
@@ -1880,7 +2263,7 @@ namespace BlueDiver.Game
                     var fl = _floatLabelPool[i];
                     if (!fl.Txt.gameObject.activeSelf) continue;
                     Vector2 p = fl.Rt.anchoredPosition;
-                    if (Mathf.Abs(cand.x - p.x) < 145f && Mathf.Abs(cand.y - p.y) < 52f)
+                    if (Mathf.Abs(cand.x - p.x) < 178f && Mathf.Abs(cand.y - p.y) < 62f)
                     { clash = true; break; }
                 }
                 if (!clash && _sim != null)
@@ -1888,8 +2271,15 @@ namespace BlueDiver.Game
                     for (int i = 0; i < _sim.Monsters.Count; i++)
                     {
                         var m = _sim.Monsters[i];
-                        if (m.TelegraphTimer > 0f && Mathf.Abs(cand.x - m.X) < 185f && Mathf.Abs(cand.y - (m.Y + 158f)) < 68f)
+                        if (m.TelegraphTimer > 0f && Mathf.Abs(cand.x - m.X) < 185f && Mathf.Abs(cand.y - (m.Y + 158f)) < 76f)
                         { clash = true; break; }
+                        if (m.Alive && !m.MimicDisguised)
+                        {
+                            float hpY = m.Y + ((m.Kind == SeaMonsterKind.KrakenBoss || m.Kind == SeaMonsterKind.GhostGalleon || m.Kind == SeaMonsterKind.MimicLighthouse) ? 124f : 72f);
+                            // 避开怪物血条与铭牌的完整飘升窗口（飘字会向上浮 52px）
+                            if (Mathf.Abs(cand.x - m.X) < 168f && cand.y > (hpY - 102f) && cand.y < (hpY + 62f))
+                            { clash = true; break; }
+                        }
                     }
                 }
                 if (!clash && _sim != null)
@@ -2163,6 +2553,17 @@ namespace BlueDiver.Game
                 c.a = 1f - u * u;
                 b.Img.color = c;
             }
+            for (int i = 0; i < _chainArcPool.Count; i++)
+            {
+                var ca = _chainArcPool[i];
+                if (!ca.Img.gameObject.activeSelf) continue;
+                ca.Age += dt;
+                float u = ca.Age / Mathf.Max(0.05f, ca.Life);
+                if (u >= 1f) { ca.Img.gameObject.SetActive(false); continue; }
+                var cc = ca.Img.color;
+                cc.a = 1f - u;
+                ca.Img.color = cc;
+            }
             for (int i = 0; i < _floatLabelPool.Count; i++)
             {
                 var fl = _floatLabelPool[i];
@@ -2300,19 +2701,20 @@ namespace BlueDiver.Game
                 _livingOceanMat.SetFloat(PropLightningFlash, flashVal);
             }
 
-            // 3. 探照灯随凶险海域动态衰减（浅湾宽敞明亮 -> 险海收窄、变暗、暴雨微颤！）
+            // 3. 探照灯随凶险海域动态衰减（浅湾宽敞明亮 -> 险海收窄颤动；活体船舱「探照灯槽」羁绊可大幅扩宽光束并稳光！）
+            float lanternBoost = _sim.Synergies.LanternRangeBonus;
             float flicker = 1.0f;
             if (danger > 0.52f)
             {
-                float stormFrac = Mathf.Clamp01((danger - 0.52f) / 0.48f);
+                float stormFrac = Mathf.Clamp01((danger - 0.52f) / 0.48f) * (_sim.Synergies.LanternPowerTier > 0 ? 0.40f : 1.0f);
                 float sputter = Mathf.Sin(now * 21.5f) * Mathf.Sin(now * 9.3f);
                 float dip = sputter < -0.58f ? 0.24f * stormFrac : 0.07f * stormFrac * (0.5f - 0.5f * sputter);
                 flicker = Mathf.Clamp(1.0f - dip, 0.64f, 1.0f);
             }
             if (_searchlightCone != null && _searchlightConeImg != null)
             {
-                float coneW = Mathf.Lerp(435f, 245f, danger);
-                float coneH = Mathf.Lerp(545f, 330f, danger);
+                float coneW = Mathf.Lerp(435f, 245f, danger) * (1f + lanternBoost * 0.45f);
+                float coneH = Mathf.Lerp(545f, 330f, danger) * (1f + lanternBoost * 0.42f);
                 _searchlightCone.sizeDelta = new Vector2(coneW, coneH);
                 Color beamCol = Color.Lerp(
                     new Color(1f, 0.95f, 0.74f, 0.84f),
@@ -2332,8 +2734,8 @@ namespace BlueDiver.Game
 
                 Vector2 boatUv = WorldToViewportUV(_sim.BoatX, _sim.BoatY, vpW, vpH);
                 float headRad = _sim.BoatHeadingDeg * Mathf.Deg2Rad;
-                float beamLen = Mathf.Lerp(0.62f, 0.34f, danger);
-                float coneCos = Mathf.Lerp(0.74f, 0.895f, danger);
+                float beamLen = Mathf.Lerp(0.62f, 0.34f, danger) * (1f + lanternBoost * 0.42f);
+                float coneCos = Mathf.Clamp(Mathf.Lerp(0.74f, 0.895f, danger) - lanternBoost * 0.14f, 0.64f, 0.92f);
 
                 Vector2 lhUv = WorldToViewportUV(VoyageSim.LighthouseX, VoyageSim.LighthouseY, vpW, vpH);
 
@@ -2503,7 +2905,7 @@ namespace BlueDiver.Game
             Vector2 home = new Vector2(VoyageSim.LighthouseX, VoyageSim.LighthouseY);
             float distHome = Vector2.Distance(boat, home);
             bool showEscape = sailing && _sim.TotalHaulValue > 0 && !_navTargetLighthouse && distHome > VoyageSim.LighthouseSafeRadius + 40f
-                           && (_sim.Dread >= 42f || _sim.Hold.GetFreeCellCount() <= 4);
+                           && (_sim.BloodTideEscapeActive || _sim.Dread >= 42f || _sim.Hold.GetFreeCellCount() <= 4);
             for (int i = 0; i < _escapeDots.Count; i++)
             {
                 bool on = showEscape;
@@ -2606,6 +3008,17 @@ namespace BlueDiver.Game
                 UiKit.Stretch(_missionStripText.rectTransform, 64f, 6f, 64f, 6f);
                 _missionStripText.text = _sim.LastEventBanner;
             }
+            else if (_sim.BloodTideEscapeActive)
+            {
+                _missionStripObj.SetActive(true);
+                _missionStripBg.sprite = _missionCrimsonSp;
+                _missionStripBg.color = Color.white;
+                _missionStripText.alignment = TextAnchor.MiddleCenter;
+                UiKit.Stretch(_missionStripText.rectTransform, 64f, 6f, 64f, 6f);
+                _missionStripText.text = _sim.BloodTideEscapeTimer > 0f
+                    ? $"血潮封锁 · 撤离 {_sim.BloodTideEscapeTimer:0.0}s (+30%)"
+                    : "深渊狂怒 · 速冲南湾灯塔！";
+            }
             else if (bossWarning)
             {
                 _missionStripObj.SetActive(true);
@@ -2687,10 +3100,20 @@ namespace BlueDiver.Game
         void SyncOverlayVisibility()
         {
             _cargoDrawer.SetActive(_sim.Phase == VoyagePhase.CargoPacking);
+            if (_modDraftModal != null) _modDraftModal.SetActive(_sim.Phase == VoyagePhase.ModDraft);
             _rescueModal.SetActive(_sim.Phase == VoyagePhase.SinkingRescue);
             if (_lighthouseLblObj != null) _lighthouseLblObj.SetActive(_sim.Phase == VoyagePhase.Sailing);
 
-            if (_sim.Phase == VoyagePhase.CargoPacking)
+            if (_sim.Phase == VoyagePhase.ModDraft)
+            {
+                _touchSteerActive = false;
+                _steerInput = Vector2.zero;
+                ClearAutoNav();
+                _joyBaseRt.gameObject.SetActive(false);
+                for (int i = 0; i < _floatLabelPool.Count; i++) _floatLabelPool[i].Txt.gameObject.SetActive(false);
+                RefreshModDraftModal();
+            }
+            else if (_sim.Phase == VoyagePhase.CargoPacking)
             {
                 _touchSteerActive = false;
                 _steerInput = Vector2.zero;
@@ -2892,8 +3315,31 @@ namespace BlueDiver.Game
             if (_sim == null) return;
             var hold = _sim.Hold;
 
+            _sim.RefreshCargoSynergies();
+            var syn = _sim.Synergies;
+
             _cargoTitleText.text = $"船舱 {hold.GetOccupiedLootCells()}/{hold.GetTotalUsableCells()}";
             _cargoValHeaderText.text = $"¥{_sim.TotalHaulValue:N0}";
+
+            if (_cargoSynergyText != null)
+            {
+                if (syn.ActiveCount == 0)
+                {
+                    _cargoSynergyText.text = "贴近炮/灯/引擎槽激活战船增益 · 珍宝相邻触发溢价";
+                    _cargoSynergyText.color = UiKit.BrightIvory;
+                }
+                else
+                {
+                    var parts = new List<string>(4);
+                    if (syn.CannonPowerTier >= 2) parts.Add("猩红爆炮+55%");
+                    else if (syn.CannonPowerTier == 1) parts.Add("主炮+30%");
+                    if (syn.LanternPowerTier > 0) parts.Add($"探照+{Mathf.RoundToInt(syn.LanternRangeBonus * 100f)}%");
+                    if (syn.EnginePowerTier > 0) parts.Add($"航速+{Mathf.RoundToInt((syn.EngineSpeedMultiplier - 1f) * 100f)}%");
+                    if (syn.RoyalPairCount > 0) parts.Add($"连携+{Mathf.RoundToInt(syn.AppraisalSetBonusRatio * 100f)}%");
+                    _cargoSynergyText.text = "激活羁绊：" + string.Join(" · ", parts);
+                    _cargoSynergyText.color = UiKit.BrightJade;
+                }
+            }
 
             CargoLootItem selectedItem = FindPlacedItemById(_selectedPlacedId);
             if (selectedItem == null) _selectedPlacedId = -1;
@@ -2943,19 +3389,40 @@ namespace BlueDiver.Game
             _cellImages.Clear();
             _placedItemViews.Clear();
 
-            float maxBoardW = 860f;
-            float maxBoardH = hasPending ? 485f : 630f;
+            float maxBoardW = 680f;
+            float maxBoardH = hasPending ? 360f : 520f;
             _cellGap = 7f;
             float sizeW = (maxBoardW - _cellGap * (hold.Cols - 1)) / hold.Cols;
             float sizeH = (maxBoardH - _cellGap * (hold.Rows - 1)) / hold.Rows;
-            _cellSize = Mathf.Clamp(Mathf.Min(sizeW, sizeH), 68f, 112f);
+            _cellSize = Mathf.Clamp(Mathf.Min(sizeW, sizeH), 58f, 92f);
 
             float boardW = hold.Cols * _cellSize + (hold.Cols - 1) * _cellGap;
             float boardH = hold.Rows * _cellSize + (hold.Rows - 1) * _cellGap;
             _gridBoardRt.sizeDelta = new Vector2(boardW, boardH);
-            _gridBoardRt.anchorMin = new Vector2(0.5f, hasPending ? 0.460f : 0.515f);
-            _gridBoardRt.anchorMax = new Vector2(0.5f, hasPending ? 0.460f : 0.515f);
-            _gridBoardRt.anchoredPosition = Vector2.zero;
+            _gridBoardRt.anchorMin = new Vector2(0.5f, hasPending ? 0.392f : 0.468f);
+            _gridBoardRt.anchorMax = new Vector2(0.5f, hasPending ? 0.392f : 0.468f);
+            _gridBoardRt.anchoredPosition = new Vector2(28f, 0f);
+
+            // 实体战船模块槽雕刻徽章（66x66 大尺寸黄铜主炮/探照灯，让活体船舱羁绊一眼尊贵清晰！）
+            float canCenterX = ((hold.BaseCols / 2 - 0.5f) * (_cellSize + _cellGap)) + _cellSize * 0.5f;
+            var cannonBadge = UiKit.CreateImage("CannonSocketIcon", _gridBoardRt, UiKit.LoadArtSprite("UI/icon_mod_cannon"),
+                syn.CannonPowerTier > 0 ? new Color(1f, 0.94f, 0.72f, 1f) : new Color(0.88f, 0.90f, 0.94f, 0.95f));
+            cannonBadge.raycastTarget = false;
+            cannonBadge.preserveAspect = true;
+            var crt = cannonBadge.rectTransform;
+            crt.anchorMin = Vector2.zero; crt.anchorMax = Vector2.zero; crt.pivot = new Vector2(0.5f, 0f);
+            crt.sizeDelta = new Vector2(66f, 66f);
+            crt.anchoredPosition = new Vector2(canCenterX, boardH + 4f);
+
+            float lanCenterY = ((hold.BaseRows - 1.5f) * (_cellSize + _cellGap)) + _cellSize * 0.5f;
+            var lanternBadge = UiKit.CreateImage("LanternSocketIcon", _gridBoardRt, UiKit.LoadArtSprite("UI/icon_mod_lantern"),
+                syn.LanternPowerTier > 0 ? new Color(1f, 0.96f, 0.74f, 1f) : new Color(0.88f, 0.90f, 0.94f, 0.95f));
+            lanternBadge.raycastTarget = false;
+            lanternBadge.preserveAspect = true;
+            var lrt = lanternBadge.rectTransform;
+            lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.zero; lrt.pivot = new Vector2(1f, 0.5f);
+            lrt.sizeDelta = new Vector2(66f, 66f);
+            lrt.anchoredPosition = new Vector2(-8f, lanCenterY);
 
             var suggestCells = new HashSet<GridCell>();
             if (hasPending && _hasSuggestedFit)
@@ -2973,12 +3440,18 @@ namespace BlueDiver.Game
                     bool isEng = hold.IsEngineCell(x, y);
                     bool isBasket = hold.IsEmergencyRow(y);
                     bool isSuggest = suggestCells.Contains(new GridCell(x, y));
+                    bool isCanSock = hold.IsCannonSocketCell(x, y);
+                    bool isLanSock = hold.IsLanternSocketCell(x, y);
+                    bool isEngAdj = hold.IsEngineAdjacentCell(x, y);
 
-                    string slotArt = (isBasket || isSuggest) ? "UI/ui_cargo_slot_gold" : "UI/ui_cargo_slot";
+                    string slotArt = (isBasket || isSuggest || isCanSock || isLanSock) ? "UI/ui_cargo_slot_gold" : "UI/ui_cargo_slot";
                     Color col = !validCell
                         ? new Color(0f, 0f, 0f, 0f)
                         : (isEng ? new Color(0.66f, 0.78f, 0.86f, 1f)
-                        : (isSuggest ? new Color(0.66f, 1f, 0.80f, 1f) : Color.white));
+                        : (isSuggest ? new Color(0.66f, 1f, 0.80f, 1f)
+                        : (isCanSock ? new Color(1f, 0.80f, 0.70f, 1f)
+                        : (isLanSock ? new Color(1f, 0.94f, 0.68f, 1f)
+                        : (isEngAdj ? new Color(0.76f, 0.96f, 0.92f, 1f) : Color.white)))));
 
                     var cell = UiKit.CreateSkinPanel($"Cell_{x}_{y}", _gridBoardRt, slotArt, col, false);
                     var rt = cell.rectTransform;

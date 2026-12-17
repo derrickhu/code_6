@@ -3,6 +3,23 @@ using System.Collections.Generic;
 
 namespace BlueDiver.Sim
 {
+    public struct CargoSynergySummary
+    {
+        public int CannonPowerTier;   // 0=无, 1=炮口充能(+30%伤), 2=大红猩红爆燃炮(+55%伤+溅射)
+        public int LanternPowerTier;  // 0=无, 1=强光破雾(+28%光锥+减闪), 2=耀日破暗(+45%光锥+2x破拟态)
+        public int EnginePowerTier;   // 0=无, 1=引擎超频(+16%速+抗涡40%), 2=极速抗涡(+28%速+抗涡65%)
+        public int RoyalPairCount;    // 珍奇/大红相邻连携对数（每对+15%回港鉴宝溢价，上限+45%）
+
+        public float CannonDamageMultiplier => CannonPowerTier >= 2 ? 1.55f : (CannonPowerTier == 1 ? 1.30f : 1.0f);
+        public bool HasMythicCannonSplash => CannonPowerTier >= 2;
+        public float LanternRangeBonus => LanternPowerTier >= 2 ? 0.45f : (LanternPowerTier == 1 ? 0.28f : 0f);
+        public float EngineSpeedMultiplier => EnginePowerTier >= 2 ? 1.28f : (EnginePowerTier == 1 ? 1.16f : 1.0f);
+        public float MaelstromResist => EnginePowerTier >= 2 ? 0.65f : (EnginePowerTier == 1 ? 0.40f : 0f);
+        public float AppraisalSetBonusRatio => Math.Min(0.45f, RoyalPairCount * 0.15f);
+        public int ActiveCount => (CannonPowerTier > 0 ? 1 : 0) + (LanternPowerTier > 0 ? 1 : 0)
+                                + (EnginePowerTier > 0 ? 1 : 0) + (RoyalPairCount > 0 ? 1 : 0);
+    }
+
     public sealed class CargoLootItem
     {
         public int InstanceId;
@@ -50,6 +67,132 @@ namespace BlueDiver.Sim
             if (gy != 0) return false;
             if (EngineCellCount <= 1) return gx == BaseCols - 1;
             return gx == BaseCols - 1 || gx == BaseCols - 2;
+        }
+
+        /// <summary>顶舱壁「主炮弹药槽」感应格：把宝物贴放于此可直接强化鱼叉炮火力！</summary>
+        public bool IsCannonSocketCell(int gx, int gy)
+        {
+            if (gy != BaseRows - 1) return false;
+            int mid = BaseCols / 2;
+            return gx == mid - 1 || gx == mid;
+        }
+
+        /// <summary>左舱壁「探照灯槽」感应格：把宝物贴放于此可强化探照灯视野并撕裂风暴暗夜！</summary>
+        public bool IsLanternSocketCell(int gx, int gy)
+        {
+            if (gx != 0) return false;
+            return gy == BaseRows - 2 || gy == BaseRows - 1;
+        }
+
+        /// <summary>引擎室紧邻「超频联动格」：贴着引擎室放置宝物可提升航速并抵抗大红漩涡拉扯！</summary>
+        public bool IsEngineAdjacentCell(int gx, int gy)
+        {
+            if (!IsCellInBounds(gx, gy) || IsEngineCell(gx, gy)) return false;
+            return IsEngineCell(gx - 1, gy) || IsEngineCell(gx + 1, gy)
+                || IsEngineCell(gx, gy - 1) || IsEngineCell(gx, gy + 1);
+        }
+
+        /// <summary>实时计算活体船舱羁绊（主炮充能 + 探照强光 + 引擎超频 + 珍宝相邻连携溢价）。</summary>
+        public CargoSynergySummary ComputeSynergies()
+        {
+            var s = new CargoSynergySummary();
+            var pairs = new HashSet<long>();
+
+            for (int i = 0; i < _items.Count; i++)
+            {
+                var it = _items[i];
+                var cells = GetRotatedCells(it.Def.BaseCells, it.Rotation);
+                bool isMythic = it.Def.Rarity == LootRarity.Mythic;
+                bool isHigh = isMythic || it.Def.Rarity == LootRarity.Epic;
+
+                for (int k = 0; k < cells.Length; k++)
+                {
+                    int cx = it.GridX + cells[k].X;
+                    int cy = it.GridY + cells[k].Y;
+
+                    if (IsCannonSocketCell(cx, cy))
+                        s.CannonPowerTier = Math.Max(s.CannonPowerTier, isMythic ? 2 : 1);
+                    if (IsLanternSocketCell(cx, cy))
+                        s.LanternPowerTier = Math.Max(s.LanternPowerTier, isHigh ? 2 : 1);
+                    if (IsEngineAdjacentCell(cx, cy))
+                        s.EnginePowerTier = Math.Max(s.EnginePowerTier, isHigh ? 2 : 1);
+
+                    // 珍奇/传世大红相邻连携（四向正交紧贴即可触发套装溢价！）
+                    if (isHigh)
+                    {
+                        CheckRoyalNeighbor(it, cx + 1, cy, pairs);
+                        CheckRoyalNeighbor(it, cx, cy + 1, pairs);
+                    }
+                }
+            }
+            s.RoyalPairCount = pairs.Count;
+            return s;
+        }
+
+        void CheckRoyalNeighbor(CargoLootItem src, int nx, int ny, HashSet<long> pairs)
+        {
+            if (!IsCellInBounds(nx, ny)) return;
+            var other = GetItemAt(nx, ny);
+            if (other == null || other.InstanceId == src.InstanceId) return;
+            if (other.Def.Rarity != LootRarity.Epic && other.Def.Rarity != LootRarity.Mythic) return;
+            int a = Math.Min(src.InstanceId, other.InstanceId);
+            int b = Math.Max(src.InstanceId, other.InstanceId);
+            pairs.Add(((long)a << 32) | (uint)b);
+        }
+
+        public bool IsItemSynergized(CargoLootItem it)
+        {
+            if (it == null || !it.IsPlaced) return false;
+            var cells = GetRotatedCells(it.Def.BaseCells, it.Rotation);
+            bool isHigh = it.Def.Rarity == LootRarity.Epic || it.Def.Rarity == LootRarity.Mythic;
+            for (int k = 0; k < cells.Length; k++)
+            {
+                int cx = it.GridX + cells[k].X;
+                int cy = it.GridY + cells[k].Y;
+                if (IsCannonSocketCell(cx, cy) || IsLanternSocketCell(cx, cy) || IsEngineAdjacentCell(cx, cy))
+                    return true;
+                if (isHigh)
+                {
+                    int[] dxs = { 1, -1, 0, 0 };
+                    int[] dys = { 0, 0, 1, -1 };
+                    for (int d = 0; d < 4; d++)
+                    {
+                        var o = GetItemAt(cx + dxs[d], cy + dys[d]);
+                        if (o != null && o.InstanceId != it.InstanceId && (o.Def.Rarity == LootRarity.Epic || o.Def.Rarity == LootRarity.Mythic))
+                            return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>受重击时选取最暴露的外缘舱位宝物震落入海（藏在内侧安全核心的传世大红优先级最低，策略摆放真能护宝！）。</summary>
+        public CargoLootItem PickKnockOffCandidate()
+        {
+            if (_items.Count < 2) return null;
+            CargoLootItem best = null;
+            int bestScore = int.MinValue;
+            for (int i = 0; i < _items.Count; i++)
+            {
+                var it = _items[i];
+                var cells = GetRotatedCells(it.Def.BaseCells, it.Rotation);
+                int edgeTouches = 0;
+                for (int k = 0; k < cells.Length; k++)
+                {
+                    int cx = it.GridX + cells[k].X;
+                    int cy = it.GridY + cells[k].Y;
+                    if (cx == 0 || cx == BaseCols - 1 || cy == 0 || cy >= BaseRows - 1)
+                        edgeTouches++;
+                }
+                // 外缘接触格越多越容易被巨浪/怪撞震落；同等暴露度优先震落应急吊篮/外围件
+                int score = edgeTouches * 100 + (IsEmergencyRow(it.GridY) ? 180 : 0) - (it.Def.Rarity == LootRarity.Mythic ? 25 : 0);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = it;
+                }
+            }
+            return best;
         }
 
         public bool IsEmergencyRow(int gy) => EmergencyBasketActive && gy == BaseRows;

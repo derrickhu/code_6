@@ -187,6 +187,34 @@ namespace BlueDiver.Game
                 bVal.rectTransform.SetAnchors(0.68f, 0.14f, 0.96f, 0.86f);
             }
 
+            // v4.0 活体船舱「珍宝连携溢价」与「30s 血潮绝命冲线赏金」清晰独立结算行！
+            if (_report.SynergyBonusGold > 0 || _report.EscapeBonusGold > 0)
+            {
+                int bonusSum = _report.SynergyBonusGold + _report.EscapeBonusGold;
+                string bonusTitle = (_report.EscapeBonusGold > 0 && _report.SynergyBonusGold > 0)
+                    ? "血潮冲线 + 船舱连携赏金"
+                    : (_report.EscapeBonusGold > 0 ? "30s 血潮绝命突围 +30%" : "活体船舱 · 珍宝连携溢价");
+                var synRow = UiKit.CreateSkinPanel("SynergyBonusRow", _listContent, "UI/ui_card_gold", Color.white, true);
+                synRow.rectTransform.anchorMin = new Vector2(0.01f, 1f);
+                synRow.rectTransform.anchorMax = new Vector2(0.99f, 1f);
+                synRow.rectTransform.pivot = new Vector2(0.5f, 1f);
+                synRow.rectTransform.sizeDelta = new Vector2(0f, 102f);
+                synRow.rectTransform.anchoredPosition = new Vector2(0f, y);
+                y -= (102f + gap);
+
+                var sic = UiKit.CreateImage("Icon", synRow.transform, UiKit.LoadArtSprite("UI/icon_mod_cannon"));
+                sic.raycastTarget = false;
+                sic.rectTransform.SetAnchors(0.03f, 0.12f, 0.18f, 0.88f);
+
+                var sName = UiKit.CreateText("Name", synRow.transform, bonusTitle, 27,
+                    new Color(0.76f, 0.14f, 0.08f), TextAnchor.MiddleLeft, true, false);
+                sName.rectTransform.SetAnchors(0.20f, 0.14f, 0.68f, 0.86f);
+
+                var sVal = UiKit.CreateText("Val", synRow.transform, $"+¥{bonusSum:N0}", 32,
+                    new Color(0.78f, 0.14f, 0.08f), TextAnchor.MiddleRight, true, false);
+                sVal.rectTransform.SetAnchors(0.68f, 0.14f, 0.96f, 0.86f);
+            }
+
             for (int i = 0; i < _report.Lines.Count; i++)
             {
                 int idx = i;
