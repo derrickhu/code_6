@@ -20,6 +20,34 @@ namespace BlueDiver.Sim
                                 + (EnginePowerTier > 0 ? 1 : 0) + (RoyalPairCount > 0 ? 1 : 0);
     }
 
+    public enum DeckLinkKind
+    {
+        Overclock = 0,     // 超频罗盘 -> 武器（攻速狂飙，金青能量线）
+        Superconduct = 1,  // 寒潮冰锚 <-> 雷电感电塔（超导冰雷核爆，电光冰蓝线）
+        FrostHarpoon = 2,  // 寒潮冰锚 <-> 鱼叉主炮（冰爆穿刺叉，寒晶青线）
+        TreasureBoost = 3, // 超频罗盘 / 珍宝 <-> 秘宝（估值溢价，璀璨金线）
+    }
+
+    public struct DeckLinkEdge
+    {
+        public int FromInstanceId;
+        public int ToInstanceId;
+        public DeckLinkKind Kind;
+    }
+
+    public struct DeckPowerSummary
+    {
+        public int TotalFirepower;
+        public int WeaponCount;
+        public int TreasureCount;
+        public int MaxWeaponTier;
+        public int OverclockLinks;
+        public int SuperconductLinks;
+        public int FrostHarpoonLinks;
+        public int TreasureBoostLinks;
+        public float TreasureValueBonusRatio; // 最高 +80% 秘宝溢价！
+    }
+
     public sealed class CargoLootItem
     {
         public int InstanceId;
@@ -30,6 +58,20 @@ namespace BlueDiver.Sim
         public int EstimatedValue;
         public bool IsCritUpgraded;
         public bool IsPlaced;
+        public int MergeTier = 1; // 1=Lv.1(绿), 2=Lv.2(蓝), 3=Lv.3(紫), 4=Lv.4(传世金红!)
+        public float FireTimer;
+
+        public bool IsWeapon => Def != null && Def.ItemKind != DeckItemKind.Treasure;
+        public bool IsTreasure => Def != null && Def.ItemKind == DeckItemKind.Treasure;
+
+        public bool CanMergeWith(CargoLootItem other)
+        {
+            if (other == null || other.InstanceId == InstanceId) return false;
+            if (!IsWeapon || !other.IsWeapon) return false;
+            return Def.ItemKind == other.Def.ItemKind
+                && MergeTier == other.MergeTier
+                && MergeTier < 4;
+        }
     }
 
     /// <summary>
@@ -235,22 +277,14 @@ namespace BlueDiver.Sim
 
         public int GetFreeCellCount() => Math.Max(0, GetTotalUsableCells() - GetOccupiedLootCells());
 
-        public int ComputeTotalEstimatedValue()
-        {
-            int sum = 0;
-            for (int i = 0; i < _items.Count; i++)
-                sum += _items[i].EstimatedValue;
-            return sum;
-        }
-
         public bool HasMythicLoot()
         {
             for (int i = 0; i < _items.Count; i++)
-                if (_items[i].Def.Rarity == LootRarity.Mythic) return true;
+                if (_items[i].IsTreasure && _items[i].Def.Rarity == LootRarity.Mythic) return true;
             return false;
         }
 
-        public CargoLootItem CreateUnplacedItem(LootDef def, int value, bool critUpgraded)
+        public CargoLootItem CreateUnplacedItem(LootDef def, int value, bool critUpgraded, int mergeTier = 1)
         {
             return new CargoLootItem
             {
@@ -262,7 +296,206 @@ namespace BlueDiver.Sim
                 EstimatedValue = value,
                 IsCritUpgraded = critUpgraded,
                 IsPlaced = false,
+                MergeTier = Math.Max(1, Math.Min(4, mergeTier)),
+                FireTimer = 0f,
             };
+        }
+
+        public CargoLootItem CreateUnplacedWeapon(DeckItemKind kind, int mergeTier = 1)
+        {
+            return CreateUnplacedItem(GameDefs.FindDeckWeapon(kind), 0, false, mergeTier);
+        }
+
+        /// <summary>甲板 2 合 1 升阶质变（支持托盘拖入甲板原地合成，也支持甲板内两件同类同星互拖合体腾格！）。</summary>
+        public bool TryMergeInto(CargoLootItem incoming, CargoLootItem target)
+        {
+            if (incoming == null || target == null || !target.IsPlaced) return false;
+            if (!target.CanMergeWith(incoming)) return false;
+            if (incoming.IsPlaced) RemoveItem(incoming.InstanceId);
+            target.MergeTier = Math.Min(4, target.MergeTier + 1);
+            target.FireTimer = 0f;
+            return true;
+        }
+
+        /// <summary>检查某件已放置物品是否正交紧贴另一件指定类型的甲板模块。</summary>
+        public bool HasAdjacentWeaponKind(CargoLootItem item, DeckItemKind kind, out int maxAdjacentTier)
+        {
+            maxAdjacentTier = 0;
+            if (item == null || !item.IsPlaced) return false;
+            var cells = GetRotatedCells(item.Def.BaseCells, item.Rotation);
+            int[] dxs = { 1, -1, 0, 0 };
+            int[] dys = { 0, 0, 1, -1 };
+            bool found = false;
+            for (int k = 0; k < cells.Length; k++)
+            {
+                int cx = item.GridX + cells[k].X;
+                int cy = item.GridY + cells[k].Y;
+                for (int d = 0; d < 4; d++)
+                {
+                    var o = GetItemAt(cx + dxs[d], cy + dys[d]);
+                    if (o != null && o.InstanceId != item.InstanceId && o.Def.ItemKind == kind)
+                    {
+                        found = true;
+                        if (o.MergeTier > maxAdjacentTier) maxAdjacentTier = o.MergeTier;
+                    }
+                }
+            }
+            return found;
+        }
+
+        /// <summary>计算单件武器受邻接「超频罗盘」加成的总射速倍率（可叠加多个超频罗盘！）。</summary>
+        public float GetWeaponAttackSpeedMultiplier(CargoLootItem wpn)
+        {
+            if (wpn == null || !wpn.IsPlaced || !wpn.IsWeapon) return 1f;
+            var seen = new HashSet<int>();
+            float bonus = 0f;
+            var cells = GetRotatedCells(wpn.Def.BaseCells, wpn.Rotation);
+            int[] dxs = { 1, -1, 0, 0 };
+            int[] dys = { 0, 0, 1, -1 };
+            for (int k = 0; k < cells.Length; k++)
+            {
+                int cx = wpn.GridX + cells[k].X;
+                int cy = wpn.GridY + cells[k].Y;
+                for (int d = 0; d < 4; d++)
+                {
+                    var o = GetItemAt(cx + dxs[d], cy + dys[d]);
+                    if (o != null && o.InstanceId != wpn.InstanceId && o.Def.ItemKind == DeckItemKind.OverclockGear && seen.Add(o.InstanceId))
+                        bonus += GameDefs.GetOverclockSpeedBonus(o.MergeTier);
+                }
+            }
+            return 1f + Math.Min(2.4f, bonus);
+        }
+
+        /// <summary>扫描当前甲板全部能量连线（超频攻速线 + 超导冰雷线 + 冰爆鱼叉线 + 秘宝溢价线）与综合战力面板。</summary>
+        public DeckPowerSummary ComputeDeckPower(List<DeckLinkEdge> outEdges = null)
+        {
+            outEdges?.Clear();
+            var summary = new DeckPowerSummary();
+            var edgeKeys = new HashSet<long>();
+            int[] dxs = { 1, 0 };
+            int[] dys = { 0, 1 };
+
+            for (int i = 0; i < _items.Count; i++)
+            {
+                var a = _items[i];
+                if (a.IsWeapon)
+                {
+                    summary.WeaponCount++;
+                    if (a.MergeTier > summary.MaxWeaponTier) summary.MaxWeaponTier = a.MergeTier;
+                    float spd = GetWeaponAttackSpeedMultiplier(a);
+                    int basePow = a.Def.ItemKind switch
+                    {
+                        DeckItemKind.HarpoonCannon => 48,
+                        DeckItemKind.TeslaCoil     => 44,
+                        DeckItemKind.MineBay       => 52,
+                        DeckItemKind.FrostAnchor   => 40,
+                        DeckItemKind.OverclockGear => 30,
+                        _ => 30,
+                    };
+                    float tierMul = a.MergeTier switch { 1 => 1.0f, 2 => 2.15f, 3 => 3.9f, _ => 7.0f };
+                    summary.TotalFirepower += (int)Math.Round(basePow * tierMul * spd);
+                }
+                else
+                {
+                    summary.TreasureCount++;
+                }
+
+                var cells = GetRotatedCells(a.Def.BaseCells, a.Rotation);
+                for (int k = 0; k < cells.Length; k++)
+                {
+                    int cx = a.GridX + cells[k].X;
+                    int cy = a.GridY + cells[k].Y;
+                    for (int d = 0; d < 2; d++)
+                    {
+                        var b = GetItemAt(cx + dxs[d], cy + dys[d]);
+                        if (b == null || b.InstanceId == a.InstanceId) continue;
+                        int lo = Math.Min(a.InstanceId, b.InstanceId);
+                        int hi = Math.Max(a.InstanceId, b.InstanceId);
+                        long key = ((long)lo << 32) | (uint)hi;
+                        if (!edgeKeys.Add(key)) continue;
+
+                        DeckItemKind ka = a.Def.ItemKind;
+                        DeckItemKind kb = b.Def.ItemKind;
+
+                        if ((ka == DeckItemKind.OverclockGear && b.IsWeapon && kb != DeckItemKind.OverclockGear)
+                            || (kb == DeckItemKind.OverclockGear && a.IsWeapon && ka != DeckItemKind.OverclockGear))
+                        {
+                            summary.OverclockLinks++;
+                            summary.TotalFirepower += 24;
+                            outEdges?.Add(new DeckLinkEdge { FromInstanceId = a.InstanceId, ToInstanceId = b.InstanceId, Kind = DeckLinkKind.Overclock });
+                        }
+                        else if ((ka == DeckItemKind.FrostAnchor && kb == DeckItemKind.TeslaCoil)
+                            || (kb == DeckItemKind.FrostAnchor && ka == DeckItemKind.TeslaCoil))
+                        {
+                            summary.SuperconductLinks++;
+                            summary.TotalFirepower += 85;
+                            outEdges?.Add(new DeckLinkEdge { FromInstanceId = a.InstanceId, ToInstanceId = b.InstanceId, Kind = DeckLinkKind.Superconduct });
+                        }
+                        else if ((ka == DeckItemKind.FrostAnchor && kb == DeckItemKind.HarpoonCannon)
+                            || (kb == DeckItemKind.FrostAnchor && ka == DeckItemKind.HarpoonCannon))
+                        {
+                            summary.FrostHarpoonLinks++;
+                            summary.TotalFirepower += 45;
+                            outEdges?.Add(new DeckLinkEdge { FromInstanceId = a.InstanceId, ToInstanceId = b.InstanceId, Kind = DeckLinkKind.FrostHarpoon });
+                        }
+                        else if ((ka == DeckItemKind.OverclockGear && b.IsTreasure) || (kb == DeckItemKind.OverclockGear && a.IsTreasure)
+                            || (a.IsTreasure && b.IsTreasure && (a.Def.Rarity >= LootRarity.Epic || b.Def.Rarity >= LootRarity.Epic)))
+                        {
+                            summary.TreasureBoostLinks++;
+                            outEdges?.Add(new DeckLinkEdge { FromInstanceId = a.InstanceId, ToInstanceId = b.InstanceId, Kind = DeckLinkKind.TreasureBoost });
+                        }
+                    }
+                }
+            }
+
+            summary.TreasureValueBonusRatio = Math.Min(0.80f, summary.TreasureBoostLinks * 0.20f);
+            return summary;
+        }
+
+        /// <summary>检查当前甲板上是否存在任意可 2 合 1 的武备对，优先返回最高星级对！</summary>
+        public bool TryFindGridMergePair(out CargoLootItem src, out CargoLootItem dst)
+        {
+            src = null; dst = null;
+            int bestTier = 0;
+            for (int i = 0; i < _items.Count; i++)
+            {
+                var a = _items[i];
+                if (!a.IsWeapon || a.MergeTier >= 4) continue;
+                for (int j = i + 1; j < _items.Count; j++)
+                {
+                    var b = _items[j];
+                    if (a.CanMergeWith(b) && a.MergeTier >= bestTier)
+                    {
+                        bestTier = a.MergeTier;
+                        dst = a;
+                        src = b;
+                    }
+                }
+            }
+            return src != null && dst != null;
+        }
+
+        public CargoLootItem FindGridMergeTargetFor(CargoLootItem incoming)
+        {
+            if (incoming == null || !incoming.IsWeapon) return null;
+            for (int i = 0; i < _items.Count; i++)
+                if (_items[i].CanMergeWith(incoming)) return _items[i];
+            return null;
+        }
+
+        public bool HasAnyTreasure()
+        {
+            for (int i = 0; i < _items.Count; i++)
+                if (_items[i].IsTreasure) return true;
+            return false;
+        }
+
+        public int ComputeTotalEstimatedValue()
+        {
+            int sum = 0;
+            for (int i = 0; i < _items.Count; i++)
+                if (_items[i].IsTreasure) sum += _items[i].EstimatedValue;
+            return sum;
         }
 
         public static GridCell[] GetRotatedCells(GridCell[] baseCells, int rotation)

@@ -192,8 +192,10 @@ namespace BlueDiver.Game
             {
                 int bonusSum = _report.SynergyBonusGold + _report.EscapeBonusGold;
                 string bonusTitle = (_report.EscapeBonusGold > 0 && _report.SynergyBonusGold > 0)
-                    ? "血潮冲线 + 船舱连携赏金"
-                    : (_report.EscapeBonusGold > 0 ? "30s 血潮绝命突围 +30%" : "活体船舱 · 珍宝连携溢价");
+                    ? $"第 {_report.WavesCleared} 波翻倍 ×{_report.WavePayoutMultiplier:0.00} + 连线溢价"
+                    : (_report.EscapeBonusGold > 0
+                        ? $"第 {_report.WavesCleared} 波贪婪翻倍赏金 ×{_report.WavePayoutMultiplier:0.00}"
+                        : "甲板能量连线 · 珍宝溢价");
                 var synRow = UiKit.CreateSkinPanel("SynergyBonusRow", _listContent, "UI/ui_card_gold", Color.white, true);
                 synRow.rectTransform.anchorMin = new Vector2(0.01f, 1f);
                 synRow.rectTransform.anchorMax = new Vector2(0.99f, 1f);

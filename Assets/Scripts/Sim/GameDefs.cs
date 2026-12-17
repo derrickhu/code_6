@@ -28,6 +28,16 @@ namespace BlueDiver.Sim
         public override int GetHashCode() => (X * 397) ^ Y;
     }
 
+    public enum DeckItemKind
+    {
+        Treasure = 0,       // 摸金秘宝（占格不打怪，回港高价变现，邻近齿轮/珍宝触发溢价！）
+        HarpoonCannon = 1,  // 鱼叉主炮（1×2）：Lv1 单发 -> Lv2 双联 -> Lv3 黄金三联爆裂 -> Lv4 五道猩红穿透！
+        TeslaCoil = 2,      // 雷电感电塔（1×1）：Lv1 2跳 -> Lv2 4跳 -> Lv3 6跳 -> Lv4 9跳紫金天雷清屏！
+        MineBay = 3,        // 浮雷投掷舱（2×1）：Lv1 2枚 -> Lv2 3枚 -> Lv3 4枚 -> Lv4 6枚炼狱雷阵！
+        FrostAnchor = 4,    // 寒潮冰锚（1×2）：寒潮减速冻结 + 邻炮冰爆 + 邻雷塔触发「超导冰雷核爆」！
+        OverclockGear = 5,  // 超频罗盘（1×1）：邻接四向武器攻速狂飙 + 邻接秘宝估值大涨！
+    }
+
     public sealed class LootDef
     {
         public string Id;
@@ -35,6 +45,7 @@ namespace BlueDiver.Sim
         public string Subtitle;
         public string SpriteName;
         public LootRarity Rarity;
+        public DeckItemKind ItemKind = DeckItemKind.Treasure;
         public GridCell[] BaseCells;
         public int BaseValue;
         public float DreadAdded;
@@ -347,12 +358,105 @@ namespace BlueDiver.Sim
             },
         };
 
+        public static readonly LootDef[] DeckWeapons =
+        {
+            new LootDef
+            {
+                Id = "wpn_harpoon", Name = "鱼叉主炮", Subtitle = "2合1进化多联重炮", SpriteName = "mod_harpoon_cannon",
+                Rarity = LootRarity.Common, ItemKind = DeckItemKind.HarpoonCannon, ShapeLabel = "1×2",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(0, 1) },
+                BaseValue = 0, DreadAdded = 0f, MinZoneIndex = 0
+            },
+            new LootDef
+            {
+                Id = "wpn_tesla", Name = "雷电感电塔", Subtitle = "高压链雷清扫怪潮", SpriteName = "mod_tesla_coil",
+                Rarity = LootRarity.Common, ItemKind = DeckItemKind.TeslaCoil, ShapeLabel = "1×1",
+                BaseCells = new[] { new GridCell(0, 0) },
+                BaseValue = 0, DreadAdded = 0f, MinZoneIndex = 0
+            },
+            new LootDef
+            {
+                Id = "wpn_mine", Name = "浮雷投掷舱", Subtitle = "环船旋转浮雷轰炸", SpriteName = "prop_naval_mine",
+                Rarity = LootRarity.Common, ItemKind = DeckItemKind.MineBay, ShapeLabel = "2×1",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(1, 0) },
+                BaseValue = 0, DreadAdded = 0f, MinZoneIndex = 0
+            },
+            new LootDef
+            {
+                Id = "wpn_frost", Name = "寒潮冰锚", Subtitle = "减速控场+超导冰雷", SpriteName = "mod_frost_anchor",
+                Rarity = LootRarity.Rare, ItemKind = DeckItemKind.FrostAnchor, ShapeLabel = "1×2",
+                BaseCells = new[] { new GridCell(0, 0), new GridCell(0, 1) },
+                BaseValue = 0, DreadAdded = 0f, MinZoneIndex = 0
+            },
+            new LootDef
+            {
+                Id = "wpn_gear", Name = "超频罗盘", Subtitle = "邻武器狂飙攻速", SpriteName = "mod_overclock_gear",
+                Rarity = LootRarity.Rare, ItemKind = DeckItemKind.OverclockGear, ShapeLabel = "1×1",
+                BaseCells = new[] { new GridCell(0, 0) },
+                BaseValue = 0, DreadAdded = 0f, MinZoneIndex = 0
+            },
+        };
+
         public static LootDef FindLoot(string id)
         {
             for (int i = 0; i < Loots.Length; i++)
                 if (Loots[i].Id == id) return Loots[i];
+            for (int i = 0; i < DeckWeapons.Length; i++)
+                if (DeckWeapons[i].Id == id) return DeckWeapons[i];
             return Loots[0];
         }
+
+        public static LootDef FindDeckWeapon(DeckItemKind kind)
+        {
+            for (int i = 0; i < DeckWeapons.Length; i++)
+                if (DeckWeapons[i].ItemKind == kind) return DeckWeapons[i];
+            return DeckWeapons[0];
+        }
+
+        public static string GetWeaponTierName(DeckItemKind kind, int tier)
+        {
+            int t = Math.Max(1, Math.Min(4, tier));
+            return kind switch
+            {
+                DeckItemKind.HarpoonCannon => t switch { 1 => "铜管鱼叉炮", 2 => "青铜双联炮", 3 => "黄金三联炮", _ => "猩红毁灭炮" },
+                DeckItemKind.TeslaCoil     => t switch { 1 => "电弧感电塔", 2 => "双极雷暴塔", 3 => "天雷矩阵塔", _ => "雷神主宰塔" },
+                DeckItemKind.MineBay       => t switch { 1 => "铁刺浮雷舱", 2 => "磁吸爆雷舱", 3 => "深水核雷舱", _ => "炼狱雷阵舱" },
+                DeckItemKind.FrostAnchor   => t switch { 1 => "冰晶镇海锚", 2 => "极地寒流锚", 3 => "永冻深渊锚", _ => "冰神碎海锚" },
+                DeckItemKind.OverclockGear => t switch { 1 => "黄铜超频轮", 2 => "双轴增幅轮", 3 => "黄金钟表核", _ => "神匠永动核" },
+                _ => "甲板武备",
+            };
+        }
+
+        public static string GetWeaponTierDesc(DeckItemKind kind, int tier)
+        {
+            int t = Math.Max(1, Math.Min(4, tier));
+            return kind switch
+            {
+                DeckItemKind.HarpoonCannon => t switch { 1 => "单发高速鱼叉", 2 => "双发齐射+暴击", 3 => "三联金焰溅射", _ => "五道猩红穿透狂轰" },
+                DeckItemKind.TeslaCoil     => t switch { 1 => "2跳高压电弧链", 2 => "4跳麻痹连锁雷", 3 => "6跳天雷清屏爆", _ => "9跳紫金灭世天雷" },
+                DeckItemKind.MineBay       => t switch { 1 => "2枚旋转铁浮雷", 2 => "3枚大范围爆雷", 3 => "4枚猩红深水核雷", _ => "6枚炼狱高频雷阵" },
+                DeckItemKind.FrostAnchor   => t switch { 1 => "寒潮减速+邻炮冰爆", 2 => "极寒减速+超导冰雷", 3 => "大范围冰封+核爆", _ => "全屏冻裂+毁灭超导" },
+                DeckItemKind.OverclockGear => t switch { 1 => "邻武器攻速+32%", 2 => "邻武器攻速+58%", 3 => "邻武器攻速+90%", _ => "邻武器攻速+130%" },
+                _ => "",
+            };
+        }
+
+        public static float GetOverclockSpeedBonus(int tier) => Math.Max(1, Math.Min(4, tier)) switch
+        {
+            1 => 0.32f,
+            2 => 0.58f,
+            3 => 0.90f,
+            _ => 1.30f,
+        };
+
+        public static float GetWavePayoutMultiplier(int wavesCleared) => Math.Max(1, Math.Min(5, wavesCleared)) switch
+        {
+            1 => 1.00f,
+            2 => 1.35f,
+            3 => 1.80f,
+            4 => 2.35f,
+            _ => 3.20f,
+        };
 
         public static SeaZoneDef GetZone(int index)
         {
@@ -364,11 +468,11 @@ namespace BlueDiver.Sim
         {
             switch (Math.Max(1, Math.Min(5, cargoLevel)))
             {
-                case 1: cols = 4; rows = 4; break; // 16 格
-                case 2: cols = 5; rows = 4; break; // 20 格
-                case 3: cols = 5; rows = 5; break; // 25 格
-                case 4: cols = 6; rows = 5; break; // 30 格
-                default: cols = 6; rows = 6; break; // 36 格
+                case 1: cols = 5; rows = 4; break; // 20 格开局即爽排武器+秘宝！
+                case 2: cols = 5; rows = 5; break; // 25 格
+                case 3: cols = 6; rows = 5; break; // 30 格
+                case 4: cols = 6; rows = 5; break; // 30 格（配浓缩引擎更宽松）
+                default: cols = 6; rows = 6; break; // 36 格满配巨舰甲板
             }
         }
 
@@ -425,11 +529,11 @@ namespace BlueDiver.Sim
         {
             ShipUpgradeType.CargoHold => lv switch
             {
-                1 => "4×4 → 5×4（+4 格）",
-                2 => "5×4 → 5×5（+5 格）",
-                3 => "5×5 → 6×5（+5 格）",
-                4 => "6×5 → 6×6（+6 格）",
-                _ => "6×6 满级货舱",
+                1 => "5×4 → 5×5（+5 格甲板）",
+                2 => "5×5 → 6×5（+5 格甲板）",
+                3 => "6×5 强化甲板扩容",
+                4 => "6×5 → 6×6（+6 格巨舰）",
+                _ => "6×6 满级巨舰甲板",
             },
             ShipUpgradeType.Engine => lv == 2
                 ? "航速大涨 · 引擎缩至 1 格"

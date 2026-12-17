@@ -118,8 +118,9 @@ Shader "BlueDiver/LivingOcean"
                 o.worldPosition = v.vertex;
                 o.vertex = UnityObjectToClipPos(v.vertex);
                 o.uv = v.texcoord;
-                // Convert local RectTransform vertex coords to true simulation world XY!
-                o.localWorldXY = v.vertex.xy + _WorldOrigin.xy;
+                // Use rect-local UV (0..1) so ocean waves & biomes stay 100% pixel-locked to world reefs/rocks!
+                // (uGUI batches v.vertex.xy into screen/canvas space, which previously froze water to screen!)
+                o.localWorldXY = (v.texcoord - 0.5) * _WorldOrigin.zw + _WorldOrigin.xy;
                 o.color = v.color * _Color;
                 return o;
             }
