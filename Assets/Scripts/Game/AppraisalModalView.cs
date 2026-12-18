@@ -128,7 +128,7 @@ namespace BlueDiver.Game
             row.rectTransform.sizeDelta = new Vector2(0f, 160f);
             row.rectTransform.anchoredPosition = new Vector2(0f, -14f);
             var txt = UiKit.CreateText("T", row.transform,
-                "别灰心！全屏单指灵活走位躲开巨鲨红线与巨妖墨球，升级3选1觉醒超武，\n遇到前方绿光灯塔时可左转保底带回满舱传世大红！",
+                "别灰心！轻推木质舵盘稳步绕航，看准敌舰红色侧舷预警扇走位反击，\n满载战利品箱随时回南方母港自动卸货修船并升级侧舷重炮！",
                 26, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
             UiKit.Stretch(txt.rectTransform, 18f, 12f, 18f, 12f);
             _listContent.sizeDelta = new Vector2(0f, 200f);
@@ -174,11 +174,11 @@ namespace BlueDiver.Game
                 bic.rectTransform.SetAnchors(0.03f, 0.14f, 0.18f, 0.86f);
 
                 int kills = _sim != null ? _sim.MonstersKilled : 0;
-                var bName = UiKit.CreateText("Name", bountyRow.transform, $"海域清剿赏金 · 斩 {kills} 怪", 27,
+                var bName = UiKit.CreateText("Name", bountyRow.transform, $"海域清剿赏金 · 击沉 {kills} 船怪", 27,
                     UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
                 bName.rectTransform.SetAnchors(0.20f, 0.48f, 0.68f, 0.90f);
 
-                var bSub = UiKit.CreateText("Sub", bountyRow.transform, "自动鱼叉炮击杀掉落", 24,
+                var bSub = UiKit.CreateText("Sub", bountyRow.transform, "侧舷炮击沉与母港卸货总收益", 24,
                     UiKit.InkSub, TextAnchor.MiddleLeft, true, false);
                 bSub.rectTransform.SetAnchors(0.20f, 0.10f, 0.68f, 0.48f);
 

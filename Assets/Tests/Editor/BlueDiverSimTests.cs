@@ -1,252 +1,264 @@
-using System.Collections.Generic;
+using System;
 using BlueDiver.Sim;
 using NUnit.Framework;
 
 namespace BlueDiver.Tests
 {
     /// <summary>
-    /// 《暗潮摸金船》v7.0 【92% 全屏实景活海单指动作割草 × 伽利略物理零倒游 × 肉鸽 3 选 1 × 绿塔分岔】10 项全链路动力学与核心循环单元测试。
+    /// 《暗潮摸金船》v8.0 【纯正《Pirate Raid 海盗掠夺》开放群岛侧舷海战 × 拟人厚重舵感 × 自动泊港卸货 × 雾海灯塔解锁】10 项全链路核心玩法与手感单元测试。
     /// </summary>
     public sealed class BlueDiverSimTests
     {
         [Test]
-        public void GalileanPhysics_FishNeverSwimBackwards_EvenUnderFullAutoFireAndFrostSlow()
+        public void WeightedNavalRudder_EnforcesHumanSpeedCapSmoothTurnAndCoastalGlide()
         {
-            var p = new PlayerProgress { WinchLevel = 5, EngineLevel = 3 };
-            var sim = new VoyageSim(p, seed: 101);
-            // 满配 Lv.4 超武加特林 + 寒潮冰环 + 高压雷电链，验证 3 秒连续猛火压制下所有鱼怪绝不倒游！
-            sim.SkillLevels[(int)RogueSkillId.HarpoonCannon] = 4;
-            sim.SkillLevels[(int)RogueSkillId.FrostNova] = 3;
-            sim.SkillLevels[(int)RogueSkillId.TeslaCoil] = 3;
+            var sim = new VoyageSim(new PlayerProgress { EngineLevel = 1 }, seed: 101);
+            Assert.AreEqual(VoyagePhase.Sailing, sim.Phase);
+            Assert.AreEqual(235f, sim.CruiseSpeed, 0.1f, "Lv.1 巡航速度必须为沉稳拟人 235 px/s，严禁飞船瞬移");
 
-            var prevY = new Dictionary<int, float>();
-            int checkedFrames = 0;
+            // 1) 满推向东舵盘（从 90 deg 正北右转至 0 deg 正东）：验证平滑转舵，严禁单帧 90 度瞬转！
+            sim.SetRudderInput(1f, 0f);
+            float prevX = sim.BoatX;
+            float prevY = sim.BoatY;
+            sim.Step(0.05f, out _, out _);
+            float singleStepDist = (float)Math.Sqrt((sim.BoatX - prevX) * (sim.BoatX - prevX) + (sim.BoatY - prevY) * (sim.BoatY - prevY));
+            Assert.LessOrEqual(singleStepDist / 0.05f, sim.CruiseSpeed + 0.5f, "任意单帧速率严禁突破人类航速上限");
+            Assert.Greater(sim.BoatHeadingDeg, 70f, "0.05s 内应平滑偏舵而非瞬间跳向正东");
 
-            for (int step = 0; step < 60; step++)
-            {
-                prevY.Clear();
-                for (int i = 0; i < sim.Monsters.Count; i++)
-                {
-                    var m = sim.Monsters[i];
-                    if (m.Alive && (m.Kind == SeaMonsterKind.Piranha || m.Kind == SeaMonsterKind.SawShark))
-                        prevY[m.Id] = m.Y;
-                }
+            // 2) 持续推动 1.2s：达到巡航上限且稳态不超速
+            for (int i = 0; i < 24; i++) sim.Step(0.05f, out _, out _);
+            Assert.LessOrEqual(sim.BoatSpeed, sim.CruiseSpeed + 0.1f);
+            Assert.Greater(sim.BoatSpeed, sim.CruiseSpeed * 0.92f);
 
-                float dt = 0.05f;
-                sim.Step(dt, out _, out _);
-                if (sim.Phase == VoyagePhase.SkillDraft) sim.ChooseDraftSkill(0);
-
-                for (int i = 0; i < sim.Monsters.Count; i++)
-                {
-                    var m = sim.Monsters[i];
-                    if (!m.Alive || !prevY.TryGetValue(m.Id, out float oldY)) continue;
-                    float dy = m.Y - oldY;
-                    Assert.Less(dy, 0f, $"严禁倒游！{m.Kind} #{m.Id} 在第 {step} 帧出现 ΔY={dy:0.00} >= 0！");
-                    // 相对海水绝不能倒漂（向南速度 >= 0.99 * OceanScrollSpeed）
-                    Assert.GreaterOrEqual(-dy / dt, sim.OceanScrollSpeed * 0.99f,
-                        $"{m.Kind} #{m.Id} 相对海水速度倒挂：|Vy|={-dy / dt:0.0} < OceanScroll={sim.OceanScrollSpeed:0.0}");
-                    checkedFrames++;
-                }
-            }
-
-            Assert.Greater(checkedFrames, 20, "应至少对 20+ 帧存活鱼怪完成零倒游物理校验");
+            // 3) 松开舵盘：验证优雅滑行减速停船（不是生硬瞬停也不是无限飘滑）
+            sim.SetRudderInput(0f, 0f);
+            sim.Step(0.10f, out _, out _);
+            Assert.Greater(sim.BoatSpeed, 100f, "松手 0.1s 应保留海船滑行惯性");
+            for (int i = 0; i < 20; i++) sim.Step(0.05f, out _, out _);
+            Assert.AreEqual(0f, sim.BoatSpeed, 0.01f, "滑行 1s 内应平稳停船");
         }
 
         [Test]
-        public void GalileanPhysics_PassiveWrecksSceneryAndGates_SyncExactly1To1WithOceanScroll()
+        public void BroadsideArcGeometry_MatchesIndependentPortAndStarboardVolleys()
         {
-            var sim = new VoyageSim(new PlayerProgress(), seed: 42);
-            sim.SetupForShowcase(1, VoyagePhase.Sailing);
+            var sim = new VoyageSim(new PlayerProgress { WinchLevel = 2 }, seed: 202); // Lv.2 = 3 门侧舷炮
+            sim.Entities.Clear();
+            sim.Cannonballs.Clear();
 
-            float oceanBefore = sim.OceanScrollY;
-            float islandBefore = sim.Scenery[0].Y;
-            float gateBefore = sim.SeaGates[0].Y;
-            SeaMonster wreck = null;
-            for (int i = 0; i < sim.Monsters.Count; i++)
-                if (sim.Monsters[i].Kind == SeaMonsterKind.TreasureWreck) { wreck = sim.Monsters[i]; break; }
-            Assert.IsNotNull(wreck);
-            float wreckBefore = wreck.Y;
+            // 船头正北 (90 deg)，正东 (Starboard) 放一艘敌船，正北前方（非侧舷）放一艘敌船
+            sim.SpawnEntity(SeaEntityKind.MerchantSchooner, 1, sim.BoatX + 210f, sim.BoatY);
+            sim.SpawnEntity(SeaEntityKind.MerchantSchooner, 1, sim.BoatX, sim.BoatY + 210f);
 
             sim.Step(0.05f, out _, out _);
-            float dOcean = sim.OceanScrollY - oceanBefore;
 
-            Assert.AreEqual(dOcean, islandBefore - sim.Scenery[0].Y, 0.01f, "群岛必须与海面 Shader 1:1 咬合滚动");
-            Assert.AreEqual(dOcean, gateBefore - sim.SeaGates[0].Y, 0.01f, "双选海门必须与海面 1:1 咬合滚动");
-            if (wreck.Alive)
-                Assert.AreEqual(dOcean, wreckBefore - wreck.Y, 0.01f, "漂浮沉船必须与海面 1:1 咬合滚动，严禁逆流打滑");
+            Assert.IsTrue(sim.StarboardHasTarget, "正东敌船必须被右舷扇形射界精准锁定");
+            Assert.IsFalse(sim.PortHasTarget, "正北船头敌船不在左舷扇区内，严禁变成无脑打飞机直射！");
+            Assert.AreEqual(3, sim.Cannonballs.Count, "Lv.2 右舷齐射必须准确打出 3 枚弧线铁炮弹");
+            Assert.Greater(sim.StarboardReloadTimer, 0.5f, "右舷开火后进入独立装填");
+            Assert.AreEqual(0f, sim.PortReloadTimer, 0.01f, "左舷未开火应保持满装填待命，鼓励玩家甩尾双舷轮射！");
         }
 
         [Test]
-        public void DirectTouchSteering_MovesBoat1To1AcrossFullOceanWidthWithoutLag()
+        public void ArcingCannonballs_SinkMerchantShipDropCratesAndMagnetPickupIntoCargo()
         {
-            var sim = new VoyageSim(new PlayerProgress(), seed: 7);
-            Assert.AreEqual(VoyagePhase.Sailing, sim.Phase, "0 秒出港必须立即进入可操海战态，禁止空海假死");
+            var sim = new VoyageSim(new PlayerProgress { WinchLevel = 4 }, seed: 303); // 5 门重炮一轮秒杀商船
+            sim.Entities.Clear();
+            sim.LootCrates.Clear();
+            sim.Cannonballs.Clear();
 
-            sim.ApplyDirectBoatDelta(260f, 110f);
-            Assert.AreEqual(260f, sim.BoatX, 0.01f, "横向应 1:1 零延迟直控战船");
-            Assert.AreEqual(VoyageSim.BoatStartY + 110f, sim.BoatY, 0.01f, "纵向应允许安全带内丝滑进退");
+            var merch = sim.SpawnEntity(SeaEntityKind.MerchantSchooner, 1, sim.BoatX + 140f, sim.BoatY);
+            Assert.IsTrue(merch.Alive);
 
-            sim.ApplyDirectBoatDelta(-900f, -600f);
-            Assert.AreEqual(-VoyageSim.BoatClampX, sim.BoatX, 0.01f, "贴边应平滑限位不卡死");
-            Assert.AreEqual(VoyageSim.BoatMinY, sim.BoatY, 0.01f);
+            // 推进 1.5s 让侧舷齐射命中击沉商船并飘出黄金战利品箱
+            for (int i = 0; i < 30; i++) sim.Step(0.05f, out _, out _);
+            Assert.IsFalse(merch.Alive, "高威侧舷重炮应击沉近距商船");
+            Assert.GreaterOrEqual(sim.MonstersKilled, 1);
+
+            // 向东开船驶过掉落箱，验证磁吸进货舱
+            sim.SetRudderInput(1f, 0f);
+            for (int i = 0; i < 40 && sim.CargoCount == 0; i++) sim.Step(0.05f, out _, out _);
+            Assert.Greater(sim.CargoCount, 0, "驶过水面漂浮箱应丝滑吸入船舱");
         }
 
         [Test]
-        public void OpeningAction_ZeroWaitMowingAndExpLevelUpDraft_WorkWithinSeconds()
+        public void HomeWharfSanctuary_AutoUnloadsCratesIntoGoldAndRepairsHullSeamlessly()
         {
-            var sim = new VoyageSim(new PlayerProgress { WinchLevel = 2 }, seed: 55);
-            int fired = 0;
-            bool reachedDraft = false;
+            var p = new PlayerProgress { Gold = 100 };
+            var sim = new VoyageSim(p, seed: 404);
+            sim.SetupForShowcase(2, VoyagePhase.Sailing); // 船已在母港卸货圈内，携带 9 个货箱
+            int initialCrates = sim.CargoCount;
+            Assert.GreaterOrEqual(initialCrates, 8);
 
-            for (int i = 0; i < 240; i++)
+            int unloadedEvents = 0;
+            for (int i = 0; i < 45; i++)
             {
                 sim.Step(0.05f, out _, out _);
                 for (int e = 0; e < sim.FrameEvents.Count; e++)
-                    if (sim.FrameEvents[e].Kind == SimEventKind.HarpoonFired) fired++;
-                if (sim.Phase == VoyagePhase.SkillDraft)
-                {
-                    reachedDraft = true;
-                    break;
-                }
+                    if (sim.FrameEvents[e].Kind == SimEventKind.CrateUnloaded) unloadedEvents++;
             }
 
-            Assert.Greater(fired, 10, "开局应立刻高频倾泻双联暖金鱼叉弹幕");
-            Assert.Greater(sim.MonstersKilled, 3, "开局数秒内即应割草斩怪爆金");
-            Assert.IsTrue(reachedDraft, "前 12 秒内应吸满首级经验弹出 3 选 1 进化卡");
-            Assert.AreEqual(3, sim.DraftOptions.Count);
+            Assert.AreEqual(0, sim.CargoCount, "停泊母港码头环应自动逐箱卸空货舱");
+            Assert.AreEqual(initialCrates, unloadedEvents, "每卸 1 箱必须发出 CrateUnloaded 事件驱动叮叮飞箱动画");
+            Assert.Greater(p.Gold, 100 + initialCrates * 200, "卸货金币应实时直接入账 PlayerProgress.Gold");
+            Assert.AreEqual(VoyagePhase.Sailing, sim.Phase, "卸货过程无缝流畅，绝不弹窗或重载场景");
         }
 
         [Test]
-        public void RogueSkillDraft_EvolvesToSuperWeaponLv4AndGrantsResumeShield()
+        public void FogLighthouseFunding_StreamsGoldIgnitesBeaconAndUnlocksSector2()
         {
-            var sim = new VoyageSim(new PlayerProgress(), seed: 88);
-            sim.SkillLevels[(int)RogueSkillId.HarpoonCannon] = 3;
-            sim.SetupForShowcase(2, VoyagePhase.SkillDraft);
+            var p = new PlayerProgress { Gold = 2500, UnlockedZoneMax = 0 };
+            var sim = new VoyageSim(p, seed: 505);
+            Assert.IsFalse(sim.IsSectorUnlocked(2));
 
-            // 模拟选中升级，验证立刻恢复 Sailing 并赠送关窗保护无敌帧！
-            Assert.AreEqual(VoyagePhase.SkillDraft, sim.Phase);
-            Assert.IsTrue(sim.ChooseDraftSkill(0));
-            Assert.AreEqual(VoyagePhase.Sailing, sim.Phase);
-            Assert.GreaterOrEqual(sim.InvulnTimer, 0.55f, "3 选 1 关窗必须赠送无敌保护帧，严防切窗暴毙");
-
-            // 验证 IAA 三项全都要
-            sim.SetupForShowcase(2, VoyagePhase.SkillDraft);
-            int sumBefore = 0;
-            for (int i = 0; i < 6; i++) sumBefore += sim.SkillLevels[i];
-            Assert.IsTrue(sim.ChooseAllDraftSkillsByAd());
-            int sumAfter = 0;
-            for (int i = 0; i < 6; i++) sumAfter += sim.SkillLevels[i];
-            Assert.GreaterOrEqual(sumAfter, sumBefore + 2, "看广告全都要应一次性升级多门武装");
-        }
-
-        [Test]
-        public void SeaBuffGates_ZeroPausePassThroughAppliesFireRateOrHealAndConsumesPair()
-        {
-            var sim = new VoyageSim(new PlayerProgress(), seed: 12);
-            sim.SetupForShowcase(1, VoyagePhase.Sailing);
-            Assert.AreEqual(2, sim.SeaGates.Count);
-
-            var leftGate = sim.SeaGates[0];
-            sim.ApplyDirectBoatDelta(leftGate.X - sim.BoatX, 200f);
-            float bonusBefore = sim.GateFireRateBonus + sim.GateDamageBonus;
-            for (int i = 0; i < 60 && (sim.GateFireRateBonus + sim.GateDamageBonus) <= bonusBefore; i++)
+            // 驶向北方雾海灯塔 (0, 240)
+            sim.SetRudderInput(0f, 1f);
+            bool lit = false;
+            for (int i = 0; i < 240 && !lit; i++)
             {
                 sim.Step(0.05f, out _, out _);
-                if (sim.Phase == VoyagePhase.SkillDraft) sim.ChooseDraftSkill(0);
+                if (sim.IsSectorUnlocked(2)) lit = true;
             }
 
-            Assert.Greater(sim.GateFireRateBonus + sim.GateDamageBonus, bonusBefore, "开船撞过左武装门应零弹窗立即生效增益");
-            Assert.AreEqual(VoyagePhase.Sailing, sim.Phase, "冲过海门绝不弹窗打断心流");
+            Assert.IsTrue(lit, "携足额金币驶入雾海灯塔圈应自动流金点亮并解锁第 2 海区");
+            Assert.AreEqual(1000, p.Gold, "点亮 ¥1,500 灯塔后应精确扣除对应金币");
+            Assert.GreaterOrEqual(p.UnlockedZoneMax, 1, "点亮海区应永久写入玩家进度");
         }
 
         [Test]
-        public void PhysicalLighthouseFork_LeftExtractsSafelyAndRightEscalatesMultiplier()
+        public void EnemyWarshipRedBroadsideTelegraph_GivesFairDodgeWindowBeforeFiring()
         {
-            // 1) 左转冲进绿光灯塔 -> 安全返航！
-            var simL = new VoyageSim(new PlayerProgress(), seed: 31);
-            simL.SetupForShowcase(1, VoyagePhase.Sailing, withFork: true);
-            simL.ApplyDirectBoatDelta(-220f, 0f);
-            for (int i = 0; i < 120 && simL.Phase == VoyagePhase.Sailing; i++)
-                simL.Step(0.05f, out _, out _);
-            Assert.AreEqual(VoyagePhase.Extracted, simL.Phase, "左转冲入绿光灯塔应立即满载安全返航");
+            var sim = new VoyageSim(new PlayerProgress(), seed: 606);
+            sim.Entities.Clear();
+            sim.Cannonballs.Clear();
+            var sloop = sim.SpawnEntity(SeaEntityKind.GhostSloop, 1, sim.BoatX + 185f, sim.BoatY);
+            sloop.HeadingDeg = 90f;
+            sloop.AttackCooldown = 0f;
 
-            // 2) 右转冲进风暴航道 -> 晋级第 2 海区倍率飙升至 ×1.8！
-            var simR = new VoyageSim(new PlayerProgress(), seed: 31);
-            simR.SetupForShowcase(1, VoyagePhase.Sailing, withFork: true);
-            simR.ApplyDirectBoatDelta(220f, 0f);
-            for (int i = 0; i < 120 && simR.CurrentStage == 1; i++)
-                simR.Step(0.05f, out _, out _);
-            Assert.AreEqual(2, simR.CurrentStage, "右转赌命深潜应无缝驶入第 2 海区");
-            Assert.AreEqual(1.8f, simR.PayoutMultiplier, 0.01f);
+            bool sawTelegraph = false;
+            bool sawEnemyVolley = false;
+            for (int i = 0; i < 40; i++)
+            {
+                sim.Step(0.05f, out _, out _);
+                if (sloop.TelegraphTimer > 0f) sawTelegraph = true;
+                for (int c = 0; c < sim.Cannonballs.Count; c++)
+                    if (sim.Cannonballs[c].IsEnemy) sawEnemyVolley = true;
+            }
+
+            Assert.IsTrue(sawTelegraph, "幽灵战舰开火前必须先亮出清晰红色侧舷蓄力预警扇");
+            Assert.IsTrue(sawEnemyVolley, "蓄力完毕后应齐射弧线敌方炮弹供玩家走位闪避");
         }
 
         [Test]
-        public void GhostGalleonAndKrakenBoss_DropMythicTreasuresAndSupportBulletHellDodge()
+        public void ArchipelagoIslandCollision_SlidesBoatCleanlyWithoutGettingStuck()
         {
-            var sim = new VoyageSim(new PlayerProgress { WinchLevel = 4 }, seed: 77);
-            sim.SetupForShowcase(3, VoyagePhase.Sailing);
+            var sim = new VoyageSim(new PlayerProgress(), seed: 707);
+            var isl = sim.Islands[0];
+            // 朝岛屿持续推舵，验证船体永远被平滑推出碰撞半径之外，不穿模不崩溃
+            sim.SetRudderInput(-1f, -0.5f);
+            for (int i = 0; i < 160; i++)
+            {
+                sim.Step(0.05f, out _, out _);
+                for (int k = 0; k < sim.Islands.Count; k++)
+                {
+                    var check = sim.Islands[k];
+                    float d = (float)Math.Sqrt((sim.BoatX - check.X) * (sim.BoatX - check.X) + (sim.BoatY - check.Y) * (sim.BoatY - check.Y));
+                    Assert.GreaterOrEqual(d, check.CollisionRadius + VoyageSim.BoatRadius - 1f, "船体严禁穿入岛屿内部");
+                }
+            }
+        }
+
+        [Test]
+        public void LiveDockShipyardUpgrade_ImmediatelyExpandsBroadsideCannonsAndCargoCap()
+        {
+            var p = new PlayerProgress { Gold = 5000, WinchLevel = 1, CargoLevel = 1, HullLevel = 1 };
+            var sim = new VoyageSim(p, seed: 808);
+            Assert.AreEqual(2, sim.BroadsideCannons);
+            Assert.AreEqual(12, sim.CargoCap);
+            Assert.AreEqual(100, sim.MaxHullHp);
+
+            Assert.IsTrue(sim.TryPurchaseShipUpgrade(ShipUpgradeType.Winch, out _, out int wLv));
+            Assert.IsTrue(sim.TryPurchaseShipUpgrade(ShipUpgradeType.CargoHold, out _, out int cLv));
+            Assert.IsTrue(sim.TryPurchaseShipUpgrade(ShipUpgradeType.Hull, out _, out int hLv));
+
+            Assert.AreEqual(2, wLv);
+            Assert.AreEqual(2, cLv);
+            Assert.AreEqual(2, hLv);
+            Assert.AreEqual(3, sim.BroadsideCannons, "升级侧舷重炮应实时增加到 3 门齐射");
+            Assert.AreEqual(18, sim.CargoCap, "升级货舱应实时扩容至 18 箱");
+            Assert.AreEqual(150, sim.MaxHullHp, "升级船甲应实时扩容至 150 HP");
+        }
+
+        [Test]
+        public void KrakenBoss_UsesTelegraphedAttacksAndActiveSonarClearsEnemyVolleys()
+        {
+            var sim = new VoyageSim(new PlayerProgress { SonarLevel = 2, WinchLevel = 3 }, seed: 909);
+            sim.SetupForShowcase(4, VoyagePhase.Sailing);
+            sim.SetRudderInput(0f, 0f);
             var boss = sim.FindActiveBoss();
-            Assert.IsNotNull(boss, "第 3 海区应压顶降临深渊巨妖王");
+            Assert.IsNotNull(boss, "第 3 海区应镇守深渊巨妖王");
 
-            // 步进至巨妖王发射扇形墨球与红圈砸击
-            for (int i = 0; i < 90 && sim.Phase == VoyagePhase.Sailing; i++)
-                sim.Step(0.05f, out _, out _);
-
-            Assert.Greater(sim.EnemyBullets.Count + sim.DangerRings.Count, 0, "深渊巨妖王应发射扇形可躲墨球或红圈触手砸击");
-        }
-
-        [Test]
-        public void ActiveSonar_ClearsEnemyBulletsAndStunsMonsters()
-        {
-            var sim = new VoyageSim(new PlayerProgress { SonarLevel = 2 }, seed: 99);
-            sim.SetupForShowcase(3, VoyagePhase.Sailing);
-            sim.EnemyBullets.Add(new EnemyBullet { Id = 999, X = 0f, Y = 0f, Vx = 0f, Vy = -300f, Radius = 18f, Life = 3f, Alive = true });
-
-            Assert.IsTrue(sim.TryTriggerSonarPulse(out int hitCnt, out int clearedBullets));
-            Assert.GreaterOrEqual(hitCnt, 1);
-            Assert.GreaterOrEqual(clearedBullets, 1, "重击声呐必须一键清屏敌方墨球弹幕");
-            Assert.AreEqual(0, sim.EnemyBullets.Count);
-        }
-
-        [Test]
-        public void SinkingRescue_CargoFullOverflowAd_AndBlackMarketAppraisalCommit_WorkEndToEnd()
-        {
-            var p = new PlayerProgress { CargoLevel = 1 };
-            var sim = new VoyageSim(p, seed: 2026);
-            sim.SetupForShowcase(3, VoyagePhase.Sailing);
-
-            // 验证沉船复活（清空场上 BOSS 防止超武提前斩杀结算，纯测连吃 5 发墨球触发濒死复活！）
-            sim.Monsters.Clear();
-            for (int i = 0; i < 12 && sim.Phase != VoyagePhase.SinkingRescue; i++)
+            bool sawBossAttack = false;
+            for (int i = 0; i < 60; i++)
             {
-                if (sim.Phase == VoyagePhase.SkillDraft) sim.ChooseDraftSkill(0);
-                sim.EnemyBullets.Add(new EnemyBullet { Id = 1000 + i, X = sim.BoatX, Y = sim.BoatY, Radius = 44f, Life = 2f, Alive = true });
-                for (int s = 0; s < 22 && sim.Phase != VoyagePhase.SinkingRescue; s++)
+                sim.Step(0.05f, out _, out _);
+                if (sim.DangerRings.Count > 0) sawBossAttack = true;
+                for (int c = 0; c < sim.Cannonballs.Count; c++)
+                    if (sim.Cannonballs[c].IsEnemy) sawBossAttack = true;
+            }
+            Assert.IsTrue(sawBossAttack, "巨妖王应施放红圈触手砸击或弧线墨球");
+
+            sim.Cannonballs.Add(new CannonballProjectile
+            {
+                Id = 9999, IsEnemy = true, IsInkBall = true,
+                StartX = sim.BoatX + 120f, StartY = sim.BoatY, TargetX = sim.BoatX, TargetY = sim.BoatY,
+                X = sim.BoatX + 120f, Y = sim.BoatY, Duration = 1f, Damage = 20, Alive = true
+            });
+            Assert.IsTrue(sim.TryTriggerSonarPulse(out int hits, out int cleared));
+            Assert.GreaterOrEqual(cleared, 1, "重击声呐必须一键清屏周边敌方炮弹与墨球");
+            Assert.GreaterOrEqual(hits, 1);
+        }
+
+        [Test]
+        public void SinkingRescueAndBlackMarketAppraisal_WorkEndToEndWithLockedChestPry()
+        {
+            var p = new PlayerProgress { Gold = 500, HullLevel = 1 };
+            var sim = new VoyageSim(p, seed: 2026);
+            sim.SetupForShowcase(4, VoyagePhase.Sailing);
+
+            // 模拟连吃敌方重炮击沉进入 SinkingRescue -> 满血护航拖回母港
+            sim.Entities.Clear();
+            for (int k = 0; k < 8 && sim.Phase != VoyagePhase.SinkingRescue; k++)
+            {
+                sim.Cannonballs.Add(new CannonballProjectile
                 {
+                    Id = 7000 + k, IsEnemy = true,
+                    StartX = sim.BoatX, StartY = sim.BoatY, TargetX = sim.BoatX, TargetY = sim.BoatY,
+                    X = sim.BoatX, Y = sim.BoatY, Elapsed = 0.45f, Duration = 0.50f,
+                    Damage = 40, SplashRadius = 60f, Alive = true
+                });
+                for (int s = 0; s < 18 && sim.Phase != VoyagePhase.SinkingRescue; s++)
                     sim.Step(0.05f, out _, out _);
-                    if (sim.Phase == VoyagePhase.SkillDraft) sim.ChooseDraftSkill(0);
-                }
             }
             Assert.AreEqual(VoyagePhase.SinkingRescue, sim.Phase);
             Assert.IsTrue(sim.ApplyAdRescueRevive());
             Assert.AreEqual(VoyagePhase.Sailing, sim.Phase);
             Assert.AreEqual(sim.MaxHullHp, sim.HullHp);
 
-            // 验证返航上秤撬锁与倍率入账
+            // 黑市鉴宝 + 撬锁秘箱 + 双倍竞拍入账
             sim.ForceExtractForTest();
             var report = sim.BuildAppraisalReport();
-            Assert.AreEqual(3, report.WavesCleared);
-            Assert.AreEqual(3.0f, report.WavePayoutMultiplier, 0.01f);
-            Assert.Greater(report.FinalPayout, 15000);
-
+            Assert.Greater(report.Lines.Count, 0);
             int chestIdx = -1;
-            for (int i = 0; i < report.Lines.Count; i++) if (report.Lines[i].IsLockedChest) { chestIdx = i; break; }
+            for (int i = 0; i < report.Lines.Count; i++)
+                if (report.Lines[i].IsLockedChest) { chestIdx = i; break; }
             Assert.GreaterOrEqual(chestIdx, 0);
             Assert.IsTrue(sim.PryOpenLockedChest(report, chestIdx));
+            report.DoubledByAd = true;
 
             int goldBefore = p.Gold;
             int paid = sim.CommitAppraisalToProgress(report);
-            Assert.AreEqual(goldBefore + paid, p.Gold);
+            Assert.Greater(paid, 20000);
+            Assert.Greater(p.Gold, goldBefore);
         }
     }
 }

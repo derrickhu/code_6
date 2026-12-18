@@ -7,89 +7,62 @@ using UnityEngine.UI;
 namespace BlueDiver.Game
 {
     /// <summary>
-    /// 《暗潮摸金船》v7.0 暂停高光抉择弹窗集（Partial 2/2）：
-    /// - 彻底清除旧版下半屏 46% 静态格子！战斗期 0 常驻格盘；
-    /// - 仅在满经验升级（3 选 1 超武进化）、秘宝宝舱满爆传世大红（IAA 应急金网 +3 槽）、以及船体破裂（IAA 满血复活）时暂停弹出统一暗海铜木高质感卡片！
+    /// 《暗潮摸金船》v8.0 海上无缝船坞改装弹窗 & 船毁护金复活弹窗（Partial 2/2）：
+    /// - 卸完货点一下右下「船坞改装」，不用切回主城即可当场升级【侧舷重炮 2→6 门】【秘宝货舱】【钢铁船甲】【破浪风帆】【重击声呐】；
+    /// - 全暗海铜木高对比风格，弹出时隐藏底层战斗 HUD 与血条，杜绝任何跨层文本碰撞！
     /// </summary>
     public sealed partial class VoyageSeaView
     {
-        // 1) 升级肉鸽 3 选 1 进化弹窗（全局暂停，1 秒拍选即刻爽炸！）
-        GameObject _skillDraftModal;
-        Text _draftHeaderText;
-        RectTransform _draftCardsRoot;
-        Button _draftAllAdBtn;
+        GameObject _dockShipyardModal;
+        Text _dockGoldText;
+        RectTransform _dockRowsRoot;
 
-        // 2) 宝舱已满又爆大红抉择弹窗（IAA #2：应急金网 +3 槽全都要 vs 替换最便宜）
-        GameObject _cargoFullModal;
-        Image _cargoFullIcon;
-        Text _cargoFullDesc;
-
-        // 3) 沉船满血护金复活弹窗（IAA #1）
         GameObject _rescueModal;
         Text _rescueDescText;
 
         void BuildPausedOverlays()
         {
-            BuildSkillDraftModal();
-            BuildCargoFullModal();
+            BuildDockShipyardModal();
             BuildSinkingRescueModal();
         }
 
-        void BuildSkillDraftModal()
+        void BuildDockShipyardModal()
         {
-            var bg = UiKit.CreatePanel("SkillDraftModal", transform, new Color(0.02f, 0.05f, 0.09f, 0.84f), false);
+            var bg = UiKit.CreatePanel("DockShipyardModal", transform, new Color(0.02f, 0.05f, 0.09f, 0.84f), false);
             UiKit.Stretch(bg.rectTransform);
-            _skillDraftModal = bg.gameObject;
+            var bgBtn = bg.gameObject.AddComponent<Button>();
+            bgBtn.targetGraphic = bg;
+            bgBtn.onClick.AddListener(CloseDockShipyardModal);
+            _dockShipyardModal = bg.gameObject;
 
-            var card = UiKit.CreateSkinPanel("DraftCard", bg.transform, "UI/ui_hud_dark_plate", Color.white, true);
-            card.rectTransform.SetAnchors(0.045f, 0.16f, 0.955f, 0.84f);
+            var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_panel_maritime", Color.white, true);
+            card.rectTransform.SetAnchors(0.05f, 0.11f, 0.95f, 0.88f);
             UiKit.AttachModalPop(card.gameObject);
 
-            var rib = UiKit.CreateSkinPanel("Ribbon", card.transform, "UI/ui_banner_warm", Color.white, true);
-            rib.raycastTarget = false;
-            rib.rectTransform.SetAnchors(0.08f, 0.92f, 0.92f, 1.03f);
-            _draftHeaderText = UiKit.CreateText("Txt", rib.transform, "战船升级 · 选择武装进化", 30, UiKit.InkDark, TextAnchor.MiddleCenter, true, false);
-            UiKit.Stretch(_draftHeaderText.rectTransform, 24f, 6f, 24f, 4f);
+            UiKit.CreateRibbonHeader(card.transform, "海 上 船 坞 实 时 改 装", "UI/ui_banner_warm");
+            UiKit.CreateCloseOctagon(card.transform, CloseDockShipyardModal);
 
-            _draftCardsRoot = UiKit.CreateRect("CardsRoot", card.transform);
-            _draftCardsRoot.SetAnchors(0.045f, 0.19f, 0.955f, 0.88f);
+            _dockGoldText = UiKit.CreateText("GoldBal", card.transform, "可用金币：¥450", 28,
+                UiKit.InkCaramel, TextAnchor.MiddleCenter, true, false);
+            _dockGoldText.rectTransform.SetAnchors(0.06f, 0.855f, 0.94f, 0.910f);
 
-            // 底部唯一 IAA 激励加码按钮：看视频 3 项神技全都要！
-            _draftAllAdBtn = UiKit.CreateAdButton("DraftAllAdBtn", card.transform, "三项武装全都要！", false, 28, OnClickDraftAllByAd);
-            _draftAllAdBtn.GetComponent<RectTransform>().SetAnchors(0.06f, 0.045f, 0.94f, 0.155f);
+            _dockRowsRoot = UiKit.CreateRect("RowsRoot", card.transform);
+            _dockRowsRoot.SetAnchors(0.045f, 0.135f, 0.955f, 0.845f);
 
-            _skillDraftModal.SetActive(false);
-        }
+            var backHubBtn = UiKit.CreateSkinButton("BackHarborBtn", card.transform, "UI/ui_btn_ocean",
+                "返回主城码头", UiKit.BrightIvory, 26, () =>
+                {
+                    CloseDockShipyardModal();
+                    _app.Save();
+                    _app.ShowHarborHub();
+                });
+            backHubBtn.GetComponent<RectTransform>().SetAnchors(0.06f, 0.032f, 0.48f, 0.112f);
 
-        void BuildCargoFullModal()
-        {
-            var bg = UiKit.CreatePanel("CargoFullModal", transform, new Color(0.02f, 0.05f, 0.09f, 0.86f), false);
-            UiKit.Stretch(bg.rectTransform);
-            _cargoFullModal = bg.gameObject;
+            var resumeBtn = UiKit.CreateSkinButton("ResumeSeaBtn", card.transform, "UI/ui_btn_jade",
+                "继续航行开炮", UiKit.BrightIvory, 28, CloseDockShipyardModal);
+            resumeBtn.GetComponent<RectTransform>().SetAnchors(0.52f, 0.032f, 0.94f, 0.112f);
 
-            var card = UiKit.CreateSkinPanel("Card", bg.transform, "UI/ui_hud_dark_plate", Color.white, true);
-            card.rectTransform.SetAnchors(0.06f, 0.25f, 0.94f, 0.75f);
-            UiKit.AttachModalPop(card.gameObject);
-
-            UiKit.CreateRibbonHeader(card.transform, "秘 宝 爆 舱 · 传 世 大 红 ！", "UI/ui_banner_warm");
-
-            _cargoFullIcon = UiKit.CreateImage("LootIcon", card.transform, UiKit.LoadArtSprite("Sprites/loot_dragon_pearl"));
-            _cargoFullIcon.raycastTarget = false;
-            _cargoFullIcon.preserveAspect = true;
-            _cargoFullIcon.rectTransform.SetAnchors(0.32f, 0.55f, 0.68f, 0.86f);
-
-            _cargoFullDesc = UiKit.CreateText("Desc", card.transform, "秘宝宝舱已满！\n是否展开应急金网 +3 宝位全带回港？", 27,
-                UiKit.BrightIvory, TextAnchor.MiddleCenter, true, true);
-            _cargoFullDesc.rectTransform.SetAnchors(0.06f, 0.36f, 0.94f, 0.54f);
-
-            var adBtn = UiKit.CreateAdButton("ExpandNetBtn", card.transform, "展开应急金网 +3 宝位！", false, 28, OnClickExpandNetAd);
-            adBtn.GetComponent<RectTransform>().SetAnchors(0.06f, 0.18f, 0.94f, 0.33f);
-
-            var swapBtn = UiKit.CreateSkinButton("SwapBtn", card.transform, "UI/Studio/Pills/pill_obsidian",
-                "替换舱内最便宜战利品", UiKit.BrightGold, 25, OnClickSwapCheapest);
-            swapBtn.GetComponent<RectTransform>().SetAnchors(0.14f, 0.05f, 0.86f, 0.145f);
-
-            _cargoFullModal.SetActive(false);
+            _dockShipyardModal.SetActive(false);
         }
 
         void BuildSinkingRescueModal()
@@ -102,7 +75,7 @@ namespace BlueDiver.Game
             card.rectTransform.SetAnchors(0.06f, 0.27f, 0.94f, 0.74f);
             UiKit.AttachModalPop(card.gameObject);
 
-            UiKit.CreateRibbonHeader(card.transform, "船 体 破 裂 · 宝 物 危 急 ！", "UI/ui_banner_crimson");
+            UiKit.CreateRibbonHeader(card.transform, "战 船 进 水 · 宝 物 危 急 ！", "UI/ui_banner_crimson");
 
             var krakenIc = UiKit.CreateImage("Kraken", card.transform, UiKit.LoadArtSprite("Sprites/sea_kraken"));
             krakenIc.raycastTarget = false;
@@ -110,171 +83,142 @@ namespace BlueDiver.Game
             krakenIc.rectTransform.SetAnchors(0.32f, 0.56f, 0.68f, 0.86f);
 
             _rescueDescText = UiKit.CreateText("Desc", card.transform,
-                "战船遭狂潮重创即将沉没！\n满舱大红即将沉海归零！", 27,
+                "战船遭重炮击伤即将沉没！\n船上战利品与传世大红即将沉海！", 27,
                 UiKit.BrightIvory, TextAnchor.MiddleCenter, true, true);
             _rescueDescText.rectTransform.SetAnchors(0.06f, 0.36f, 0.94f, 0.55f);
 
-            var rescueBtn = UiKit.CreateAdButton("RescueBtn", card.transform, "满血复活 · 震碎全屏怪潮！", false, 29, OnClickRescueReviveAd);
+            var rescueBtn = UiKit.CreateAdButton("RescueBtn", card.transform, "满血护航拖回母港！", false, 29, OnClickRescueReviveAd);
             rescueBtn.GetComponent<RectTransform>().SetAnchors(0.06f, 0.18f, 0.94f, 0.33f);
 
             var abandonBtn = UiKit.CreateSkinButton("AbandonBtn", card.transform, "UI/Studio/Pills/pill_obsidian",
-                "放弃战利品返港（仅领 ¥300 救济）", UiKit.BrightGold, 24, OnClickAbandonAtSea);
+                "放弃货舱返港（领 ¥300 救济）", UiKit.BrightGold, 24, OnClickAbandonAtSea);
             abandonBtn.GetComponent<RectTransform>().SetAnchors(0.12f, 0.05f, 0.88f, 0.145f);
 
             _rescueModal.SetActive(false);
+        }
+
+        public void OpenDockShipyardModal()
+        {
+            if (_sim == null) return;
+            AudioManager.Instance?.PlayClick();
+            _sim.SetRudderInput(0f, 0f);
+            _sim.SetPhaseModal(VoyagePhase.DockShipyard);
+            _lastSyncedPhase = _sim.Phase;
+            SyncOverlayVisibility();
+        }
+
+        public void CloseDockShipyardModal()
+        {
+            if (_sim == null) return;
+            if (_sim.Phase == VoyagePhase.DockShipyard)
+            {
+                _sim.SetPhaseModal(VoyagePhase.Sailing);
+                _lastSyncedPhase = _sim.Phase;
+                SyncOverlayVisibility();
+            }
         }
 
         public void SyncOverlayVisibility()
         {
             if (_sim == null) return;
             bool sailing = _sim.Phase == VoyagePhase.Sailing;
-            bool inDraft = _sim.Phase == VoyagePhase.SkillDraft;
-            bool inFull = _sim.Phase == VoyagePhase.CargoFull;
+            bool inYard = _sim.Phase == VoyagePhase.DockShipyard;
             bool inRescue = _sim.Phase == VoyagePhase.SinkingRescue;
 
-            _skillDraftModal.SetActive(inDraft);
-            _cargoFullModal.SetActive(inFull);
+            _dockShipyardModal.SetActive(inYard);
             _rescueModal.SetActive(inRescue);
 
-            // 弹出暂停抉择卡时收起底层战斗 HUD 与船尾血条/浮雷，画面更纯粹且零跨层重叠！
             if (_safeTopHud != null) _safeTopHud.gameObject.SetActive(sailing);
-            if (_treasureBeltRt != null) _treasureBeltRt.gameObject.SetActive(sailing);
+            if (_shipyardBtnRoot != null) _shipyardBtnRoot.gameObject.SetActive(sailing);
             if (_sonarBtnRoot != null) _sonarBtnRoot.gameObject.SetActive(sailing);
             if (_boatHpRoot != null) _boatHpRoot.gameObject.SetActive(sailing);
+            if (_landmarkLayer != null) _landmarkLayer.gameObject.SetActive(sailing);
+            if (_entityLayer != null) _entityLayer.gameObject.SetActive(sailing);
+            if (_worldFxLayer != null) _worldFxLayer.gameObject.SetActive(sailing);
             if (!sailing)
             {
                 if (_bannerPillBg != null) _bannerPillBg.gameObject.SetActive(false);
-                for (int i = 0; i < _orbitMineImgs.Count; i++) _orbitMineImgs[i].gameObject.SetActive(false);
-            }
-
-            if (inDraft) RebuildSkillDraftCards();
-            if (inFull && _sim.PendingOverflowTreasure != null)
-            {
-                var p = _sim.PendingOverflowTreasure;
-                _cargoFullIcon.sprite = UiKit.LoadArtSprite("Sprites/" + p.Def.SpriteName);
-                _cargoFullDesc.text = $"爆出【{p.Def.Name}】¥{p.EstimatedValue:N0}！\n当前 {_sim.TreasureCap} 格秘宝宝舱已满，展开应急金网全都要？";
-            }
-            if (inRescue)
-                _rescueDescText.text = $"战船在【{_sim.GetStageTitle(_sim.CurrentStage)}】遭重创！\n本局 ¥{_sim.ComputeProjectedCashOutGold():N0} 满舱战利品即将沉海！";
-
-            if (_sim.Phase != VoyagePhase.Sailing)
-            {
-                _dragActive = false;
-                _activePointerId = -999;
+                if (_compassRoot != null) _compassRoot.gameObject.SetActive(false);
+                if (_wharfAppraiseBtnRoot != null) _wharfAppraiseBtnRoot.gameObject.SetActive(false);
+                if (_joyRoot != null) _joyRoot.gameObject.SetActive(false);
+                _joyDragging = false;
+                _joyPointerId = -999;
                 for (int i = 0; i < _floatLabelPool.Count; i++) _floatLabelPool[i].Txt.gameObject.SetActive(false);
+                if (_wharfUnloadComboTxt != null) _wharfUnloadComboTxt.gameObject.SetActive(false);
             }
+
+            if (inYard) RebuildDockShipyardRows();
+            if (inRescue)
+                _rescueDescText.text = $"战船在【{_sim.GetSectorTitle(_sim.CurrentSector)}】遭重创！\n船上 ¥{_sim.ComputeProjectedCashOutGold():N0} 战利品即将沉海！";
         }
 
-        void RebuildSkillDraftCards()
+        void RebuildDockShipyardRows()
         {
-            if (_sim == null || _draftCardsRoot == null) return;
-            _draftHeaderText.text = $"Lv.{_sim.RunLevel} 武装进化 · 3 选 1";
-            for (int i = _draftCardsRoot.childCount - 1; i >= 0; i--) Destroy(_draftCardsRoot.GetChild(i).gameObject);
+            if (_sim == null || _dockRowsRoot == null) return;
+            var p = _sim.Progress;
+            _dockGoldText.text = $"可用金币：¥{p.Gold:N0}   ·   当前侧舷 {_sim.BroadsideCannons} 炮";
 
-            int cnt = _sim.DraftOptions.Count;
-            if (cnt == 0) return;
-            float gap = 0.032f;
-            float rowH = (1f - gap * (cnt - 1)) / cnt;
+            for (int i = _dockRowsRoot.childCount - 1; i >= 0; i--)
+                Destroy(_dockRowsRoot.GetChild(i).gameObject);
 
-            for (int i = 0; i < cnt; i++)
+            ShipUpgradeType[] order =
             {
-                int idx = i;
-                var opt = _sim.DraftOptions[i];
+                ShipUpgradeType.Winch,
+                ShipUpgradeType.CargoHold,
+                ShipUpgradeType.Hull,
+                ShipUpgradeType.Engine,
+                ShipUpgradeType.Sonar,
+            };
+
+            float gap = 0.018f;
+            float rowH = (1f - gap * (order.Length - 1)) / order.Length;
+
+            for (int i = 0; i < order.Length; i++)
+            {
+                var ut = order[i];
+                int lv = p.GetUpgradeLevel(ut);
+                int cost = lv < 5 ? GameDefs.GetUpgradeCost(ut, lv) : 0;
+                bool canAfford = cost > 0 && p.Gold >= cost;
+
                 float y1 = 1f - i * (rowH + gap);
                 float y0 = y1 - rowH;
+                var row = UiKit.CreateSkinPanel("DockRow_" + ut, _dockRowsRoot,
+                    canAfford ? "UI/ui_card_gold" : "UI/ui_card_cream", Color.white, true);
+                row.rectTransform.SetAnchors(0f, y0, 1f, y1);
 
-                Color cardTint = opt.IsSuperEvolution ? new Color(1f, 0.78f, 0.52f, 1f) : new Color(0.82f, 0.88f, 0.94f, 1f);
-                var rowBg = UiKit.CreateSkinPanel("DraftOpt_" + i, _draftCardsRoot, "UI/ui_cargo_slot_gold", cardTint, true);
-                rowBg.rectTransform.SetAnchors(0f, y0, 1f, y1);
-                var btn = rowBg.gameObject.AddComponent<Button>();
-                btn.targetGraphic = rowBg;
-                btn.onClick.AddListener(() => OnClickChooseDraft(idx));
+                var title = UiKit.CreateText("Title", row.transform,
+                    $"{GameDefs.GetUpgradeTitle(ut)}   Lv.{lv}/5", 29, UiKit.InkDark, TextAnchor.MiddleLeft, true, false);
+                title.rectTransform.SetAnchors(0.045f, 0.52f, 0.66f, 0.92f);
 
-                // 左侧大图标槽
-                var iconBox = UiKit.CreateSkinPanel("IcBox", rowBg.transform, "UI/ui_cargo_slot", Color.white, true);
-                iconBox.raycastTarget = false;
-                iconBox.rectTransform.SetAnchors(0.03f, 0.12f, 0.25f, 0.88f);
-                var ic = UiKit.CreateImage("Icon", iconBox.transform, UiKit.LoadArtSprite(opt.IconArt));
-                ic.raycastTarget = false;
-                ic.preserveAspect = true;
-                UiKit.Stretch(ic.rectTransform, 8f, 8f, 8f, 8f);
+                var desc = UiKit.CreateText("Desc", row.transform,
+                    GameDefs.GetUpgradeBenefitDesc(ut, lv), 24, UiKit.InkSub, TextAnchor.MiddleLeft, true, false);
+                desc.rectTransform.SetAnchors(0.045f, 0.10f, 0.66f, 0.50f);
 
-                // 右侧清晰高对比标题 + 效果 + 等级徽章
-                var titleTxt = UiKit.CreateText("Title", rowBg.transform, opt.Title, 30,
-                    opt.IsSuperEvolution ? UiKit.BrightGold : UiKit.BrightIvory, TextAnchor.MiddleLeft, true, true);
-                titleTxt.rectTransform.SetAnchors(0.28f, 0.52f, 0.78f, 0.90f);
-
-                var descTxt = UiKit.CreateText("Desc", rowBg.transform, opt.Desc, 24,
-                    new Color(0.92f, 0.97f, 1f, 1f), TextAnchor.MiddleLeft, true, true);
-                descTxt.rectTransform.SetAnchors(0.28f, 0.12f, 0.96f, 0.52f);
-
-                string badgeStr = opt.IsSuperEvolution ? "超武!" : $"Lv.{opt.NextLevel}";
-                string badgeSkin = opt.IsSuperEvolution ? "UI/Studio/Pills/pill_crimson" : "UI/Studio/Pills/pill_jade";
-                var badge = UiKit.CreateSkinPanel("LvBadge", rowBg.transform, badgeSkin, Color.white, true);
-                badge.raycastTarget = false;
-                badge.rectTransform.SetAnchors(0.79f, 0.56f, 0.965f, 0.88f);
-                var bTxt = UiKit.CreateText("Txt", badge.transform, badgeStr, 23, UiKit.BrightGold, TextAnchor.MiddleCenter, true, true);
-                UiKit.Stretch(bTxt.rectTransform, 4f, 0f, 4f, 0f);
-            }
-        }
-
-        void OnClickChooseDraft(int idx)
-        {
-            if (_sim == null) return;
-            if (_sim.ChooseDraftSkill(idx))
-            {
-                AudioManager.Instance?.PlaySfx("sfx_grid_snap", 0.92f);
-                AudioManager.Instance?.PlaySfx("sfx_upgrade_levelup", 0.94f);
-                PlatformService.VibrateMedium();
-                _lastSyncedPhase = _sim.Phase;
-                SyncOverlayVisibility();
-            }
-        }
-
-        void OnClickDraftAllByAd()
-        {
-            if (_sim == null) return;
-            _app.RequestRewardedAd("draft_all_three", "正在为战船加装全部三项核心武装...", () =>
-            {
-                if (_sim.ChooseAllDraftSkillsByAd())
+                var btn = UiKit.CreatePriceButton("BuyBtn", row.transform, "升级", cost, canAfford, () =>
                 {
-                    AudioManager.Instance?.PlayHighReward("sfx_fanfare", 0.96f);
-                    PlatformService.VibrateMedium();
-                    _lastSyncedPhase = _sim.Phase;
-                    SyncOverlayVisibility();
-                }
-            });
-        }
-
-        void OnClickExpandNetAd()
-        {
-            if (_sim == null) return;
-            _app.RequestRewardedAd("cargo_basket", "正在展开船舷应急金网 (+3 宝位)...", () =>
-            {
-                if (_sim.ResolveCargoFullExpandByAd())
-                {
-                    AudioManager.Instance?.PlayHighReward("sfx_upgrade_levelup", 0.96f);
-                    _lastTreasureBeltCount = -1;
-                    _lastSyncedPhase = _sim.Phase;
-                    SyncOverlayVisibility();
-                }
-            });
-        }
-
-        void OnClickSwapCheapest()
-        {
-            if (_sim == null) return;
-            _sim.ResolveCargoFullSwapCheapest();
-            AudioManager.Instance?.PlaySfx("sfx_grid_snap", 0.85f);
-            _lastTreasureBeltCount = -1;
-            _lastSyncedPhase = _sim.Phase;
-            SyncOverlayVisibility();
+                    if (_sim.TryPurchaseShipUpgrade(ut, out _, out int newLv))
+                    {
+                        AudioManager.Instance?.PlaySfx("sfx_upgrade_levelup", 0.94f);
+                        PlatformService.VibrateMedium();
+                        _app.Save();
+                        RebuildDockShipyardRows();
+                        UiKit.SpawnFloatingToast($"{GameDefs.GetUpgradeTitle(ut)} Lv.{newLv}！", new Vector2(0f, 180f),
+                            UiKit.BrightGold, 34);
+                    }
+                    else
+                    {
+                        UiKit.SpawnFloatingToast("金币不足 · 击沉商船回港卸货！", new Vector2(0f, 120f),
+                            new Color(1f, 0.78f, 0.42f), 26);
+                    }
+                });
+                btn.GetComponent<RectTransform>().SetAnchors(0.67f, 0.14f, 0.96f, 0.86f);
+            }
         }
 
         void OnClickRescueReviveAd()
         {
             if (_sim == null) return;
-            _app.RequestRewardedAd("rescue_revive", "紧急修复船体并发射清屏声呐...", () =>
+            _app.RequestRewardedAd("rescue_revive", "紧急抢修船甲并护送全舱宝物返港...", () =>
             {
                 if (_sim.ApplyAdRescueRevive())
                 {

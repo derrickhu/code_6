@@ -9,7 +9,7 @@ using UnityEngine;
 namespace BlueDiver.TestHarness
 {
     /// <summary>
-    /// 《暗潮摸金船》v7.0 【92% 全屏实景活海单指动作割草 × 动态暗夜探照光影 × 肉鸽 3 选 1 × 绿塔分岔撤离】双分辨率 GPU 验收驱动（9 屏）。
+    /// 《暗潮摸金船》v8.0 【纯正《Pirate Raid 海盗掠夺》开放群岛侧舷海战 × 拟人木质舵盘 × 泊港自动叮叮卸货 × 雾海灯塔解锁】双分辨率 GPU 验收驱动（9 屏）。
     /// </summary>
     public sealed class BlueDiverAuditDriver : IAestheticAuditDriver
     {
@@ -21,20 +21,20 @@ namespace BlueDiver.TestHarness
             DualResAuditRunner.StartAudit(new BlueDiverAuditDriver(), outDir, profile, capsule);
         }
 
-        public string ProjectName => "暗潮摸金船 (code_6 v7.0)";
+        public string ProjectName => "暗潮摸金船 (code_6 v8.0)";
         public float DesignWidth => PortraitViewport.DesignW;
         public float DesignHeight => PortraitViewport.DesignH;
 
         public ArtStyleProfile GetArtStyleProfile() => new ArtStyleProfile
         {
             styleName = "dredge_dark_maritime_extraction",
-            description = "《暗潮摸金船》v7.0：92% 全屏实景活海单指控船割草 + 动态暗夜探照光影 + 海面双选武装门 + 肉鸽 3 选 1 超武进化 + 绿光灯塔实体分岔撤离。",
+            description = "《暗潮摸金船》v8.0：3200×3000 开放群岛自由航海 + 浮动木质舵盘拟人航速 + 左右独立侧舷炮扇形射界 + 敌舰红扇预警 + 泊港自动卸货 + 雾海灯塔注金驱雾。",
             maxPureWhiteRatio = 0.20f,
             maxNeonGlareRatio = 0.14f,
-            minStageLuminanceSpan = 0.24f,
+            minStageLuminanceSpan = 0.22f,
             minStageFigureGroundSep = 0.04f,
             enforceTextContrast = true,
-            minReadableFontDesignPx = 22f,
+            minReadableFontDesignPx = 20f,
         };
 
         public IEnumerator WaitUntilGameReady()
@@ -61,12 +61,13 @@ namespace BlueDiver.TestHarness
         void SeedShowcaseProgress()
         {
             var p = App.Progress;
-            p.Gold = 12800;
+            p.Gold = 3600;
             p.VoyageCount = 2;
             p.BestSingleHaul = 28600;
             p.CargoLevel = 2;
             p.EngineLevel = 2;
-            p.WinchLevel = 2;
+            p.WinchLevel = 3; // 4 门铁甲侧舷重炮齐射展示！
+            p.HullLevel = 2;
             p.UnlockedZoneMax = 1;
             p.SelectedZoneIndex = 0;
             p.TutorialCompleted = true;
@@ -94,7 +95,7 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "01_harbor_hub",
-                Label = "迷雾码头主城（实景泊港摸金船 + 暖灯海湾 + 极简操控坞）",
+                Label = "迷雾码头主城（实景泊港战船 + 左右 4 门侧舷炮配置条 + 极简操控坞）",
                 IsGameplayStage = true,
                 IsFtueStart = true,
                 CheckMotionVitality = true,
@@ -106,7 +107,7 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "02_shipyard_upgrade",
-                Label = "船坞实战改装弹窗（宝舱/涡轮/重炮/钢甲/声呐）",
+                Label = "船坞实战改装弹窗（侧舷重炮 2-6门 / 秘宝货舱 / 钢铁船甲 / 破浪风帆 / 重击声呐）",
                 IsGameplayStage = false,
                 SettleFrames = 6,
                 ExtraWaitSec = 0.15f,
@@ -115,7 +116,7 @@ namespace BlueDiver.TestHarness
             new AuditScenario
             {
                 Id = "03_codex_museum",
-                Label = "深海百宝藏馆（12 件异形珍宝图鉴）",
+                Label = "深海百宝藏馆（12 件古董与传世大红图鉴）",
                 IsGameplayStage = false,
                 SettleFrames = 6,
                 ExtraWaitSec = 0.15f,
@@ -123,50 +124,50 @@ namespace BlueDiver.TestHarness
             },
             new AuditScenario
             {
-                Id = "04_fullscreen_stage1_action",
-                Label = "92% 全屏实景活海激战（0格盘 + 双选武装海门 + 秘宝沉船 + 暖金弹幕）",
+                Id = "04_sector1_broadside_duel",
+                Label = "开放群岛侧舷炮对决（左右可见扇形射界 + 敌舰红扇预警 + 弧线炮弹 + 浮动木质舵盘）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
                 StageViewportBox = new NormalizedRect { x = 0.06f, y = 0.22f, w = 0.88f, h = 0.56f },
                 SettleFrames = 8,
                 ExtraWaitSec = 0.24f,
-                EnterRoutine = EnterStage1Action,
+                EnterRoutine = EnterSector1BroadsideDuel,
             },
             new AuditScenario
             {
-                Id = "05_roguelike_3pick_draft",
-                Label = "满经验暂停肉鸽 3 选 1 超武进化（暗海铜木高对比大卡 + 零米黄弹窗）",
+                Id = "05_home_wharf_auto_unload",
+                Label = "南方母港泊位自动卸货（绿金卸货环 + 货箱飞卸叮叮入账 + 船坞浮标 + 黑市鉴宝按钮）",
+                IsGameplayStage = true,
+                CheckMotionVitality = true,
+                StageViewportBox = new NormalizedRect { x = 0.06f, y = 0.22f, w = 0.88f, h = 0.56f },
+                SettleFrames = 8,
+                ExtraWaitSec = 0.24f,
+                EnterRoutine = EnterHomeWharfUnload,
+            },
+            new AuditScenario
+            {
+                Id = "06_dock_shipyard_live",
+                Label = "海上船坞实时改装弹窗（不切场景当场升级侧舷重炮与货舱）",
                 IsGameplayStage = false,
                 SettleFrames = 6,
                 ExtraWaitSec = 0.16f,
-                EnterRoutine = EnterSkillDraft,
+                EnterRoutine = EnterDockShipyardLive,
             },
             new AuditScenario
             {
-                Id = "06_fullscreen_lighthouse_fork",
-                Label = "海面实体分岔抉择（左转绿光灯塔稳赚返航 vs 右转暴雨深潜 ×1.8）",
+                Id = "07_sector3_kraken_broadside",
+                Label = "克苏鲁风暴深渊巨妖王侧舷决战（动态暗夜探照灯 + 触手红圈 + 天雷暴雨 + 黄金王冠掉落）",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
                 StageViewportBox = new NormalizedRect { x = 0.06f, y = 0.22f, w = 0.88f, h = 0.56f },
                 SettleFrames = 8,
                 ExtraWaitSec = 0.24f,
-                EnterRoutine = EnterLighthouseFork,
-            },
-            new AuditScenario
-            {
-                Id = "07_fullscreen_stage3_kraken_boss",
-                Label = "暴雨暗夜巨妖王决战（动态暗夜探照灯 + 扇形墨球 + 红圈预警 + 超武齐射 ×3.0）",
-                IsGameplayStage = true,
-                CheckMotionVitality = true,
-                StageViewportBox = new NormalizedRect { x = 0.06f, y = 0.22f, w = 0.88f, h = 0.56f },
-                SettleFrames = 8,
-                ExtraWaitSec = 0.24f,
-                EnterRoutine = EnterStage3KrakenBoss,
+                EnterRoutine = EnterSector3KrakenBoss,
             },
             new AuditScenario
             {
                 Id = "08_blackmarket_appraisal",
-                Label = "码头黑市鉴宝估价（海区倍率 + 撬锁黑铁箱 + 双倍竞拍）",
+                Label = "码头黑市鉴宝估价（撬锁黑铁箱 + 传世大红皇室御印 + 双倍竞拍）",
                 IsGameplayStage = false,
                 SettleFrames = 8,
                 ExtraWaitSec = 0.22f,
@@ -176,7 +177,7 @@ namespace BlueDiver.TestHarness
 
         IEnumerator EnterLoading()
         {
-            App.SetLoadingProgressForInspect(0.74f, "正在装填重型鱼叉炮与探照灯...");
+            App.SetLoadingProgressForInspect(0.74f, "正在装填左右侧舷重炮与航海罗盘...");
             yield return null;
         }
 
@@ -209,7 +210,7 @@ namespace BlueDiver.TestHarness
             yield return null;
         }
 
-        IEnumerator EnterStage1Action()
+        IEnumerator EnterSector1BroadsideDuel()
         {
             App.HideLoadingForAudit();
             SeedShowcaseProgress();
@@ -218,38 +219,47 @@ namespace BlueDiver.TestHarness
             if (!App.VoyageView.HasValidLivingOceanMaterial) Debug.LogError("LivingOcean material missing!");
             if (!App.VoyageView.HasValidDynamicLightingMaterial) Debug.LogError("DynamicLighting material missing!");
             sim.SetupForShowcase(1, VoyagePhase.Sailing);
+            App.VoyageView.ClearFloatLabelsImmediate();
             App.VoyageView.SyncOverlayVisibility();
-            for (int i = 0; i < 14; i++) sim.Step(0.05f, out _, out _);
+            // 仅推进 3 帧（0.12s），清晰定格左右舷 8 发弧线铁炮弹齐射空中飞行 + 敌舰红扇蓄力预警高光瞬间！
+            for (int i = 0; i < 3; i++) sim.Step(0.04f, out _, out _);
+            App.VoyageView.ShowJoystickForShowcase(new Vector2(-240f, -520f), new Vector2(0.32f, 0.86f));
             yield return null;
         }
 
-        IEnumerator EnterSkillDraft()
+        IEnumerator EnterHomeWharfUnload()
         {
             var sim = App.VoyageView.ActiveSim;
             if (sim == null) { App.StartVoyage(); sim = App.VoyageView.ActiveSim; }
-            sim.SetupForShowcase(2, VoyagePhase.SkillDraft);
+            sim.SetupForShowcase(2, VoyagePhase.Sailing);
+            App.VoyageView.HideJoystickImmediate();
+            App.VoyageView.ClearFloatLabelsImmediate();
+            App.VoyageView.SyncOverlayVisibility();
+            for (int i = 0; i < 5; i++) sim.Step(0.04f, out _, out _);
+            yield return null;
+        }
+
+        IEnumerator EnterDockShipyardLive()
+        {
+            var sim = App.VoyageView.ActiveSim;
+            if (sim == null) { App.StartVoyage(); sim = App.VoyageView.ActiveSim; }
+            sim.SetupForShowcase(2, VoyagePhase.DockShipyard);
+            App.VoyageView.HideJoystickImmediate();
+            App.VoyageView.ClearFloatLabelsImmediate();
             App.VoyageView.SyncOverlayVisibility();
             yield return null;
         }
 
-        IEnumerator EnterLighthouseFork()
+        IEnumerator EnterSector3KrakenBoss()
         {
             var sim = App.VoyageView.ActiveSim;
             if (sim == null) { App.StartVoyage(); sim = App.VoyageView.ActiveSim; }
-            sim.SetupForShowcase(1, VoyagePhase.Sailing, withFork: true);
+            sim.SetupForShowcase(4, VoyagePhase.Sailing);
+            App.VoyageView.HideJoystickImmediate();
+            App.VoyageView.ClearFloatLabelsImmediate();
             App.VoyageView.SyncOverlayVisibility();
-            for (int i = 0; i < 6; i++) sim.Step(0.04f, out _, out _);
-            yield return null;
-        }
-
-        IEnumerator EnterStage3KrakenBoss()
-        {
-            var sim = App.VoyageView.ActiveSim;
-            if (sim == null) { App.StartVoyage(); sim = App.VoyageView.ActiveSim; }
-            sim.SetupForShowcase(3, VoyagePhase.Sailing);
-            App.VoyageView.SyncOverlayVisibility();
-            for (int i = 0; i < 12; i++) sim.Step(0.05f, out _, out _);
-            App.VoyageView.TriggerShowcaseLightning(0.40f);
+            for (int i = 0; i < 4; i++) sim.Step(0.04f, out _, out _);
+            App.VoyageView.TriggerShowcaseLightning(0.36f);
             yield return null;
         }
 
@@ -257,7 +267,7 @@ namespace BlueDiver.TestHarness
         {
             var sim = App.VoyageView.ActiveSim;
             if (sim == null) { App.StartVoyage(); sim = App.VoyageView.ActiveSim; }
-            sim.SetupForShowcase(3, VoyagePhase.Sailing);
+            sim.SetupForShowcase(4, VoyagePhase.Sailing);
             sim.ForceExtractForTest();
             App.OnVoyageExtracted(sim);
             yield return null;

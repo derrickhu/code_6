@@ -131,10 +131,11 @@ Shader "BlueDiver/LivingOcean"
                 float2 wp = i.localWorldXY;
                 float storm = saturate(_StormIntensity);
 
-                // 1. 3-Biome Expedition Depth Gradient driven smoothly by voyage distance (_ScrollOffset.z) + storm!
-                float depth01 = saturate(_ScrollOffset.z);
-                float geoMid = smoothstep(0.12, 0.52, depth01);
-                float geoNorth = smoothstep(0.50, 0.92, depth01);
+                // 1. 3-Biome Open-Sea Latitude & Storm Depth Gradient (calm turquoise bay -> misty strait -> dark abyssal north!)
+                float geoDepth = smoothstep(-760.0, 1360.0, wp.y);
+                float depth01 = saturate(max(_ScrollOffset.z, geoDepth));
+                float geoMid = smoothstep(0.10, 0.50, depth01);
+                float geoNorth = smoothstep(0.52, 0.92, depth01);
                 float localChurn = saturate(max(storm, geoNorth * 0.85 + geoMid * 0.25));
 
                 fixed3 biomeCol = lerp(_CalmTint.rgb, _MidTint.rgb, geoMid);

@@ -497,28 +497,52 @@ namespace BlueDiver.Sim
             _ => 18, // 6×3 满级巨舰
         };
 
-        public static float GetBoatCruiseSpeed(int engineLevel) => 235f + (engineLevel - 1) * 32f;
-        public static float GetBoatTurboSpeed(int engineLevel) => GetBoatCruiseSpeed(engineLevel) * 1.66f;
+        // v8.0《海盗掠夺》风格开放海域侧舷海战与卸货成长曲线（100% 向下兼容既有存档字段）
+        public static float GetShipCruiseSpeed(int engineLevel) => 235f + (Math.Max(1, Math.Min(5, engineLevel)) - 1) * 28f; // 235..347 px/s 沉稳拟人航速
+        public static float GetShipTurnRateDeg(int engineLevel) => 215f + (Math.Max(1, Math.Min(5, engineLevel)) - 1) * 18f; // 215..287 deg/s 厚重舵感
+        public static int GetBroadsideCannonCount(int winchLevel) => Math.Max(1, Math.Min(5, winchLevel)) + 1; // 2, 3, 4, 5, 6 门单舷齐射重炮
+        public static int GetBroadsideDamage(int winchLevel) => Math.Max(1, Math.Min(5, winchLevel)) switch
+        {
+            1 => 26,
+            2 => 38,
+            3 => 54,
+            4 => 74,
+            _ => 100,
+        };
+        public static float GetBroadsideRange(int winchLevel) => 330f + (Math.Max(1, Math.Min(5, winchLevel)) - 1) * 24f; // 330..426 px
+        public static float GetBroadsideReload(int winchLevel) => Math.Max(0.62f, 1.04f - (Math.Max(1, Math.Min(5, winchLevel)) - 1) * 0.105f);
+        public static int GetCargoCrateCap(int cargoLevel) => Math.Max(1, Math.Min(5, cargoLevel)) switch
+        {
+            1 => 12,
+            2 => 18,
+            3 => 26,
+            4 => 36,
+            _ => 50,
+        };
+        public static int GetShipMaxHp(int hullLevel) => Math.Max(1, Math.Min(5, hullLevel)) switch
+        {
+            1 => 100,
+            2 => 150,
+            3 => 210,
+            4 => 280,
+            _ => 360,
+        };
+
+        public static float GetBoatCruiseSpeed(int engineLevel) => GetShipCruiseSpeed(engineLevel);
+        public static float GetBoatTurboSpeed(int engineLevel) => GetShipCruiseSpeed(engineLevel) * 1.45f;
         public static int GetEngineCellCount(int engineLevel) => engineLevel >= 3 ? 1 : 2;
         public static int GetMaxHullHp(int hullLevel) => 3 + (hullLevel - 1);
 
-        // 自动甲板鱼叉主炮 & 实时绞盘起吊（复用 WinchLevel 1..5，存档 100% 兼容）
-        public static int GetCannonDamage(int cannonLevel) => cannonLevel switch
-        {
-            1 => 28,
-            2 => 36,
-            3 => 48,
-            4 => 62,
-            _ => 80,
-        };
-        public static int GetCannonBarrelCount(int cannonLevel) => Math.Max(1, Math.Min(5, cannonLevel));
-        public static float GetCannonFireInterval(int cannonLevel) => Math.Max(0.30f, 0.56f - (cannonLevel - 1) * 0.065f);
-        public static float GetCannonRange(int cannonLevel) => 365f + (cannonLevel - 1) * 35f;
+        // 兼容旧引用
+        public static int GetCannonDamage(int cannonLevel) => GetBroadsideDamage(cannonLevel);
+        public static int GetCannonBarrelCount(int cannonLevel) => GetBroadsideCannonCount(cannonLevel);
+        public static float GetCannonFireInterval(int cannonLevel) => GetBroadsideReload(cannonLevel);
+        public static float GetCannonRange(int cannonLevel) => GetBroadsideRange(cannonLevel);
         public static float GetLiveHoistDuration(int cannonLevel) => Math.Max(1.85f, 3.10f - (cannonLevel - 1) * 0.30f);
 
         public static float GetSonarCooldown(int sonarLevel) => Math.Max(5.5f, 9.5f - (sonarLevel - 1) * 1.0f);
         public static float GetSonarStunDuration(int sonarLevel) => 2.5f + (sonarLevel - 1) * 0.45f;
-        public static int GetSonarDamage(int sonarLevel) => 45 + (sonarLevel - 1) * 25;
+        public static int GetSonarDamage(int sonarLevel) => 55 + (sonarLevel - 1) * 30;
         public static float GetSonarRevealRadius(int sonarLevel) => 520f + (sonarLevel - 1) * 95f;
 
         public static int GetUpgradeCost(ShipUpgradeType type, int currentLevel)
@@ -526,43 +550,43 @@ namespace BlueDiver.Sim
             int idx = Math.Max(0, Math.Min(3, currentLevel - 1));
             int[] table = type switch
             {
-                ShipUpgradeType.CargoHold => new[] { 1200, 3600, 11000, 32000 },
-                ShipUpgradeType.Engine => new[] { 900, 2800, 8800, 26000 },
-                ShipUpgradeType.Winch => new[] { 800, 2500, 7800, 22000 },
-                ShipUpgradeType.Hull => new[] { 1000, 3000, 9500, 28000 },
-                ShipUpgradeType.Sonar => new[] { 1100, 3200, 10200, 30000 },
-                _ => new[] { 1000, 3000, 9000, 25000 },
+                ShipUpgradeType.Winch => new[] { 650, 1900, 5200, 14500 },
+                ShipUpgradeType.CargoHold => new[] { 600, 1800, 4800, 13500 },
+                ShipUpgradeType.Hull => new[] { 700, 2100, 5600, 15500 },
+                ShipUpgradeType.Engine => new[] { 550, 1650, 4500, 12800 },
+                ShipUpgradeType.Sonar => new[] { 800, 2400, 6200, 16800 },
+                _ => new[] { 700, 2000, 5500, 15000 },
             };
             return table[idx];
         }
 
         public static string GetUpgradeTitle(ShipUpgradeType type) => type switch
         {
-            ShipUpgradeType.CargoHold => "秘宝宝舱",
-            ShipUpgradeType.Engine => "破浪涡轮",
-            ShipUpgradeType.Winch => "重型鱼叉炮",
-            ShipUpgradeType.Hull => "铆钉钢甲",
+            ShipUpgradeType.Winch => "侧舷重炮",
+            ShipUpgradeType.CargoHold => "秘宝货舱",
+            ShipUpgradeType.Hull => "钢铁船甲",
+            ShipUpgradeType.Engine => "破浪风帆",
             ShipUpgradeType.Sonar => "重击声呐",
             _ => "改装",
         };
 
         public static string GetUpgradeBenefitDesc(ShipUpgradeType type, int lv) => type switch
         {
-            ShipUpgradeType.CargoHold => lv < 5
-                ? $"大红宝位 {GetTreasureSlotCap(lv)} → {GetTreasureSlotCap(lv + 1)} 格"
-                : $"满级 {GetTreasureSlotCap(5)} 格秘宝宝舱",
-            ShipUpgradeType.Engine => lv < 5
-                ? "破浪航速 +16 · 更快遇宝船与灯塔"
-                : "满级双涡轮远航引擎",
             ShipUpgradeType.Winch => lv < 5
-                ? $"初始主炮伤害 +15% · 射速 +10%"
-                : "满级五联重炮增幅",
+                ? $"左右舷齐射 {GetBroadsideCannonCount(lv)}→{GetBroadsideCannonCount(lv + 1)} 炮 · 单发 {GetBroadsideDamage(lv + 1)} 伤"
+                : $"满级 {GetBroadsideCannonCount(5)} 门铁甲巨炮齐射",
+            ShipUpgradeType.CargoHold => lv < 5
+                ? $"载货上限 {GetCargoCrateCap(lv)} → {GetCargoCrateCap(lv + 1)} 箱"
+                : $"满级 {GetCargoCrateCap(5)} 箱巨型货舱",
             ShipUpgradeType.Hull => lv < 5
-                ? $"船体耐久 {GetMaxHullHp(lv) + 2} → {GetMaxHullHp(lv + 1) + 2} 格"
-                : $"满级 {GetMaxHullHp(5) + 2} 格重甲",
+                ? $"船体耐久 {GetShipMaxHp(lv)} → {GetShipMaxHp(lv + 1)} HP"
+                : $"满级 {GetShipMaxHp(5)} HP 战列钢甲",
+            ShipUpgradeType.Engine => lv < 5
+                ? $"航速 {GetShipCruiseSpeed(lv):0} → {GetShipCruiseSpeed(lv + 1):0} · 操舵更灵巧"
+                : "满级全帆战舰引擎",
             ShipUpgradeType.Sonar => lv < 5
                 ? $"清弹震伤 {GetSonarDamage(lv + 1)} · 晕眩 {GetSonarStunDuration(lv + 1):0.0}s"
-                : "满级清屏声呐",
+                : "满级深海破雾声呐",
             _ => "",
         };
 
